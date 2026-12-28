@@ -9,6 +9,8 @@ public abstract class BaseEntity
 
     public DateTimeOffset? UpdatedAtUtc { get; private set; }
 
+    public long Version { get; private set; } = 1;
+
     protected BaseEntity()
     {
         Id = Guid.NewGuid();
@@ -17,6 +19,7 @@ public abstract class BaseEntity
 
     protected void MarkUpdated()
     {
+        Version = checked(Version + 1);
         UpdatedAtUtc = DateTimeOffset.UtcNow;
     }
 }
