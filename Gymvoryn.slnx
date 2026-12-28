@@ -1,0 +1,25 @@
+<Solution>
+  <Project Path="Gymvoryn.Application/Gymvoryn.Application.csproj" />
+  <Project Path="Gymvoryn.Backup/Gymvoryn.Backup.csproj" />
+  <Project Path="Gymvoryn.Billing/Gymvoryn.Billing.csproj" />
+  <Project Path="Gymvoryn.Cloud.API/Gymvoryn.Cloud.API.csproj" />
+  <Project Path="Gymvoryn.Devices.Core/Gymvoryn.Devices.Core.csproj" />
+  <Project Path="Gymvoryn.Devices.Worker/Gymvoryn.Devices.Worker.csproj" />
+  <Project Path="Gymvoryn.Devices.ZK.Pull/Gymvoryn.Devices.ZK.Pull.csproj" />
+  <Project Path="Gymvoryn.Devices.ZK.Push/Gymvoryn.Devices.ZK.Push.csproj" />
+  <Project Path="Gymvoryn.Domain/Gymvoryn.Domain.csproj" />
+  <Project Path="Gymvoryn.Infrastructure/Gymvoryn.Infrastructure.csproj" />
+  <Project Path="Gymvoryn.Licensing/Gymvoryn.Licensing.csproj" />
+  <Project Path="Gymvoryn.Local.API/Gymvoryn.Local.API.csproj" />
+  <Project Path="Gymvoryn.Shared/Gymvoryn.Shared.csproj" />
+  <Project Path="Gymvoryn.SuperAdmin/gymvoryn.superadmin.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="Gymvoryn.Sync/Gymvoryn.Sync.csproj" />
+  <Project Path="Gymvoryn.Tests/Gymvoryn.Tests.csproj" />
+  <Project Path="Gymvoryn.Web/gymvoryn.web.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+</Solution>

@@ -1,0 +1,6 @@
+@Gymvoryn.Local.API_HostAddress = http://localhost:5148
+
+GET {{Gymvoryn.Local.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

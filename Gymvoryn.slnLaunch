@@ -1,0 +1,37 @@
+﻿[
+  {
+    "Name": "Local API + Gym Web",
+    "Projects": [
+      {
+        "Path": "Gymvoryn.Local.API\\Gymvoryn.Local.API.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Gymvoryn.Web\\gymvoryn.web.esproj",
+        "Action": "Start"
+      }
+    ]
+  },
+  {
+    "Name": "Cloud API + SuperAdmin",
+    "Projects": [
+      {
+        "Path": "Gymvoryn.Cloud.API\\Gymvoryn.Cloud.API.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Gymvoryn.SuperAdmin\\gymvoryn.superadmin.esproj",
+        "Action": "Start"
+      }
+    ]
+  },
+  {
+    "Name": "Device Worker",
+    "Projects": [
+      {
+        "Path": "Gymvoryn.Devices.Worker\\Gymvoryn.Devices.Worker.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

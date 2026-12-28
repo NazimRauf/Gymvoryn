@@ -1,0 +1,36 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gymvoryn.Application\Gymvoryn.Application.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Domain\Gymvoryn.Domain.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Infrastructure\Gymvoryn.Infrastructure.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Shared\Gymvoryn.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Interfaces\" />
+    <Folder Include="Models\" />
+    <Folder Include="Engine\" />
+    <Folder Include="Download\" />
+    <Folder Include="Inbox\" />
+    <Folder Include="ChangeTracking\" />
+    <Folder Include="ConflictResolution\" />
+    <Folder Include="Checkpoints\" />
+    <Folder Include="Configuration\" />
+    <Folder Include="Diagnostics\" />
+    <Folder Include="Exceptions\" />
+    <Folder Include="Validation\" />
+    <Folder Include="Security\" />
+    <Folder Include="RetryPolicies\" />
+    <Folder Include="Outbox\" />
+    <Folder Include="Upload\" />
+    <Folder Include="Services\" />
+  </ItemGroup>
+
+</Project>

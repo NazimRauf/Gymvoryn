@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gymvoryn.Domain\Gymvoryn.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Interfaces\" />
+    <Folder Include="Models\" />
+    <Folder Include="Enums\" />
+    <Folder Include="Events\" />
+    <Folder Include="Commands\" />
+    <Folder Include="Capabilities\" />
+    <Folder Include="Configuration\" />
+    <Folder Include="Exceptions\" />
+    <Folder Include="Diagnostics\" />
+    <Folder Include="Dependencies\" />
+    <Folder Include="Utilities\" />
+    <Folder Include="Security\" />
+  </ItemGroup>
+
+</Project>

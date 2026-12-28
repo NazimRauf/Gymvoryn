@@ -1,0 +1,53 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gymvoryn.Application\Gymvoryn.Application.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Backup\Gymvoryn.Backup.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Billing\Gymvoryn.Billing.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Devices.Core\Gymvoryn.Devices.Core.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Devices.ZK.Pull\Gymvoryn.Devices.ZK.Pull.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Devices.ZK.Push\Gymvoryn.Devices.ZK.Push.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Domain\Gymvoryn.Domain.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Infrastructure\Gymvoryn.Infrastructure.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Licensing\Gymvoryn.Licensing.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Shared\Gymvoryn.Shared.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Sync\Gymvoryn.Sync.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Integration\" />
+    <Folder Include="Database\" />
+    <Folder Include="MultiTenancy\" />
+    <Folder Include="Authentication\" />
+    <Folder Include="Authorization\" />
+    <Folder Include="Devices\" />
+    <Folder Include="Licensing\" />
+    <Folder Include="Billing\" />
+    <Folder Include="Membership\" />
+    <Folder Include="Backup\" />
+    <Folder Include="Fixtures\" />
+    <Folder Include="Helpers\" />
+    <Folder Include="Performance\" />
+    <Folder Include="Synchronization\" />
+    <Folder Include="Security\" />
+  </ItemGroup>
+
+</Project>

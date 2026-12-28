@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-Gymvoryn.Devices.Worker-c76e075d-ff0c-4c1f-83aa-4232b59e711d</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gymvoryn.Application\Gymvoryn.Application.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Devices.Core\Gymvoryn.Devices.Core.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Devices.ZK.Pull\Gymvoryn.Devices.ZK.Pull.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Devices.ZK.Push\Gymvoryn.Devices.ZK.Push.csproj" />
+    <ProjectReference Include="..\Gymvoryn.Infrastructure\Gymvoryn.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Connections\" />
+    <Folder Include="Configuration\" />
+    <Folder Include="Monitoring\" />
+    <Folder Include="Diagnostics\" />
+    <Folder Include="Extensions\" />
+    <Folder Include="Security\" />
+    <Folder Include="Queues\" />
+    <Folder Include="Scheduling\" />
+    <Folder Include="Services\" />
+    <Folder Include="Workers\" />
+  </ItemGroup>
+</Project>

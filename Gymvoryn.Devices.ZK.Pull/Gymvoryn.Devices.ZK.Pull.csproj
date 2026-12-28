@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gymvoryn.Devices.Core\Gymvoryn.Devices.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Adapters\" />
+    <Folder Include="Connections\" />
+    <Folder Include="Models\" />
+    <Folder Include="Attendance\" />
+    <Folder Include="Enrollment\" />
+    <Folder Include="AccessControl\" />
+    <Folder Include="Commands\" />
+    <Folder Include="Configuration\" />
+    <Folder Include="Diagnostics\" />
+    <Folder Include="Exceptions\" />
+    <Folder Include="Security\" />
+    <Folder Include="SDK\" />
+  </ItemGroup>
+
+</Project>
