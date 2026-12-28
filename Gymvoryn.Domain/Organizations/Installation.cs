@@ -20,6 +20,14 @@ public sealed class Installation : TenantEntity
         Name = GymDetails.Required(name, 100);
     }
 
+    // A new version invalidates proofs bound to an earlier credential generation.
+    public void RotateCredential()
+    {
+        if (!IsOperational)
+            throw new BusinessRuleException("installation.inactive");
+        MarkUpdated();
+    }
+
     public void Suspend() => Transition(InstallationStatus.Active, InstallationStatus.Suspended);
     public void Reactivate() => Transition(InstallationStatus.Suspended, InstallationStatus.Active);
 

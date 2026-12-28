@@ -9,6 +9,7 @@ public abstract partial class GymContext
 {
     protected override void OnModelCreating(ModelBuilder model)
     {
+        ConfigureIdentity(model);
         var tenant = Entity<Tenant>(model, "Tenants");
         tenant.HasQueryFilter(x => x.Id == Scope);
         tenant.Property(x => x.Code).HasMaxLength(32);

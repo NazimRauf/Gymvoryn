@@ -1,21 +1,29 @@
 ﻿
 using Gymvoryn.Infrastructure.Persistence;
+using Gymvoryn.Infrastructure.Identity;
 
 namespace Gymvoryn.Cloud.API
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Services.AddCloudStore(builder.Configuration.GetConnectionString("CloudDatabase"));
 
+            builder.Services.AddGymIdentity(false, builder.Configuration.GetConnectionString("CloudDatabase"),
+                builder.Configuration.GetConnectionString("PlatformIdentity"));
             builder.Services.AddControllers();
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
 
             var app = builder.Build();
+            if (args is ["provision-first"])
+            {
+                await app.ProvisionFirstAccount();
+                return;
+            }
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
@@ -25,16 +33,16 @@ namespace Gymvoryn.Cloud.API
 
             app.UseHttpsRedirection();
 
-            app.UseAuthorization();
+            app.UseGymIdentity(false);
 
 
-            app.MapGet("/health/live", () => Results.Ok());
+            app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
             app.MapGet("/health/ready", async (HttpContext http) =>
                 await Registration.IsReadyAsync<CloudDbContext>(http.RequestServices, http.RequestAborted)
-                    ? Results.Ok() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
+                    ? Results.Ok() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable)).AllowAnonymous();
             app.MapControllers();
 
-            app.Run();
+            await app.RunAsync();
         }
     }
 }

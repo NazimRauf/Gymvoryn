@@ -172,6 +172,136 @@ namespace Gymvoryn.Infrastructure.Migrations.Cloud
                         });
                 });
 
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.AccessSession", b =>
+                {
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Digest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("Deadline")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("Expires")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<bool>("Revoked")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("Stamp")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ScopeId", "Digest");
+
+                    b.HasIndex("ScopeId", "UserId");
+
+                    b.ToTable("AccessSessions", (string)null);
+                });
+
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.Account", b =>
+                {
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("CustomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("InstallationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InviteHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("InviteUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LastStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Login")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("OfflineUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProtectedSeed")
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<string[]>("RecoveryHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<uint>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("Stamp")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ScopeId", "Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ScopeId", "CustomId");
+
+                    b.HasIndex("ScopeId", "InstallationId");
+
+                    b.HasIndex("ScopeId", "Login")
+                        .IsUnique();
+
+                    b.ToTable("Accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("account_kind", "\"InstallationId\" IS NULL AND \"OfflineUntil\" IS NULL\nAND (NOT \"Active\" OR (\"ProtectedSeed\" IS NOT NULL AND \"PasswordHash\" IS NOT NULL))");
+
+                            t.HasCheckConstraint("custom_link", "(\"Role\" = 'Custom') = (\"CustomId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("membership", "(\"TenantId\" IS NULL AND \"ScopeId\" = '00000000-0000-0000-0000-000000000000'\n AND \"Role\" IN ('SuperAdmin','PlatformAdministrator','SupportOperator'))\nOR (\"TenantId\" IS NOT NULL AND \"TenantId\" = \"ScopeId\"\n AND \"Role\" IN ('GymOwner','Manager','Receptionist','Trainer','Accountant','Custom'))");
+                        });
+                });
+
             modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.AuditEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -207,8 +337,60 @@ namespace Gymvoryn.Infrastructure.Migrations.Cloud
 
                     b.ToTable("Audit", null, t =>
                         {
-                            t.HasCheckConstraint("audit_values", "\"Action\" BETWEEN 1 AND 5 AND \"Outcome\" BETWEEN 1 AND 3 AND \"Kind\" BETWEEN 1 AND 3\nAND \"ActorId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"CorrelationId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"EntityId\" <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("audit_values", "\"Action\" BETWEEN 1 AND 5 AND \"Outcome\" BETWEEN 1 AND 3 AND \"Kind\" BETWEEN 1 AND 3\r\nAND \"ActorId\" <> '00000000-0000-0000-0000-000000000000'\r\nAND \"CorrelationId\" <> '00000000-0000-0000-0000-000000000000'\r\nAND \"EntityId\" <> '00000000-0000-0000-0000-000000000000'");
                         });
+                });
+
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.BranchGrant", b =>
+                {
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<uint>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("ScopeId", "UserId", "BranchId");
+
+                    b.HasIndex("ScopeId", "BranchId");
+
+                    b.ToTable("BranchGrants", (string)null);
+                });
+
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.CustomRole", b =>
+                {
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("Grants")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("ScopeId", "Id");
+
+                    b.HasIndex("ScopeId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("CustomRoles", (string)null);
                 });
 
             modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.InboxMessage", b =>
@@ -262,7 +444,7 @@ namespace Gymvoryn.Infrastructure.Migrations.Cloud
 
                     b.ToTable("Inbox", null, t =>
                         {
-                            t.HasCheckConstraint("valid_message", "\"SchemaVersion\" > 0 AND \"Attempts\" >= 0 AND \"EntityVersion\" > 0 AND \"CloudRevision\" >= 0\nAND \"Kind\" BETWEEN 1 AND 3 AND \"State\" BETWEEN 1 AND 4\nAND (\"State\" = 4) = (\"AcknowledgedAtUtc\" IS NOT NULL)\nAND \"OperationId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"EntityId\" <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("valid_message", "\"SchemaVersion\" > 0 AND \"Attempts\" >= 0 AND \"EntityVersion\" > 0 AND \"CloudRevision\" >= 0\r\nAND \"Kind\" BETWEEN 1 AND 3 AND \"State\" BETWEEN 1 AND 4\r\nAND (\"State\" = 4) = (\"AcknowledgedAtUtc\" IS NOT NULL)\r\nAND \"OperationId\" <> '00000000-0000-0000-0000-000000000000'\r\nAND \"EntityId\" <> '00000000-0000-0000-0000-000000000000'");
                         });
                 });
 
@@ -317,8 +499,40 @@ namespace Gymvoryn.Infrastructure.Migrations.Cloud
 
                     b.ToTable("Outbox", null, t =>
                         {
-                            t.HasCheckConstraint("valid_message", "\"SchemaVersion\" > 0 AND \"Attempts\" >= 0 AND \"EntityVersion\" > 0 AND \"CloudRevision\" >= 0\nAND \"Kind\" BETWEEN 1 AND 3 AND \"State\" BETWEEN 1 AND 4\nAND (\"State\" = 4) = (\"AcknowledgedAtUtc\" IS NOT NULL)\nAND \"OperationId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"EntityId\" <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("valid_message", "\"SchemaVersion\" > 0 AND \"Attempts\" >= 0 AND \"EntityVersion\" > 0 AND \"CloudRevision\" >= 0\r\nAND \"Kind\" BETWEEN 1 AND 3 AND \"State\" BETWEEN 1 AND 4\r\nAND (\"State\" = 4) = (\"AcknowledgedAtUtc\" IS NOT NULL)\r\nAND \"OperationId\" <> '00000000-0000-0000-0000-000000000000'\r\nAND \"EntityId\" <> '00000000-0000-0000-0000-000000000000'");
                         });
+                });
+
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.SecurityEvent", b =>
+                {
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("Actor")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Correlation")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("Subject")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ScopeId", "Id");
+
+                    b.HasIndex("ScopeId", "AtUtc");
+
+                    b.ToTable("SecurityEvents", (string)null);
                 });
 
             modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.SyncCheckpoint", b =>
@@ -367,11 +581,64 @@ namespace Gymvoryn.Infrastructure.Migrations.Cloud
                     b.Navigation("_branch");
                 });
 
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.AccessSession", b =>
+                {
+                    b.HasOne("Gymvoryn.Infrastructure.Persistence.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.Account", b =>
+                {
+                    b.HasOne("Gymvoryn.Domain.Organizations.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Gymvoryn.Infrastructure.Persistence.CustomRole", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId", "CustomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Gymvoryn.Domain.Organizations.Installation", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId", "InstallationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.AuditEvent", b =>
                 {
                     b.HasOne("Gymvoryn.Domain.Organizations.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.BranchGrant", b =>
+                {
+                    b.HasOne("Gymvoryn.Domain.Organizations.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId", "BranchId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Gymvoryn.Infrastructure.Persistence.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gymvoryn.Infrastructure.Persistence.CustomRole", b =>
+                {
+                    b.HasOne("Gymvoryn.Domain.Organizations.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -9,6 +9,7 @@ Use dedicated databases and distinct login credentials. A trusted DBA provisions
 | gym_migrator | Owns migration objects in the isolated target database. DDL only during controlled changes. Keep credentials separate between environments. |
 | gym_cloud | Cloud tenant reads, branch inserts and status/version updates, audit inserts, queue and checkpoint operations. |
 | gym_local | Local equivalent plus read-only singleton binding access. |
+| gym_console | Cloud platform human accounts only, with no operational table grants. |
 | gym_platform | Explicit cloud registry path. Reads and inserts registry rows, limited status and detail updates. Never used as a tenant role. |
 | gym_local_setup | Local provisioning path for the binding and registry. Never available to normal local operations. |
 
@@ -18,7 +19,7 @@ The runtime has no DELETE, TRUNCATE or registry write grant. Audit history is re
 
 All seven business tables have ENABLE and FORCE ROW LEVEL SECURITY in the migration. Tenant policies apply USING and WITH CHECK to the tenant owner column. Tenants uses Id. Missing and reset settings compare as SQL null. Local predicates also require the protected binding. Only the separate registry roles have broader policies on their two registry tables. A local singleton and foreign keys restrict even registry inserts.
 
-TenantGuard requires a nonempty ID from a trusted ITenantContext. No adapter is registered yet. Never populate it directly from client fields. A future authenticated host must verify credential validity, membership, active status, branch permissions, actor and installation before opening the operation. ExecuteAsync checks the runtime identity, rejects unsafe role attributes and memberships, begins a transaction and uses parameterized set_config with the transaction-local flag. Local operations also verify the binding. EF applies filters and validates changed ownership. Scoped transactions must not share a DbContext across tenants. Keep Npgsql pool resets enabled.
+TenantGuard requires a nonempty ID from a trusted ITenantContext. Phase 3 registers a scoped adapter after verified session lookup. Never populate it directly from client fields. See [authentication](AUTHENTICATION.md) for the five additional RLS tables, platform boundary and local restrictions. ExecuteAsync checks the runtime identity, rejects unsafe role attributes and memberships, begins a transaction and uses parameterized set_config with the transaction-local flag. Local operations also verify the binding. EF applies filters and validates changed ownership. Scoped transactions must not share a DbContext across tenants. Keep Npgsql pool resets enabled.
 
 ## Limits
 
@@ -26,4 +27,4 @@ A PostgreSQL custom setting is writable by the connected role. RLS guards missin
 
 The APIs check the expected runtime username in configuration. Non-loopback connections require VerifyFull and trusted server certificates. Never bypass certificate validation. Liveness is process-only. Readiness checks the role and protected tables and, locally, existence of a binding. A successful probe does not prove a valid credential, tenant authorization or correct policy behavior. The development TLS trust limitation from Phase 0 remains independent.
 
-Live policy testing is required before deploying or calling this boundary verified. Authentication, activation, offline expiry, revocation delivery, least-privilege deployment review, encryption at rest, secret rotation and audit retention remain pending.
+Live policy testing is required before deploying or calling this boundary verified. Production installation activation, remote revocation delivery, least-privilege deployment review, encryption at rest, secret rotation and audit retention remain pending.

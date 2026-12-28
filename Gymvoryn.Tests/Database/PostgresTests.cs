@@ -8,7 +8,7 @@ using static Gymvoryn.Tests.Database.PostgresFixture;
 
 namespace Gymvoryn.Tests.Database;
 
-public sealed class PostgresTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+public sealed partial class PostgresTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
     private Guid A => fixture.A.Id;
     private Guid B => fixture.B.Id;

@@ -2,6 +2,8 @@
 
 Use .NET 10 targets, an SDK compatible with the solution, EF tools 10.0.16, and a supported PostgreSQL server with PL/pgSQL and gen_random_uuid. PostgreSQL 17 is the suggested test target. No Windows service installation, new privileged account or security setting is required by the application. Have an authorized DBA prepare clean databases and the restricted roles in [PostgreSQL security](../architecture/POSTGRESQL_SECURITY.md). Use SCRAM authentication and verified TLS for remote connections. Never commit secrets.
 
+Phase 3 also requires the restricted cloud-only gym_console login before migration. See [administrator provisioning](ADMIN_PROVISIONING.md) for privileges, configuration and enrollment.
+
 ## Development
 
 1. Prepare gymvoryn_cloud_dev and gymvoryn_local_dev as independent databases. Limit connection privileges and public schema access. Ensure the migrator has authority over the public schema and can create the migration objects. No API role should own the database or schema.
@@ -15,6 +17,7 @@ Use an explicitly approved disposable server at 127.0.0.1. Create two empty dedi
 
 | Environment variable | Database | Login |
 | --- | --- | --- |
+| GYM_TEST_CONSOLE | gymvoryn_cloud_test | gym_console |
 | GYM_TEST_CLOUD_MIGRATOR | gymvoryn_cloud_test | gym_migrator |
 | GYM_TEST_LOCAL_MIGRATOR | gymvoryn_local_test | gym_migrator |
 | GYM_TEST_CLOUD_REGISTRY | gymvoryn_cloud_test | gym_platform |
