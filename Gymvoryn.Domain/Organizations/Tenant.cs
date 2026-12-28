@@ -10,6 +10,8 @@ public sealed class Tenant : BaseEntity
     public GymDetails Details { get; private set; }
     public TenantStatus Status { get; private set; } = TenantStatus.Active;
 
+    private Tenant() => (Code, Details) = (null!, null!);
+
     public Tenant(string code, GymDetails details)
     {
         var text = GymDetails.Required(code, 32);
@@ -28,10 +30,10 @@ public sealed class Tenant : BaseEntity
         MarkUpdated();
     }
 
-    public Branch OpenBranch(string name, string address)
+    public Branch OpenBranch(string name, string address, string? code = null)
     {
         RequireActive();
-        return new Branch(this, name, address);
+        return new Branch(this, name, address, code);
     }
 
     public void Suspend() => Transition(TenantStatus.Active, TenantStatus.Suspended);

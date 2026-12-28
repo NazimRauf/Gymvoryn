@@ -1,3 +1,5 @@
+﻿
+using Gymvoryn.Infrastructure.Persistence;
 
 namespace Gymvoryn.Cloud.API
 {
@@ -7,7 +9,7 @@ namespace Gymvoryn.Cloud.API
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
+            builder.Services.AddCloudStore(builder.Configuration.GetConnectionString("CloudDatabase"));
 
             builder.Services.AddControllers();
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -26,6 +28,10 @@ namespace Gymvoryn.Cloud.API
             app.UseAuthorization();
 
 
+            app.MapGet("/health/live", () => Results.Ok());
+            app.MapGet("/health/ready", async (HttpContext http) =>
+                await Registration.IsReadyAsync<CloudDbContext>(http.RequestServices, http.RequestAborted)
+                    ? Results.Ok() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
             app.MapControllers();
 
             app.Run();

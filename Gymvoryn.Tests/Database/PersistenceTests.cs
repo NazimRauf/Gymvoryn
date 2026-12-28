@@ -1,0 +1,62 @@
+﻿using Gymvoryn.Application.Exceptions;
+using Gymvoryn.Domain.Organizations;
+using Gymvoryn.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Gymvoryn.Tests.Database;
+
+public sealed class PersistenceTests
+{
+    [Fact]
+    public void BranchCodesNormalizeAndDefaultToOfflineUniqueValues()
+    {
+        var gym = new Tenant("Gym", new GymDetails("Name", "user@example.org"));
+        Assert.Equal("DESK-1", gym.OpenBranch("Name", "Address", " desk-1 ").Code);
+        Assert.NotEqual(gym.OpenBranch("Name", "Address").Code, gym.OpenBranch("Name", "Address").Code);
+        Assert.Throws<Domain.Common.BusinessRuleException>(() => gym.OpenBranch("Name", "Address", "bad code"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ModelsAndSecurityScriptsAreConsistent(bool local)
+    {
+        using GymContext db = local ? new LocalFactory().CreateDbContext([]) : new CloudFactory().CreateDbContext([]);
+        Assert.False(db.Database.HasPendingModelChanges());
+        Assert.Single(db.Database.GetMigrations());
+        var sql = db.GetService<IMigrator>().GenerateScript();
+        Assert.Contains(local ? "__LocalHistory" : "__CloudHistory", sql);
+        Assert.Equal(local, sql.Contains("CREATE TABLE public.local_binding"));
+        Assert.DoesNotContain("ON DELETE CASCADE", sql);
+        Assert.Equal(7, sql.Split("FORCE ROW LEVEL SECURITY").Length - 1);
+        Assert.Equal(7, sql.Split("CREATE POLICY tenant_scope").Length - 1);
+        Assert.Contains("WITH CHECK", sql);
+        Assert.DoesNotContain("GRANT DELETE", sql);
+        Assert.True(db.Model.FindEntityType(typeof(Branch))!.FindProperty("Version")!.IsConcurrencyToken);
+        await Assert.ThrowsAsync<MissingTenantException>(() => db.SaveChangesAsync());
+        await Assert.ThrowsAsync<MissingTenantException>(() => db.ExecuteAsync(_ => Task.CompletedTask));
+    }
+
+    [Fact]
+    public void RuntimeDiRefusesControlPlaneAndMigratorCredentials()
+    {
+        using var cloud = new ServiceCollection().AddCloudStore("Host=localhost;Username=gym_platform")
+            .BuildServiceProvider();
+        using var local = new ServiceCollection().AddLocalStore("Host=localhost;Username=gym_migrator")
+            .BuildServiceProvider();
+        Assert.Throws<InvalidOperationException>(() => cloud.GetRequiredService<CloudDbContext>());
+        Assert.Throws<InvalidOperationException>(() => local.GetRequiredService<LocalDbContext>());
+    }
+
+    [Theory]
+    [InlineData("Host=server.invalid;SSL Mode=Prefer")]
+    [InlineData("Host=localhost;No Reset On Close=true")]
+    [InlineData("Host=localhost;Include Error Detail=true")]
+    [InlineData("Host=localhost;Options=-c gym.tenant_id=x")]
+    public void RejectsUnsafeConnectionOptions(string connection) =>
+        Assert.Throws<InvalidOperationException>(() =>
+            StoreOptions.Configure(new DbContextOptionsBuilder<CloudDbContext>(), connection, false));
+}

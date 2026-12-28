@@ -5,6 +5,8 @@ namespace Gymvoryn.Domain.Organizations;
 
 public sealed class GymDetails
 {
+    private GymDetails() => (Name, ContactEmail, Currency, TimeZoneId) = (null!, null!, null!, null!);
+
     public string Name { get; }
     public string ContactEmail { get; }
     public string Currency { get; }

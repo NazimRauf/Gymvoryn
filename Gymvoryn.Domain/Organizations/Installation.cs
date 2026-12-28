@@ -7,7 +7,8 @@ public enum InstallationStatus { Active = 1, Suspended, Revoked }
 public sealed class Installation : TenantEntity
 {
     private readonly Branch _branch;
-    public Guid BranchId => _branch.Id;
+    private Installation() => (_branch, Name) = (null!, null!);
+    public Guid BranchId { get; private set; }
     public string Name { get; }
     public InstallationStatus Status { get; private set; } = InstallationStatus.Active;
     public bool IsOperational => Status == InstallationStatus.Active && _branch.IsOperational;
@@ -15,6 +16,7 @@ public sealed class Installation : TenantEntity
     internal Installation(Branch branch, string name) : base(branch.TenantId)
     {
         _branch = branch;
+        BranchId = branch.Id;
         Name = GymDetails.Required(name, 100);
     }
 

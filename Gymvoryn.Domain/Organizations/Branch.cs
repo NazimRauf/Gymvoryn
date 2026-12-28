@@ -7,14 +7,21 @@ public enum BranchStatus { Active = 1, Suspended, Closed }
 public sealed class Branch : TenantEntity
 {
     private readonly Tenant _tenant;
+    private Branch() => (_tenant, Name, Address, Code) = (null!, null!, null!, null!);
+    public string Code { get; }
     public string Name { get; }
     public string Address { get; }
     public BranchStatus Status { get; private set; } = BranchStatus.Active;
     public bool IsOperational => Status == BranchStatus.Active && _tenant.Status == TenantStatus.Active;
 
-    internal Branch(Tenant tenant, string name, string address) : base(tenant.Id)
+    internal Branch(Tenant tenant, string name, string address, string? code) : base(tenant.Id)
     {
         _tenant = tenant;
+        var text = code is null ? Id.ToString("N") : GymDetails.Required(code, 32);
+        if (!char.IsAsciiLetterOrDigit(text[0]) || !char.IsAsciiLetterOrDigit(text[^1]) ||
+            text.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
+            throw new BusinessRuleException("branch.invalid_code");
+        Code = text.ToUpperInvariant();
         Name = GymDetails.Required(name, 150);
         Address = GymDetails.Required(address, 300);
     }

@@ -1,3 +1,5 @@
+﻿
+using Gymvoryn.Infrastructure.Persistence;
 
 namespace Gymvoryn.Local.API
 {
@@ -7,7 +9,7 @@ namespace Gymvoryn.Local.API
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
+            builder.Services.AddLocalStore(builder.Configuration.GetConnectionString("LocalDatabase"));
 
             builder.Services.AddControllers();
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -26,6 +28,10 @@ namespace Gymvoryn.Local.API
             app.UseAuthorization();
 
 
+            app.MapGet("/health/live", () => Results.Ok());
+            app.MapGet("/health/ready", async (HttpContext http) =>
+                await Registration.IsReadyAsync<LocalDbContext>(http.RequestServices, http.RequestAborted)
+                    ? Results.Ok() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
             app.MapControllers();
 
             app.Run();
