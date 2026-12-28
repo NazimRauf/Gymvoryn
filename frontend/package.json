@@ -1,0 +1,11 @@
+{
+  "name": "@gymvoryn/portal",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./Portal.tsx",
+    "./client": "./client.ts",
+    "./checks": "./checks.tsx"
+  }
+}

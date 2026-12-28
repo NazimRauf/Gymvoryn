@@ -147,8 +147,8 @@ public sealed partial class PostgresTests
     [PostgresFact]
     public async Task IdentityPlatformAndGymHaveIndependentBoundaries()
     {
-        await using var host = await Start();
-        var admin = await host.Owner(null);
+        await using var host = await Start(platformFixture: fixture);
+        var admin = fixture.ConsoleRoot ??= await host.Owner(null);
         await host.LoginAs(admin);
         var client = host.Client;
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Platform + "/users")).StatusCode);

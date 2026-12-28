@@ -38,4 +38,4 @@ Paths below are relative to the realm prefix. All business routes require authen
 | POST /roles | Gym cloud only, create a custom role |
 | PUT /users/{id}/branches/{branch}?enabled=true | Gym cloud only, grant or remove an active branch |
 
-Development hosts map /openapi/v1.json behind authentication. The two src/api/identity.ts files describe client interfaces only. Hold tokens in memory, send no secrets in URLs and discard credentials on logout or 401. Never persist them in browser storage. Same-origin access is the default. No Phase 4 UI is included.
+Development hosts map /openapi/v1.json behind authentication. The two src/api/identity.ts files describe client interfaces only. Hold tokens in memory, send no secrets in URLs and discard credentials on logout or 401. Never persist them in browser storage. Same-origin access is the default. See [Phase 4 client integration](../frontend/AUTH_INTEGRATION.md) for the two browser applications.

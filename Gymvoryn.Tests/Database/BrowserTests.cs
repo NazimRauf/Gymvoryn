@@ -1,0 +1,115 @@
+﻿using System.Diagnostics;
+using System.Net;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using Gymvoryn.Infrastructure.Identity;
+using Gymvoryn.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using static Gymvoryn.Tests.Database.PostgresFixture;
+
+namespace Gymvoryn.Tests.Database;
+
+public sealed class BrowserFactAttribute : FactAttribute
+{
+    public BrowserFactAttribute()
+    {
+        if (!Enabled || Environment.GetEnvironmentVariable("GYM_BROWSER") != "1")
+            Skip = "Requires the isolated PostgreSQL fixture, built portals, Chrome and GYM_BROWSER=1.";
+    }
+}
+
+public sealed partial class PostgresTests
+{
+    [BrowserFact]
+    public Task BrowserGym() => RunBrowser(false);
+
+    [BrowserFact]
+    public Task BrowserConsole() => RunBrowser(true);
+
+    private async Task RunBrowser(bool platform)
+    {
+        var repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
+        var project = platform ? "Gymvoryn.SuperAdmin" : "Gymvoryn.Web";
+        var console = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("GYM_TEST_CONSOLE"));
+        if (console.Host != "127.0.0.1" || console.Database != "gymvoryn_cloud_test" || console.Username != "gym_console")
+            throw new InvalidOperationException("An isolated test console is required.");
+
+        using var key = RSA.Create(2048);
+        var certificateRequest = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddIpAddress(IPAddress.Loopback);
+        certificateRequest.CertificateExtensions.Add(names.Build());
+        using var generated = certificateRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(15));
+        // Windows Schannel needs a user key handle. Dispose it with the isolated server.
+        using var certificate = X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx), null);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            WebRootPath = Path.Combine(repo, project, "dist")
+        });
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, listener => listener.UseHttps(certificate)));
+        builder.Services.AddCloudStore(Connection(false));
+        builder.Services.AddGymIdentity(false, Connection(false), console.ConnectionString);
+        builder.Services.AddSingleton<IDataProtectionProvider>(platform ? fixture.ConsoleKeys : new EphemeralDataProtectionProvider());
+        var time = platform ? fixture.ConsoleTime : new ManualTime();
+        builder.Services.AddSingleton<TimeProvider>(time);
+        await using var app = builder.Build();
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+        app.UseGymIdentity(false);
+        app.MapGet("/health/live", () => Microsoft.AspNetCore.Http.Results.Ok()).AllowAnonymous();
+        app.MapGet("/health/ready", async (Microsoft.AspNetCore.Http.HttpContext http) =>
+            await Registration.IsReadyAsync<CloudDbContext>(http.RequestServices, http.RequestAborted)
+                ? Microsoft.AspNetCore.Http.Results.Ok() : Microsoft.AspNetCore.Http.Results.StatusCode(503)).AllowAnonymous();
+        await app.StartAsync();
+        await using var scope = app.Services.CreateAsyncScope();
+        var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
+        Guid? tenant = platform ? null : await NewGym();
+        Enrolled user;
+        if (platform && fixture.ConsoleRoot is { } existing)
+            user = existing;
+        else
+        {
+            var account = Credentials.Random();
+            var invite = await identity.Bootstrap(tenant ?? Guid.Empty, account, platform ? "Alex Morgan" : "Sam Rivera", default);
+            var enrollment = new Enrollment(tenant, invite.UserId, invite.Token);
+            var seed = await identity.Enroll(platform, enrollment, default);
+            user = new Enrolled(tenant, account, Credentials.Random(), invite.UserId, seed, []);
+            var codes = await identity.Activate(platform, new Activation(enrollment, user.Password, user.Code(time)), default);
+            if (platform) fixture.ConsoleRoot = user with { Recovery = codes };
+        }
+        var login = user.Login;
+        time.Value = time.Value.AddSeconds(31);
+
+        var start = new ProcessStartInfo("node")
+        {
+            WorkingDirectory = Path.Combine(repo, "Gymvoryn.Web"),
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        start.ArgumentList.Add("tests/browser.mjs");
+        foreach (var name in start.Environment.Keys.Where(n => n.StartsWith("GYM_") || n.StartsWith("PG") ||
+                     n.StartsWith("ConnectionStrings", StringComparison.OrdinalIgnoreCase)).ToArray())
+            start.Environment.Remove(name);
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
+        await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new
+        {
+            platform, tenant, login, password = user.Password, code = user.Code(time),
+            origin = app.Urls.Single(), ca = certificate.ExportCertificatePem()
+        }));
+        process.StandardInput.Close();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        finally { if (!process.HasExited) process.Kill(true); }
+        Assert.True(process.ExitCode == 0, (await output) + (await errors));
+        await app.StopAsync();
+    }
+}

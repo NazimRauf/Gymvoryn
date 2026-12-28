@@ -21,6 +21,10 @@ public sealed class PostgresFixture : IAsyncLifetime
     public static bool Enabled => Environment.GetEnvironmentVariable("GYM_TEST_POSTGRES") == "1";
     private sealed record Scope(Guid? TenantId) : ITenantContext;
 
+    internal readonly Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider ConsoleKeys = new();
+    internal readonly ManualTime ConsoleTime = new();
+    internal Enrolled? ConsoleRoot { get; set; }
+
     public Tenant A { get; } = NewTenant();
     public Tenant B { get; } = NewTenant();
     public Guid Origin { get; } = Guid.NewGuid();

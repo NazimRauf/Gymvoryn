@@ -1,0 +1,202 @@
+﻿import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import '@testing-library/jest-dom/vitest'
+import axios from 'axios'
+import { formatAmount, formatDate } from './region'
+import Portal from './Portal'
+import { Session, type PortalPath } from './client'
+
+export function portalTests(path: PortalPath) {
+  const platform = path.includes('platform')
+  const tenantId = platform ? null : crypto.randomUUID()
+  const user = {
+    userId: crypto.randomUUID(),
+    tenantId,
+    role: platform ? 'SupportOperator' : 'Trainer',
+    name: 'Example',
+    permissions: ['dashboard.view'],
+    branches: [],
+    installationId: null,
+  }
+  const body = { tenantId, loginName: 'synthetic', password: crypto.randomUUID(), code: '123456' }
+  const old = axios.defaults.adapter
+  let renewed = 0,
+    revoked = false,
+    failed = false,
+    health = true
+  const calls: string[] = []
+  beforeEach(() => {
+    renewed = 0
+    revoked = false
+    failed = false
+    health = true
+    calls.length = 0
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      media: query,
+      matches: query.includes('reduced-motion'),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    vi.stubGlobal('scrollTo', vi.fn())
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    axios.defaults.adapter = async (config) => {
+      const url = config.url!
+      calls.push(url)
+      let data: unknown = ''
+      const reject = (status: number) =>
+        Promise.reject({
+          isAxiosError: true,
+          response: { status, data: { message: 'hidden internal detail' } },
+        })
+      if (url.startsWith('/health/')) {
+        if (!health) return reject(503)
+      } else if (url === path + '/login' || url === path + '/refresh') {
+        if (failed) return reject(401)
+        if (url.endsWith('refresh')) renewed++
+        data = {
+          accessToken: crypto.randomUUID(),
+          expiresUtc: new Date(Date.now() + 900000).toISOString(),
+        }
+      } else if (url === path + '/enroll') data = 'TESTKEY'
+      else if (url === path + '/activate') data = ['saved-first-code']
+      else if (revoked) return reject(401)
+      else if (url.endsWith('/me')) data = user
+      else if (url.endsWith('/permissions')) data = user.permissions
+      else if (url.endsWith('/history')) data = []
+      else if (url.endsWith('/users')) return reject(403)
+      else if (!url.endsWith('/logout')) throw Error('Unexpected route')
+      return { data, config, status: 200, statusText: 'OK', headers: {} }
+    }
+  })
+  afterEach(() => {
+    cleanup()
+    axios.defaults.adapter = old
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    history.replaceState({}, '', '/')
+    delete document.documentElement.dataset.theme
+  })
+  const ui = () => render(<Portal path={path} local={false} />)
+  const enter = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  function credentials() {
+    if (tenantId) enter('Gym ID', tenantId)
+    enter('Email or username', body.loginName)
+    enter('Password', body.password)
+    click('Continue')
+  }
+  async function signIn() {
+    credentials()
+    enter('Authenticator code', '123456')
+    click('Sign in')
+    await screen.findByLabelText('Primary', {}, { timeout: 4000 })
+  }
+  it('keeps protected content hidden and validates credentials before any login', async () => {
+    location.hash = '#/users'
+    ui()
+    click('Continue')
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(screen.queryByLabelText('Primary')).toBeNull()
+    expect(calls).not.toContain(path + '/login')
+  })
+  it('accepts keyboard input and exposes the password visibility control', async () => {
+    ui()
+    const keyboard = userEvent.setup()
+    await keyboard.click(screen.getByLabelText('Password'))
+    await keyboard.tab()
+    await keyboard.keyboard('{Enter}')
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text')
+  })
+  it('offers recovery verification and hides server errors', async () => {
+    failed = true
+    ui()
+    credentials()
+    click('Use recovery code')
+    enter('Recovery code', 'a'.repeat(64))
+    click('Sign in')
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not verify')
+    expect(document.body).not.toHaveTextContent('hidden internal detail')
+  })
+  it('requires a valid invitation and displays recovery codes only after activation', async () => {
+    ui()
+    click('Activate account')
+    if (tenantId) enter('Gym ID', tenantId)
+    enter('User ID', crypto.randomUUID())
+    enter('Invitation token', 'a'.repeat(64))
+    click('Continue')
+    await screen.findByText('TESTKEY')
+    enter('New password', crypto.randomUUID())
+    enter('Authenticator code', '123456')
+    click('Activate account')
+    await screen.findByText('saved-first-code')
+    click('I saved my codes')
+    expect(screen.queryByText('saved-first-code')).toBeNull()
+  })
+  it('loads real paths for the realm and denies an unauthorized deep link', async () => {
+    location.hash = '#/users'
+    ui()
+    await signIn()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Access denied')
+    expect(screen.queryByRole('link', { name: /Staff|User administration/ })).toBeNull()
+    expect(calls).toContain(path + '/permissions')
+    expect(calls).toContain(path + '/me')
+  })
+  it('selects themes and reports failed health checks', async () => {
+    health = false
+    ui()
+    await screen.findByText('Cloud API unavailable')
+    click('Theme')
+    click('light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+  })
+  it('does not persist tokens and clears private cache on logout', async () => {
+    const api = new Session(path, false)
+    await api.login(body)
+    api.query.setQueryData(['secret'], user)
+    await api.logout()
+    expect(api.query.getQueryData(['secret'])).toBeUndefined()
+    expect(api.snapshot().user).toBeUndefined()
+    expect(calls).toContain(path + '/logout')
+    expect(localStorage.length + sessionStorage.length).toBe(0)
+  })
+  it('serializes concurrent refresh calls and clears revoked sessions', async () => {
+    const api = new Session(path, false)
+    await api.login(body)
+    await Promise.all([api.refresh(), api.refresh(), api.refresh()])
+    expect(renewed).toBe(1)
+    await expect(api.read('users', new AbortController().signal)).rejects.toMatchObject({ status: 403 })
+    expect(api.snapshot().user).toEqual(user)
+    revoked = true
+    await api.check()
+    expect(api.snapshot().reason).toBe('expired')
+  })
+  it('expires rather than keeping private data after a failed renewal', async () => {
+    vi.useFakeTimers()
+    const api = new Session(path, false)
+    await api.login(body)
+    failed = true
+    await vi.advanceTimersByTimeAsync(840000)
+    expect(api.snapshot().reason).toBe('expired')
+  })
+  it('formats PKR and local times for English and Urdu without inventing tenant data', () => {
+    expect(formatAmount(100, 'en-PK')).toContain('100')
+    expect(formatAmount(100, 'ur-PK')).toMatch(/Rs|PKR|روپے/)
+    expect(formatDate('2026-01-01T20:00:00Z', 'en-PK')).toMatch(/02|2 Jan/)
+  })
+  it('never offers offline production authentication', async () => {
+    render(<Portal path="/api/v1/auth" local />)
+    await waitFor(() => expect(screen.getByText(/Offline sign-in is disabled/)).toBeVisible())
+    expect(screen.queryByLabelText('Password')).toBeNull()
+  })
+}
