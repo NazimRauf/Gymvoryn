@@ -68,9 +68,11 @@ import {
   Tooltip,
 } from './ui'
 
+import { Organizations, Totals } from './Organizations'
 type Link = [string, string, string, LucideIcon]
 const gym: Link[] = [
   ['dashboard', 'Dashboard', 'dashboard.view', LayoutDashboard],
+  ['branches', 'Branches', 'branches.view', Building2],
   ['members', 'Members', 'members.view', Users],
   ['memberships', 'Memberships', 'memberships.view', CreditCard],
   ['attendance', 'Attendance', 'attendance.view', ClipboardList],
@@ -190,15 +192,7 @@ function Directory({ session, locale }: { session: Session; locale: Locale }) {
     <Skeleton />
   )
 }
-function Metric({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: LucideIcon
-  label: string
-  value: string | number
-}) {
+function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string | number }) {
   return (
     <Card className="metric">
       <div className="badge">
@@ -280,15 +274,34 @@ export default function Workspace({
     queryKey: ['history'],
     queryFn: ({ signal }) => session.read<EventItem[]>('auth/history', signal),
   })
+  const owner = !session.local && !session.platform && user.role === 'GymOwner'
+  const catalog = useQuery({
+    queryKey: ['organization', 'gym/branches'],
+    queryFn: ({ signal }) =>
+      session.organization<(Branch & { status: number })[]>('gym/branches', undefined, signal),
+    enabled: owner && user.permissions.includes('branches.view'),
+  })
+  const preferences = useQuery({
+    queryKey: ['organization', 'gym'],
+    queryFn: ({ signal }) =>
+      session.organization<{ gym: { defaultBranch: string | null } }>('gym', undefined, signal),
+    enabled: owner && user.permissions.includes('settings.view'),
+  })
+  const branchIds = catalog.data?.filter((b) => b.status === 1).map((b) => b.id) ?? user.branches
   const branches = useQueries({
-    queries: user.branches.map((id) => ({
+    queries: branchIds.map((id) => ({
       queryKey: ['branch', id],
       queryFn: ({ signal }: { signal: AbortSignal }) => session.read<Branch>(`branches/${id}`, signal),
       enabled: user.permissions.includes('branches.view'),
     })),
   })
-  const selected = user.branches.includes(branchId) ? branchId : user.branches[0]
-  const activeBranch = branches[user.branches.indexOf(selected)]?.data
+  const preferred = preferences.data?.gym.defaultBranch
+  const selected = branchIds.includes(branchId)
+    ? branchId
+    : preferred && branchIds.includes(preferred)
+      ? preferred
+      : branchIds[0]
+  const activeBranch = branches[branchIds.indexOf(selected)]?.data
   const role = readable(user.role)
   const notifications = [
     live === false ? 'API unavailable' : '',
@@ -345,13 +358,14 @@ export default function Workspace({
           {role} <b>·</b> {formatDate(new Date().toISOString(), locale)} PKT
         </span>
       </section>
+      {session.platform && user.permissions.includes('tenants.view') && <Totals session={session} />}
       <div className="metrics">
         <Metric icon={BadgeCheck} label="Account role" value={role} />
         <Metric icon={ShieldCheck} label="Permissions" value={user.permissions.length} />
         {session.platform ? (
           <Metric icon={History} label="Recent login events" value={history.data?.length ?? '—'} />
         ) : (
-          <Metric icon={Building2} label="Authorized branches" value={user.branches.length} />
+          <Metric icon={Building2} label="Authorized branches" value={branchIds.length} />
         )}
       </div>
       <div className="columns">
@@ -507,6 +521,8 @@ export default function Workspace({
     </Empty>
   ) : page === 'dashboard' ? (
     overview
+  ) : !session.local && (page === 'branches' || page === (session.platform ? 'tenants' : 'settings')) ? (
+    <Organizations key={page} session={session} user={user} branches={page === 'branches'} />
   ) : page === 'users' && !session.local ? (
     <Directory session={session} locale={locale} />
   ) : (
@@ -518,12 +534,7 @@ export default function Workspace({
   return (
     <div className={'workspace ' + (!isMobile && compact ? 'compact ' : '') + (drawer ? 'opened' : '')}>
       {drawer && (
-        <button
-          className="scrim"
-          aria-label="Close navigation"
-          onClick={() => open(false)}
-          tabIndex={-1}
-        />
+        <button className="scrim" aria-label="Close navigation" onClick={() => open(false)} tabIndex={-1} />
       )}
       <aside ref={sidebar} inert={isMobile && !drawer}>
         <div className="row">
@@ -547,7 +558,13 @@ export default function Workspace({
             >
               <Icon size={18} />
               <span>{label}</span>
-              {!['dashboard', 'users'].includes(path) && <span className="soon">Soon</span>}
+              {![
+                'dashboard',
+                'users',
+                'tenants',
+                'branches',
+                ...(session.platform ? [] : ['settings']),
+              ].includes(path) && <span className="soon">Soon</span>}
             </a>
           ))}
         </nav>
@@ -597,7 +614,7 @@ export default function Workspace({
                 notify('Branch selection updated')
               }}
             >
-              {user.branches.map((id, k) => (
+              {branchIds.map((id, k) => (
                 <option key={id} value={id}>
                   {branches[k]?.data?.name || 'Branch ' + id.slice(0, 8)}
                 </option>
@@ -615,11 +632,7 @@ export default function Workspace({
             }
           >
             <small>Notifications</small>
-            {notifications.length ? (
-              notifications.map((n) => <p key={n}>{n}</p>)
-            ) : (
-              <p>No current alerts</p>
-            )}
+            {notifications.length ? notifications.map((n) => <p key={n}>{n}</p>) : <p>No current alerts</p>}
           </Menu>
           <Menu
             label="Profile menu"

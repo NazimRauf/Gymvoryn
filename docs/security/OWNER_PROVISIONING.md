@@ -1,0 +1,10 @@
+# Founding owner handoff
+
+1. Use a verified SuperAdmin MFA session in the platform portal. Confirm the customer, owner login and primary branch independently. A SupportOperator or platform administrator without tenants.create cannot register gyms.
+2. Register once. The platform determines GymOwner, tenant membership and the new branch. Owners have access to all active branches of their own gym. No role or existing owner ID is accepted from the wizard.
+3. Privately provide the tenant GUID, login, user GUID and single-use token to the verified owner through an approved secure channel. Avoid support tickets, screenshots, analytics and HTTP body logging. No email or SMS is sent. Close the result panel after transfer. The response is not stored in a query cache or persistent browser storage.
+4. Use the cloud-connected Gym Web enrollment workflow. The owner sets their password, enrolls an authenticator and saves the recovery codes privately. The existing POST /api/v1/auth/enroll and /activate workflow consumes the invitation on successful activation. Enrollment setup alone does not consume it. Use a fresh TOTP step to sign in.
+
+The existing credential generator supplies 32 random bytes. Only a digest and 30-minute expiration are persisted. Account revision checks protect competing updates. Activation clears the invite and updates the registry owner flag. Do not share the authenticator key or recovery codes with the platform administrator.
+
+If handoff fails, verify tenant and identity before any recovery. Do not register another gym. Once the invitation expires, a trusted host operator can use [provision-first](../development/ADMIN_PROVISIONING.md) with the existing tenant GUID and original login. This is limited to an active gym with one inactive, never-activated, expired bootstrap owner. Reissuance invalidates previous enrollment material. Escalate other cases for controlled recovery. There is no general platform owner takeover endpoint. Test this operational recovery procedure separately before production use.

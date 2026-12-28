@@ -27,6 +27,7 @@ export function portalTests(path: PortalPath) {
     health = true
   const calls: string[] = []
   beforeEach(() => {
+    user.permissions = ['dashboard.view']
     renewed = 0
     revoked = false
     failed = false
@@ -73,6 +74,8 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/me')) data = user
       else if (url.endsWith('/permissions')) data = user.permissions
       else if (url.endsWith('/history')) data = []
+      else if (url.includes('/tenants?')) data = { items: [], total: 0 }
+      else if (url.endsWith('/gym/branches')) data = []
       else if (url.endsWith('/users')) return reject(403)
       else if (!url.endsWith('/logout')) throw Error('Unexpected route')
       return { data, config, status: 200, statusText: 'OK', headers: {} }
@@ -110,6 +113,30 @@ export function portalTests(path: PortalPath) {
     expect(screen.queryByLabelText('Primary')).toBeNull()
     expect(calls).not.toContain(path + '/login')
   })
+  it('keeps registration and branch mutations hidden for read-only users', async () => {
+    user.permissions.push(platform ? 'tenants.view' : 'branches.view')
+    location.hash = platform ? '#/tenants' : '#/branches'
+    ui()
+    await signIn()
+    await screen.findByText(platform ? 'No gyms match this selection.' : 'No matching branches')
+    expect(screen.queryByRole('button', { name: platform ? 'Register gym' : 'Add branch' })).toBeNull()
+  })
+  if (platform)
+    it('retains wizard values and applies regional defaults before submission', async () => {
+      user.permissions.push('tenants.view', 'tenants.create')
+      location.hash = '#/tenants'
+      ui()
+      await signIn()
+      click('Register gym')
+      enter('Gym name', 'Test Club')
+      enter('Gym code', 'TEST')
+      click('Continue')
+      expect(screen.getByLabelText('Currency')).toHaveValue('PKR')
+      expect(screen.getByLabelText('Time zone')).toHaveValue('Asia/Karachi')
+      click('Back')
+      expect(screen.getByLabelText('Gym name')).toHaveValue('Test Club')
+      expect(calls).not.toContain('/api/v1/platform/tenants')
+    })
   it('accepts keyboard input and exposes the password visibility control', async () => {
     ui()
     const keyboard = userEvent.setup()

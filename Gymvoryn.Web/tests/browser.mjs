@@ -101,13 +101,76 @@ try {
     ).violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
   )
   if (mobileIssues.length) failures.push(['light', mobileIssues])
+  phase = 'organization'
+  const desktop = () => page.setViewportSize({ width: 1440, height: 1090 })
+  await desktop()
+  if (platform) {
+    await page.locator('a[href="#/tenants"]').click()
+    await click('Register gym')
+    const fill = async (values) => {
+      for (const [key, value] of Object.entries(values)) await page.locator('#org-' + key).fill(value)
+    }
+    await fill({ name: 'Summit Training Club', code: 'SUMMIT-TEST', legalName: 'Summit Training' })
+    await click('Continue')
+    await fill({
+      contactPerson: 'Alex Taylor',
+      email: 'test@example.org',
+      phone: '+92 300 1234567',
+      address: '10 Test Road',
+      city: 'Karachi',
+    })
+    await inspect('wizard')
+    await desktop()
+    await click('Continue')
+    await fill({ branchName: 'Central', branchCode: 'CENTRAL', branchAddress: '10 Test Road' })
+    await click('Continue')
+    await fill({ ownerName: 'Alex Taylor', ownerLogin: 'owner@example.org' })
+    await click('Continue')
+    phase = 'registration'
+    const registered = page.waitForResponse(
+      (r) => r.url().endsWith('/platform/tenants') && r.request().method() === 'POST',
+    )
+    await click('Register gym')
+    assert.equal((await registered).status(), 200)
+    await click('I have secured the invitation')
+    await page.getByText('Central', { exact: true }).waitFor()
+    await inspect('branches')
+    await desktop()
+    await click('← All gyms')
+    await page.locator('#gym-search').fill('SUMMIT-TEST')
+    await page.getByText('SUMMIT-TEST', { exact: true }).waitFor()
+    await inspect('directory')
+  } else {
+    await page.locator('a[href="#/branches"]').click()
+    await click('Add branch')
+    await page.locator('#org-branchName').fill('North Annex')
+    await page.locator('#org-branchCode').fill('NORTH')
+    await page.locator('#org-branchAddress').fill('North Test Road')
+    await click('Save branch')
+    await page.getByText('North Annex', { exact: true }).waitFor()
+    await inspect('branches')
+    await desktop()
+    phase = 'owner settings'
+    await page.locator('a[href="#/settings"]').click()
+    await click('Edit profile')
+    await page.locator('#org-contactPerson').fill('Test Owner')
+    await page.locator('#org-phone').fill('+92 300 1234567')
+    await page.locator('#org-address').fill('10 Test Road')
+    await page.locator('#org-city').fill('Karachi')
+    await page.getByLabel('Default branch').selectOption({ label: 'North Annex' })
+    await page.getByLabel('Gym logo').selectOption('mountain')
+    await click('Save profile')
+    await page.getByText(/Test Owner ·/).waitFor()
+    assert.equal(await page.getByRole('button', { name: /^(suspend|activate|close)$/i }).count(), 0)
+    await inspect('settings')
+  }
   phase = 'logout'
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
   await click('Profile menu')
   phase = 'profile sign out'
   await page.locator('.drop').getByRole('button', { name: 'Sign out' }).click()
   phase = 'confirm sign out'
-  const signedOut = page.waitForResponse(response => response.url().endsWith('/auth/logout'))
+  const signedOut = page.waitForResponse((response) => response.url().endsWith('/auth/logout'))
   await click('Confirm sign out')
   assert.equal((await signedOut).status(), 204)
   phase = 'after sign out'

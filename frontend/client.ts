@@ -1,4 +1,4 @@
-import axios from 'axios'
+﻿import axios from 'axios'
 import { QueryClient } from '@tanstack/react-query'
 
 export type PortalPath = '/api/v1/auth' | '/api/v1/platform/auth'
@@ -141,8 +141,7 @@ export class Session {
       if (life.aborted) return
       if (
         (this.platform && user.tenantId !== null) ||
-        (!this.platform &&
-          (!body.tenantId || body.tenantId.toLowerCase() !== user.tenantId?.toLowerCase()))
+        (!this.platform && (!body.tenantId || body.tenantId.toLowerCase() !== user.tenantId?.toLowerCase()))
       )
         throw new ApiError(403)
       this.publish({ user, expires: ticket.expiresUtc })
@@ -200,13 +199,16 @@ export class Session {
       /* A 401 clears the session in send. Network errors never extend the lease. */
     }
   }
-  async read<T>(
-    resource: 'auth/history' | 'users' | `branches/${string}`,
-    signal: AbortSignal,
-  ): Promise<T> {
+  async read<T>(resource: 'auth/history' | 'users' | `branches/${string}`, signal: AbortSignal): Promise<T> {
     await this.renew
     if (!this.ticket) throw new ApiError(401)
     return this.send<T>(this.path.slice(0, -4) + resource, undefined, this.ticket.accessToken, signal)
+  }
+  async organization<T>(resource: string, data?: unknown, signal?: AbortSignal) {
+    if (!/^(gym|tenants)([/?]|$)/.test(resource) || resource.includes('..')) throw new ApiError(400)
+    await this.renew
+    if (!this.ticket) throw new ApiError(401)
+    return this.send<T>(this.path.slice(0, -4) + resource, data, this.ticket.accessToken, signal)
   }
   async change(current: string, replacement: string) {
     await this.renew

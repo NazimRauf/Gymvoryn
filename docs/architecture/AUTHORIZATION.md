@@ -4,7 +4,7 @@ ASP.NET Core fallback policy requires an authenticated session. Each permission 
 
 ## Admin boundaries
 
-SuperAdmin manages subordinate platform users. PlatformAdministrator and SupportOperator have narrower control-plane capabilities. None has a default gym scope. GymOwner manages staff in its own tenant only. Root accounts are created through a separate interactive bootstrap, never by self-registration. Admin endpoints cannot create another root, promote to root, change their own authority or edit a root. No role mutation or deletion endpoint exists for protected roles.
+SuperAdmin manages subordinate platform users. PlatformAdministrator and SupportOperator have narrower control-plane capabilities. None has a default gym scope. GymOwner manages staff in its own tenant only. The platform root is created through interactive bootstrap. The [onboarding transaction](TENANT_ONBOARDING.md) allows only SuperAdmin to create the founding GymOwner of a new gym. General user administration cannot create another root, promote to root, change its own authority or edit a root. No role mutation or deletion endpoint exists for protected roles.
 
 Each user holds one role. A custom role has a stable tenant-local ID, immutable name and an explicit permission set. Create a new role and reassign to change that set. Changes rotate the target stamp. The custom role foreign key includes scope. Delegation excludes identity management, infrastructure and platform permissions. Unknown roles grant nothing.
 

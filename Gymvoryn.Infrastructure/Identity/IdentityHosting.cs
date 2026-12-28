@@ -113,10 +113,11 @@ public static class IdentityHosting
             {
                 var status = ex switch
                 {
-                    InvalidInput or BadHttpRequestException or System.Text.Json.JsonException => 400,
+                    Domain.Common.BusinessRuleException or InvalidInput or BadHttpRequestException or System.Text.Json.JsonException => 400,
+                    MissingGym => 404,
                     AuthDenied => 401,
                     AccessDenied or Application.Exceptions.ForbiddenException or Application.Exceptions.MissingTenantException => 403,
-                    DbUpdateConcurrencyException or DbUpdateException { InnerException: PostgresException { SqlState: "23505" } } => 409,
+                    PostgresException { SqlState: "23505" } or DbUpdateConcurrencyException or DbUpdateException { InnerException: PostgresException { SqlState: "23505" } } => 409,
                     NpgsqlException or DbUpdateException => 503,
                     _ => 500
                 };
@@ -170,6 +171,33 @@ public static class IdentityHosting
             }).RequireAuthorization("branches.view");
 
         if (local) return;
+        if (platform)
+            root.MapPost("/tenants", (GymRegistration input, IdentityService service, CancellationToken ct) =>
+                service.Onboard(input, ct)).RequireAuthorization("tenants.create");
+        if (platform)
+        {
+            root.MapGet("/tenants", (string? search, int? status, int? page, IdentityService s, CancellationToken ct) =>
+                s.Directory(search, status, page, ct)).RequireAuthorization("tenants.view");
+            root.MapGet("/tenants/statistics", (IdentityService s, CancellationToken ct) =>
+                s.Statistics(ct)).RequireAuthorization("tenants.view");
+            root.MapPost("/tenants/{tenant:guid}/status", (Guid tenant, Transition input, IdentityService s, CancellationToken ct) =>
+                s.UpdateGym(tenant, null, input, ct)).RequireAuthorization("tenants.configure");
+        }
+        var gyms = root.MapGroup(platform ? "/tenants/{tenant:guid}" : "/gym");
+        static Guid? Target(HttpContext context) =>
+            context.Request.RouteValues.TryGetValue("tenant", out var value) ? Guid.Parse(value!.ToString()!) : null;
+        gyms.MapGet("", (HttpContext c, IdentityService s, CancellationToken ct) =>
+            s.Profile(Target(c), ct)).RequireAuthorization(platform ? "tenants.view" : "settings.view");
+        gyms.MapPost("/profile", (HttpContext c, EditGym input, IdentityService s, CancellationToken ct) =>
+            s.UpdateGym(Target(c), input, null, ct)).RequireAuthorization(platform ? "tenants.update" : "settings.configure");
+        gyms.MapGet("/branches", (HttpContext c, IdentityService s, CancellationToken ct) =>
+            s.Sites(Target(c), ct)).RequireAuthorization(platform ? "tenants.view" : "branches.view");
+        gyms.MapPost("/branches", (HttpContext c, EditSite input, IdentityService s, CancellationToken ct) =>
+            s.UpdateSite(Target(c), null, input, null, ct)).RequireAuthorization(platform ? "tenants.configure" : "branches.create");
+        gyms.MapPost("/branches/{site:guid}", (HttpContext c, Guid site, EditSite input, IdentityService s, CancellationToken ct) =>
+            s.UpdateSite(Target(c), site, input, null, ct)).RequireAuthorization(platform ? "tenants.configure" : "branches.update");
+        gyms.MapPost("/branches/{site:guid}/status", (HttpContext c, Guid site, Transition input, IdentityService s, CancellationToken ct) =>
+            s.UpdateSite(Target(c), site, null, input, ct)).RequireAuthorization(platform ? "tenants.configure" : "branches.configure");
         auth.MapPost("/recovery-codes", (RecoveryRequest body, IdentityService service, CancellationToken ct) =>
             service.ReplaceCodes(body, ct)).RequireRateLimiting("credentials");
         auth.MapPost("/enroll", (Enrollment input, IdentityService service, CancellationToken ct) =>

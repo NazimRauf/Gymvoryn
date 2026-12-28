@@ -1,4 +1,4 @@
-﻿using Gymvoryn.Domain.Common;
+using Gymvoryn.Domain.Common;
 
 namespace Gymvoryn.Domain.Organizations;
 
@@ -9,8 +9,8 @@ public sealed class Branch : TenantEntity
     private readonly Tenant _tenant;
     private Branch() => (_tenant, Name, Address, Code) = (null!, null!, null!, null!);
     public string Code { get; }
-    public string Name { get; }
-    public string Address { get; }
+    public string Name { get; private set; }
+    public string Address { get; private set; }
     public BranchStatus Status { get; private set; } = BranchStatus.Active;
     public bool IsOperational => Status == BranchStatus.Active && _tenant.Status == TenantStatus.Active;
 
@@ -24,6 +24,17 @@ public sealed class Branch : TenantEntity
         Code = text.ToUpperInvariant();
         Name = GymDetails.Required(name, 150);
         Address = GymDetails.Required(address, 300);
+    }
+
+    public void UpdateDetails(string name, string address)
+    {
+        if (!IsOperational)
+            throw new BusinessRuleException("branch.inactive");
+        var nextName = GymDetails.Required(name, 150);
+        var nextAddress = GymDetails.Required(address, 300);
+        Name = nextName;
+        Address = nextAddress;
+        MarkUpdated();
     }
 
     public Installation RegisterInstallation(string name)

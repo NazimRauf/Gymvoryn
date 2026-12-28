@@ -7,9 +7,9 @@ Use dedicated databases and distinct login credentials. A trusted DBA provisions
 | Role | Access |
 | --- | --- |
 | gym_migrator | Owns migration objects in the isolated target database. DDL only during controlled changes. Keep credentials separate between environments. |
-| gym_cloud | Cloud tenant reads, branch inserts and status/version updates, audit inserts, queue and checkpoint operations. |
+| gym_cloud | Tenant-scoped cloud reads, profile column updates, branch inserts and controlled detail/status/version updates, audit inserts, queue and checkpoint operations. |
 | gym_local | Local equivalent plus read-only singleton binding access. |
-| gym_console | Cloud platform human accounts only, with no operational table grants. |
+| gym_console | Platform identities and [cloud onboarding](TENANT_ONBOARDING.md). Registry reads and controlled writes, founding owner insertion, scoped branch column grants and invoker-rights counting. No gym account reads. |
 | gym_platform | Explicit cloud registry path. Reads and inserts registry rows, limited status and detail updates. Never used as a tenant role. |
 | gym_local_setup | Local provisioning path for the binding and registry. Never available to normal local operations. |
 

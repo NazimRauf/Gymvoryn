@@ -15,7 +15,7 @@ AddGymvorynApplication registers a scoped TenantGuard and singleton TimeProvider
 
 ## Provisioning exception
 
-Tenant creation is a platform operation with no existing tenant scope. AddTenantProvisioning is opt-in. A trusted host must supply ITenantProvisioningPolicy and ITenantRegistry. Deny provisioning before writing if permission is absent. The normal application registration supplies neither implementation. Phase 2 verifies registry uniqueness against PostgreSQL.
+Tenant creation is a platform operation with no existing tenant scope. AddTenantProvisioning is opt-in. A trusted host must supply ITenantProvisioningPolicy and ITenantRegistry. Deny provisioning before writing if permission is absent. The normal application registration supplies neither implementation. Phase 2 verifies registry uniqueness against PostgreSQL. Phase 5A uses the authenticated [cloud onboarding transaction](TENANT_ONBOARDING.md) for the full graph. The single-row adapter cannot span the identity transaction. The console session must be authorized before opening branch scope on behalf of a gym.
 
 ## Pending controls
 
