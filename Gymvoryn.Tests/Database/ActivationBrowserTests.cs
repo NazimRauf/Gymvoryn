@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
@@ -48,6 +48,7 @@ public sealed partial class PostgresTests
             var app = builder.Build();
             if (local) { app.UseDefaultFiles(); app.UseStaticFiles(); }
             app.UseGymIdentity(local);
+            if (!local) Gymvoryn.Sync.Hosting.MapCloudSync(app);
             app.MapGet("/health/live", () => Microsoft.AspNetCore.Http.Results.Ok()).AllowAnonymous();
             return app;
         }
@@ -57,7 +58,7 @@ public sealed partial class PostgresTests
         pc.Configuration["Activation:OperatorCode"] = secret;
         pc.Configuration["Activation:CloudOrigin"] = cloud.Urls.Single();
         pc.Configuration["ConnectionStrings:LocalSetup"] = setup;
-        LocalActivation.MapSetup(pc, () => new SocketsHttpHandler
+        SocketsHttpHandler TrustTestCertificate() => new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false,
@@ -69,7 +70,8 @@ public sealed partial class PostgresTests
                     CustomTrustStore = { tls }
                 }
             }
-        });
+        };
+        LocalActivation.MapSetup(pc, TrustTestCertificate);
         await pc.StartAsync();
         try
         {
@@ -98,6 +100,17 @@ public sealed partial class PostgresTests
             try { await proc.WaitForExitAsync(timeout.Token); }
             finally { if (!proc.HasExited) proc.Kill(true); }
             Assert.True(proc.ExitCode == 0, await errors);
+            using var http = new HttpClient(TrustTestCertificate()) { BaseAddress = new Uri(cloud.Urls.Single()) };
+            var runtime = new Npgsql.NpgsqlConnectionStringBuilder(Connection(true)) { Database = "gymvoryn_wizard_test" }.ConnectionString;
+            await using (var competing = new Npgsql.NpgsqlConnection(new Npgsql.NpgsqlConnectionStringBuilder(runtime) { Pooling = false }.ConnectionString))
+            {
+                await competing.OpenAsync();
+                await using var lease = new Npgsql.NpgsqlCommand("SELECT pg_advisory_lock(60248232)", competing);
+                await lease.ExecuteNonQueryAsync();
+                Assert.False(await Gymvoryn.Sync.SyncWorker.Once(runtime, http, default));
+            }
+            Assert.True(await Gymvoryn.Sync.SyncWorker.Once(runtime, http, default));
+            Assert.True(await Gymvoryn.Sync.SyncWorker.Once(runtime, http, default));
             using var bound = CngKey.Open(alias);
             Assert.False(bound.IsMachineKey);
             Assert.Equal(CngExportPolicies.None, bound.ExportPolicy);

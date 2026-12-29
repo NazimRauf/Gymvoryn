@@ -34,6 +34,7 @@ namespace Gymvoryn.Cloud.API
             app.UseHttpsRedirection();
 
             app.UseGymIdentity(false);
+            Gymvoryn.Sync.Hosting.MapCloudSync(app);
 
 
             app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

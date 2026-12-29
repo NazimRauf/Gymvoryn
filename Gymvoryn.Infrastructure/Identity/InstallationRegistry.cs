@@ -1,4 +1,4 @@
-using Gymvoryn.Domain.Organizations;
+﻿using Gymvoryn.Domain.Organizations;
 using Gymvoryn.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -56,6 +56,7 @@ internal sealed partial class IdentityService
         var id = Guid.NewGuid();
         if (existing is Guid old && change != null)
         {
+            await db.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({old.ToString()},6))",ct);
             var current = await Machines(w, tenant).SingleOrDefaultAsync(x => x.Id == old, ct) ?? throw new MissingGym();
             if (change.Action == "activate") throw new AccessDenied();
             var next = Installation.Next(current.Status, change.Action);

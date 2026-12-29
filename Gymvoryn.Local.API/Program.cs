@@ -10,6 +10,7 @@ namespace Gymvoryn.Local.API
         {
             var builder = WebApplication.CreateBuilder(args);
 
+            Gymvoryn.Sync.BackgroundSync.AddLocalSync(builder.Services,builder.Configuration);
             builder.Services.AddLocalStore(builder.Configuration.GetConnectionString("LocalDatabase"));
 
             builder.Services.AddGymIdentity(true, builder.Configuration.GetConnectionString("LocalDatabase"));

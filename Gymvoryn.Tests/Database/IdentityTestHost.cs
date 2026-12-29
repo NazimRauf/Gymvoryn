@@ -67,6 +67,7 @@ internal sealed class IdentityTestHost : IAsyncDisposable
         var app = builder.Build();
         app.MapOpenApi();
         app.UseGymIdentity(local);
+        if(!local) Gymvoryn.Sync.Hosting.MapCloudSync(app);
         await app.StartAsync();
         return new IdentityTestHost(app, clock);
     }

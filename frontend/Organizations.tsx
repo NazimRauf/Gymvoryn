@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react'
+﻿import SyncCenter from './SyncCenter'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dumbbell, Mountain } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -305,7 +306,7 @@ function Wizard({ session, close }: { session: Session; close: (id?: string) => 
     </Card>
   )
 }
-export function Organizations(props: Props & { installations?: boolean }) {
+export function Organizations(props: Props & { installations?: boolean; monitoring?: boolean }) {
   const { session, user } = props
   const [search, find] = useState('')
   const [status, filter] = useState(0)
@@ -316,6 +317,7 @@ export function Organizations(props: Props & { installations?: boolean }) {
     'tenants?' + new URLSearchParams({ search, status: String(status), page: String(page) }),
     session.platform && !id,
   )
+  if (props.monitoring && id) return <SyncCenter session={session} tenant={id} back={() => choose('')} />
   if (props.installations && id) return <InstallationCenter {...props} tenant={id} back={() => choose('')} />
   if (id === 'new') return <Wizard session={session} close={(id) => choose(id || '')} />
   if (id || !session.platform)
@@ -324,13 +326,15 @@ export function Organizations(props: Props & { installations?: boolean }) {
     <Card className="org">
       <div className="row">
         <h2>
-          {props.installations
-            ? 'Installation center · Choose a gym'
-            : props.branches
-              ? 'Choose a gym'
-              : 'Tenant directory'}
+          {props.monitoring
+            ? 'Sync monitoring · Choose a gym'
+            : props.installations
+              ? 'Installation center · Choose a gym'
+              : props.branches
+                ? 'Choose a gym'
+                : 'Tenant directory'}
         </h2>
-        {!props.installations && user.permissions.includes('tenants.create') && (
+        {!props.monitoring && !props.installations && user.permissions.includes('tenants.create') && (
           <Button className="primary" onClick={() => choose('new')}>
             Register gym
           </Button>
@@ -884,9 +888,7 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
               <b>{r.name}</b>
               <span>{site(r.branchId)?.name}</span>
               <span>
-                {r.deadline && Date.parse(r.deadline) <= now
-                  ? 'Invitation expired'
-                  : machineStates[r.status]}{' '}
+                {r.deadline && Date.parse(r.deadline) <= now ? 'Invitation expired' : machineStates[r.status]}{' '}
                 ›
               </span>
             </button>

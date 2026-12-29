@@ -68,6 +68,7 @@ import {
   Tooltip,
 } from './ui'
 
+import SyncCenter from './SyncCenter'
 import { Organizations, Totals } from './Organizations'
 type Link = [string, string, string, LucideIcon]
 const gym: Link[] = [
@@ -95,7 +96,7 @@ const platform: Link[] = [
   ['licenses', 'Licenses', 'licensing.view', KeyRound],
   ['installations', 'Installations', 'installations.view', HardDrive],
   ['payments', 'Platform payments', 'billing.view', Banknote],
-  ['sync', 'Sync monitoring', 'tenants.view', CloudCog],
+  ['sync', 'Sync monitoring', 'installations.view', CloudCog],
   ['backup', 'Backup monitoring', 'tenants.configure', Database],
   ['users', 'User administration', 'users.view', UserRoundCog],
   ['audit', 'Audit logs', 'audit.view', History],
@@ -432,7 +433,11 @@ export default function Workspace({
                 Sync
               </dt>
               <dd>
-                <Status>Unavailable</Status>
+                {available.some(([path]) => path === 'sync') && !session.local ? (
+                  <a href="#/sync">View status</a>
+                ) : (
+                  <Status>Unavailable</Status>
+                )}
               </dd>
             </div>
             {!session.platform && (
@@ -521,6 +526,12 @@ export default function Workspace({
     </Empty>
   ) : page === 'dashboard' ? (
     overview
+  ) : !session.local && page === 'sync' ? (
+    session.platform ? (
+      <Organizations key={page} session={session} user={user} branches={false} monitoring />
+    ) : (
+      <SyncCenter session={session} />
+    )
   ) : session.platform && page === 'installations' ? (
     <Organizations key={page} session={session} user={user} branches={false} installations />
   ) : !session.local && (page === 'branches' || page === (session.platform ? 'tenants' : 'settings')) ? (
@@ -565,6 +576,7 @@ export default function Workspace({
                 'users',
                 'tenants',
                 'branches',
+                ...(!session.local ? ['sync'] : []),
                 ...(session.platform ? ['installations'] : ['settings']),
               ].includes(path) && <span className="soon">Soon</span>}
             </a>

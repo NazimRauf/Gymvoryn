@@ -1,4 +1,6 @@
 ﻿using System.Diagnostics;
+using System.Net.Http.Json;
+using Gymvoryn.Sync;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -63,6 +65,7 @@ public sealed partial class PostgresTests
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.UseGymIdentity(false);
+        Gymvoryn.Sync.Hosting.MapCloudSync(app);
         app.MapGet("/health/live", () => Microsoft.AspNetCore.Http.Results.Ok()).AllowAnonymous();
         app.MapGet("/health/ready", async (Microsoft.AspNetCore.Http.HttpContext http) =>
             await Registration.IsReadyAsync<CloudDbContext>(http.RequestServices, http.RequestAborted)
@@ -71,6 +74,26 @@ public sealed partial class PostgresTests
         await using var scope = app.Services.CreateAsyncScope();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
         Guid? tenant = platform ? null : await NewGym();
+        await using var reporting=await IdentityTestHost.Start(platformFixture:fixture);
+        using var syncKey=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        Cycle? cycle=null;
+        if(tenant is Guid gym)
+        {
+            await reporting.LoginAs(fixture.ConsoleRoot??=await reporting.Owner(null));
+            var path=IdentityTestHost.Platform+"/tenants/"+gym;
+            var branch=Assert.Single((await reporting.Client.GetFromJsonAsync<SiteRow[]>(path+"/branches"))!);
+            var desk=await reporting.Post<Handoff>(path+"/installations",new NewMachine(branch.Id,"Reception PC"));
+            reporting.Bearer(null);
+            var ask=new ChallengeRequest(gym,desk.Id,Convert.ToBase64String(syncKey.ExportSubjectPublicKeyInfo()),
+                "activate",desk.Code!.Split('.')[2]);
+            var c=await reporting.Post<Challenge>(MachineRoot+"challenge",ask);
+            var snapshot=await reporting.Post<Snapshot>(MachineRoot+"activate",Sign(c,syncKey));
+            await LocalActivation.Bind(await SetupTarget(false,report:true),snapshot,"Test only",default);
+            var runtime=new NpgsqlConnectionStringBuilder(Connection(true)){Database="gymvoryn_report_test"}.ConnectionString;
+            var binding=new Binding(gym,desk.Id,branch.Id,snapshot.Version);
+            cycle=new Cycle(runtime,binding,new Transport(reporting.Client,binding,syncKey).Send);
+            Assert.True(await cycle.Tick(default));
+        }
         Enrolled user;
         if (platform && fixture.ConsoleRoot is { } existing)
             user = existing;
@@ -110,6 +133,11 @@ public sealed partial class PostgresTests
         try { await process.WaitForExitAsync(timeout.Token); }
         finally { if (!process.HasExited) process.Kill(true); }
         Assert.True(process.ExitCode == 0, (await output) + (await errors));
+        if(cycle!=null)
+        {
+            Assert.False(await cycle.Tick(default));
+            Assert.True(await cycle.Tick(default));
+        }
         await app.StopAsync();
     }
 }

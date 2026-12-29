@@ -64,7 +64,7 @@ public static class IdentityHosting
         services.AddAuthorization(options =>
         {
             if (!local)
-                foreach (var scope in new[] { "snapshot", "health" })
+                foreach (var scope in new[] { "snapshot", "health", "sync" })
                     options.AddPolicy("installation." + scope, p => p.AddAuthenticationSchemes("Installation")
                         .RequireAuthenticatedUser().RequireClaim("scope", scope));
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();

@@ -75,7 +75,7 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/permissions')) data = user.permissions
       else if (url.endsWith('/history')) data = []
       else if (url.includes('/tenants?')) data = { items: [], total: 0 }
-      else if (url.endsWith('/gym/branches')) data = []
+      else if (url.endsWith('/gym/branches') || url.endsWith('/gym/sync')) data = []
       else if (url.endsWith('/users')) return reject(403)
       else if (!url.endsWith('/logout')) throw Error('Unexpected route')
       return { data, config, status: 200, statusText: 'OK', headers: {} }
@@ -230,6 +230,15 @@ export function portalTests(path: PortalPath) {
       click('Verify installation')
       expect(await screen.findByText('Check both codes before connecting.')).toBeVisible()
       expect(calls).not.toContain('/api/v1/setup/activation')
+    })
+  if (!platform)
+    it('shows an honest empty Sync Center and no fictional counts', async () => {
+      user.permissions.push('sync.view')
+      location.hash = '#/sync'
+      ui()
+      await signIn()
+      expect(await screen.findByText('No registered installations')).toBeVisible()
+      expect(screen.queryByText('Sync now')).toBeNull()
     })
   it('never offers offline production authentication', async () => {
     render(<Portal path="/api/v1/auth" local />)

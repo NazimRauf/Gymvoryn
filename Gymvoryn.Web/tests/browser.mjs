@@ -177,6 +177,20 @@ try {
     assert.equal(await page.getByRole('button', { name: /^(suspend|activate|close)$/i }).count(), 0)
     await inspect('settings')
   }
+  phase = 'sync'
+  await desktop()
+  await page.locator('a[href="#/sync"]').click()
+  if (platform) {
+    await page.locator('#gym-search').fill('SUMMIT-TEST')
+    await page.getByText('SUMMIT-TEST', { exact: true }).click()
+    await page.getByText('Front reception', { exact: true }).waitFor()
+  } else {
+    await page.getByText('Reception PC', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Sync now', exact: true }).first().click()
+    await click('Confirm request')
+    await page.getByText('Worker request pending').waitFor()
+  }
+  await inspect('sync')
   phase = 'logout'
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
   await click('Profile menu')

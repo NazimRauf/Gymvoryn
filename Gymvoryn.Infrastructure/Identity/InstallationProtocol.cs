@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Gymvoryn.Domain.Organizations;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +12,7 @@ internal sealed class InstallationError(string reason) : Exception
 
 internal sealed record ChallengeRequest(Guid TenantId, Guid InstallationId, string PublicKey, string Purpose, string? Code);
 internal sealed record Challenge(Guid TenantId, Guid InstallationId, Guid BranchId, string Purpose, long Version, string Nonce);
-internal sealed record MachineProof(Challenge Challenge, string PublicKey, string AppVersion, string Signature);
+internal sealed record MachineProof(Challenge Challenge, string PublicKey, string AppVersion, string Signature, string? BodyHash = null);
 internal sealed record Snapshot(Guid TenantId, Guid InstallationId, Guid BranchId, long Version, string Name,
     string Gym, string Code, string Email, string Currency, string Zone, string? Preferences,
     string Branch, string BranchCode, string Address, string PublicKey, DateTimeOffset ValidUntil);
@@ -38,9 +38,9 @@ internal static class MachineCrypto
         }
     }
 
-    internal static byte[] Payload(Challenge c, string key, string app) =>
+    internal static byte[] Payload(Challenge c, string key, string app, string? bodyHash = null) =>
         Encoding.UTF8.GetBytes(FormattableString.Invariant(
-            $"Gymvoryn/v1|{c.Purpose}|{c.TenantId:N}|{c.InstallationId:N}|{c.BranchId:N}|{c.Version}|{c.Nonce}|{key}|{app}"));
+            $"Gymvoryn/v1|{c.Purpose}|{c.TenantId:N}|{c.InstallationId:N}|{c.BranchId:N}|{c.Version}|{c.Nonce}|{key}|{app}") + (bodyHash == null ? "" : "|" + bodyHash));
 
     internal static void Verify(MachineProof proof)
     {
@@ -50,7 +50,7 @@ internal static class MachineCrypto
         using var key = Open(proof.PublicKey);
         Span<byte> signature = stackalloc byte[64];
         if (!Convert.TryFromBase64String(proof.Signature, signature, out var count) || count != 64 ||
-            !key.VerifyData(Payload(proof.Challenge, proof.PublicKey, proof.AppVersion), signature,
+            !key.VerifyData(Payload(proof.Challenge, proof.PublicKey, proof.AppVersion, proof.BodyHash), signature,
                 HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)) throw new AuthDenied();
     }
 }
@@ -84,7 +84,7 @@ internal sealed partial class IdentityService
                         AND invitation={Credentials.Digest(input.Code)}) AS "Value"
                     """).SingleAsync(ct)) throw new InstallationError("invalid-code");
         }
-        else if (input.Purpose is not ("health" or "snapshot") || row.Status != InstallationStatus.Active ||
+        else if (input.Purpose is not ("health" or "snapshot" or "sync") || row.Status != InstallationStatus.Active ||
             row.PublicKey != input.PublicKey || row.ValidUntil is null || row.ValidUntil <= Now) throw new AuthDenied();
         var nonce = Credentials.Random();
         await w.Db.Database.ExecuteSqlInterpolatedAsync($"""

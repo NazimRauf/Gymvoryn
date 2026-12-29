@@ -176,3 +176,8 @@ button.org-row:hover {
     grid-template-columns: 1fr;
   }
 }
+.sync-center .org-fields b {display:block;font-size:.93rem;margin-top:5px;color:var(--text)}
+.sync-center .org-fields {color:var(--muted);font-size:.86rem}
+.sync-center .org-stats {background:var(--raised);border-radius:var(--radius);padding:20px}
+.sync-center .card {gap:10px}
+.sync-center h2,.sync-center .card p {margin:6px 0}

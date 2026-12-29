@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
@@ -25,7 +25,15 @@ internal sealed class MachineHandler(IOptionsMonitor<AuthenticationSchemeOptions
             var proof = JsonSerializer.Deserialize<MachineProof>(Convert.FromBase64String(header[13..]), JsonSerializerOptions.Web)
                 ?? throw new AuthDenied();
             var purpose = Request.Path.Value?.Split('/').Last().ToLowerInvariant();
-            if (purpose is not ("health" or "snapshot")) throw new AuthDenied();
+            if (purpose is not ("health" or "snapshot" or "sync")) throw new AuthDenied();
+            if (purpose == "sync")
+            {
+                if (Request.ContentLength is not (> 0 and <= 16384)) throw new InvalidInput();
+                Request.EnableBuffering(16384, 16384);
+                var hash = await System.Security.Cryptography.SHA256.HashDataAsync(Request.Body, Context.RequestAborted);
+                Request.Body.Position = 0;
+                if (proof.BodyHash != Convert.ToHexString(hash)) throw new AuthDenied();
+            }
             var snapshot = await service.AcceptProof(proof, purpose, Context.RequestAborted);
             Context.Items[typeof(Snapshot)] = snapshot;
             var identity = new ClaimsIdentity(Scheme.Name);
