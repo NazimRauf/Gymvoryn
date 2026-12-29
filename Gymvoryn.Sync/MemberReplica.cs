@@ -27,7 +27,7 @@ internal sealed class OfflineStaffVerifier(string connection, OfflineLicenses li
 internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDictionary<string, string> pins, TimeProvider clock)
 {
     internal sealed record Pending(Guid User, Guid Stamp, MemberEdit Edit, Member? Conflict = null);
-    internal sealed record Replica(long Position, SignedStaffGrant? Grant, Pending[] Outbox, long TermPosition = 0, QueuedTerm? Term = null);
+    internal sealed record Replica(long Position, SignedStaffGrant? Grant, Pending[] Outbox, long TermPosition = 0, QueuedTerm? Term = null, long FeePosition = 0);
     internal sealed record QueuedTerm(Guid User, Guid Stamp, TermCommand Command, bool Conflict = false);
     internal Task<bool> QueueTerm(Guid actor, TermCommand command, CancellationToken ct) => Work<bool>((_, s) =>
     {
@@ -108,7 +108,7 @@ internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDic
         var before = await Read(ct);
         var pending = before.Outbox.FirstOrDefault(x => x.Conflict == null);
         var send = pending == null && before.Term is { Conflict: false } ? before.Term : null;
-        var request = new MemberRequest(lease.Id, before.Position, pending?.User ?? send?.User, pending?.Stamp ?? send?.Stamp, pending?.Edit, before.TermPosition, send?.Command);
+        var request = new MemberRequest(lease.Id, before.Position, pending?.User ?? send?.User, pending?.Stamp ?? send?.Stamp, pending?.Edit, before.TermPosition, send?.Command, before.FeePosition);
         MemberPage page;
         try { page = await exchange(request, ct); }
         catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized)
@@ -120,7 +120,7 @@ internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDic
         var grant = page.Grant.Verify(lease, pins, clock.GetUtcNow());
         await Work<bool>(async (w, s) =>
         {
-            if (s.TermPosition != before.TermPosition || s.Position != before.Position) return (s, false);
+            if (s.FeePosition != before.FeePosition || s.TermPosition != before.TermPosition || s.Position != before.Position) return (s, false);
             var queue = s.Outbox.ToList();
             if (pending != null)
             {
@@ -155,7 +155,24 @@ internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDic
             }
             var queued = s.Term;
             if (send != null && queued == send) queued = page.Decision switch { "accepted" => null, "conflict" => send with { Conflict = true }, _ => throw new LicenseDenied() };
-            return (new Replica(page.Position, page.Grant, queue.ToArray(), position, queued), true);
+            var cursor = s.FeePosition;
+            if (page.Finance is { } fees)
+            {
+                if (!lease.Allows("finance", clock.GetUtcNow()) || fees.Length > 8 || page.Terms == null) throw new LicenseDenied();
+                foreach (var row in fees)
+                {
+                    var e = row.Decode();
+                    var c = e.Command;
+                    if (e.Tenant != scope.Tenant || c.Branch != scope.Branch || row.Revision <= cursor || e.Journal.Sum(j => j.Debit) != e.Journal.Sum(j => j.Credit)) throw new LicenseDenied();
+                    if (!await MemberApi.Rows(w).AnyAsync(x => x.Id == c.Member && x.Branch == scope.Branch, ct)) break;
+                    if (e.Period is { } period && !await w.Db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT FROM public.membership_events WHERE operation={period} AND member={c.Member}) AS \"Value\"").SingleAsync(ct)) break;
+                    var prior = await w.Db.Database.SqlQuery<string>($"SELECT data::text AS \"Value\" FROM public.member_finance WHERE operation={c.Operation} AND revision={row.Revision}").SingleOrDefaultAsync(ct);
+                    if (prior == null) await MemberApi.InsertFee(w, e, row.Revision);
+                    else if (MemberApi.Hash(new FeeRow(row.Revision, prior).Decode()) != MemberApi.Hash(e)) throw new LicenseDenied();
+                    cursor = row.Revision;
+                }
+            }
+            return (new Replica(page.Position, page.Grant, queue.ToArray(), position, queued, cursor), true);
         }, ct);
     }
 }

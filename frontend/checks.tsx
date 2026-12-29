@@ -77,6 +77,8 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/history')) data = []
       else if (url.includes('/tenants?')) data = { items: [], total: 0 }
       else if (url.endsWith('/billing/plans')) data = []
+      else if (url.includes('/gym/finance?'))
+        data = { people: [], invoices: [], payments: [], history: [], metrics: [], more: false, version: 0 }
       else if (url.includes('/gym/memberships?'))
         data = {
           today: '2026-12-29',
@@ -277,6 +279,17 @@ export function portalTests(path: PortalPath) {
       expect(await screen.findByText('No packages at this branch')).toBeVisible()
       expect(screen.queryByText('Review package')).toBeNull()
       expect(calls.some((c) => c.includes('branch=' + user.branches[0]))).toBe(true)
+    })
+  if (!platform)
+    it('scopes finance to the selected branch without unauthorized exports', async () => {
+      user.permissions.push('finance.view')
+      user.branches = [crypto.randomUUID()]
+      location.hash = '#/finance'
+      ui()
+      await signIn()
+      expect(await screen.findByText('No financial entries')).toBeVisible()
+      expect(screen.queryByText('Export finance page')).toBeNull()
+      expect(calls.some((c) => c.includes('finance?branch=' + user.branches[0]))).toBe(true)
     })
   it('restricts license management to authorized roles', async () => {
     location.hash = '#/licenses'

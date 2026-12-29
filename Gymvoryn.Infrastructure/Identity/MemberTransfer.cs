@@ -8,9 +8,9 @@ using System.Text.Json;
 
 namespace Gymvoryn.Infrastructure.Identity;
 
-internal sealed record MemberEnrollment(Guid Installation, Guid User, int Minutes, bool Reserve, bool Revoke = false);
-internal sealed record MemberRequest(Guid LeaseId, long Position, Guid? User = null, Guid? Stamp = null, MemberEdit? Edit = null, long TermPosition = 0, TermCommand? Command = null);
-internal sealed record MemberPage(LicenseScope Scope, SignedStaffGrant Grant, long Position, Guid[] Slots, Member[] Members, string Result, Member? Conflict, TermRow[]? Terms = null, string? Decision = null);
+internal sealed record MemberEnrollment(Guid Installation, Guid User, int Minutes, bool Reserve, bool Revoke = false, bool FinanceReplica = false);
+internal sealed record MemberRequest(Guid LeaseId, long Position, Guid? User = null, Guid? Stamp = null, MemberEdit? Edit = null, long TermPosition = 0, TermCommand? Command = null, long FeePosition = 0);
+internal sealed record MemberPage(LicenseScope Scope, SignedStaffGrant Grant, long Position, Guid[] Slots, Member[] Members, string Result, Member? Conflict, TermRow[]? Terms = null, string? Decision = null, FeeRow[]? Finance = null);
 internal sealed record MemberRevision(long Revision, Guid Id);
 internal static partial class MemberApi
 {
@@ -139,7 +139,14 @@ internal static partial class MemberApi
             terms = await Events(w, b, req.TermPosition).Take(16).ToArrayAsync(w.Ct);
         }
         else if (req.Command != null) throw new AccessDenied();
+        FeeRow[]? finance = null;
+        if (approval.FinanceReplica && terms != null && lease.Allows("finance", now) && grant.Plan.Features.Contains("finance") && LicenseApi.Policy(events)?.Features.Contains("finance") == true)
+        {
+            if (req.FeePosition < 0) throw new InvalidInput();
+            await LockFees(w);
+            finance = await Fees(w, b, req.FeePosition).Take(8).ToArrayAsync(w.Ct);
+        }
         w.Record("member.exchange", i);
-        return new(scope, proof, revisions.LastOrDefault()?.Revision ?? req.Position, slots, rows.Select(x => x.Decode()).ToArray(), result, conflict, terms, decision);
+        return new(scope, proof, revisions.LastOrDefault()?.Revision ?? req.Position, slots, rows.Select(x => x.Decode()).ToArray(), result, conflict, terms, decision, finance);
     }
 }

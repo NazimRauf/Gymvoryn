@@ -21,6 +21,7 @@ type Plan = {
   closes: number
   reminderDays: number
   visits?: number
+  settlement?: { minimumPaid: number; creditAllowance: number; graceDays: number; dueDays: number }
   requireSettlement: boolean
   version: number
 }
@@ -112,7 +113,7 @@ export default function Memberships({
     try {
       await session.organization(root, command.body)
       set(undefined)
-      await cache.invalidateQueries({ queryKey: ['terms'] })
+      await Promise.all(['terms', 'finance'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
       note('Membership change saved')
       review(undefined)
     } catch {
@@ -156,6 +157,12 @@ export default function Memberships({
       renewable: f.has('renewable'),
       future: f.has('future'),
       extend: f.has('extend'),
+      settlement: {
+        minimumPaid: f.get('minimumPaid'),
+        creditAllowance: f.get('creditAllowance'),
+        graceDays: num('graceDays'),
+        dueDays: num('dueDays'),
+      },
       requireSettlement: f.has('requireSettlement'),
       visits: num('visits') || null,
     }
@@ -238,6 +245,20 @@ export default function Memberships({
                   {input('Reminder days', 'reminderDays', edit?.reminderDays ?? 0, 'number')}
                   {input('Opening minute from midnight', 'opens', edit?.opens ?? 0, 'number')}
                   {input('Closing minute from midnight', 'closes', edit?.closes ?? 1440, 'number')}
+                  {input('Payment due days from start', 'dueDays', edit?.settlement?.dueDays ?? 0, 'number')}
+                  {input(
+                    'Minimum verified installment (0 full)',
+                    'minimumPaid',
+                    edit?.settlement?.minimumPaid ?? 0,
+                    'number',
+                  )}
+                  {input(
+                    'Credit allowance',
+                    'creditAllowance',
+                    edit?.settlement?.creditAllowance ?? 0,
+                    'number',
+                  )}
+                  {input('Payment grace days', 'graceDays', edit?.settlement?.graceDays ?? 0, 'number')}
                   {input('Visit cap (0 unlimited)', 'visits', edit?.visits ?? 0, 'number')}
                   {(['active', 'future', 'renewable', 'extend', 'requireSettlement'] as const).map((k, i) => (
                     <label key={k}>

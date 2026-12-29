@@ -1,0 +1,51 @@
+.fees {
+  overflow-wrap: anywhere;
+}
+.fees article {
+  padding: 1rem 0;
+  border-top: 1px solid currentColor;
+}
+.fees button[aria-pressed='true'] {
+  background: #c3ff49;
+  color: #0b121b;
+}
+.fees .org-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 0.8rem;
+}
+.fees .org-stats div {
+  padding: 1rem;
+  background: rgba(100, 130, 167, 0.11);
+  border-radius: 12px;
+}
+.fees .org-stats strong {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.fee-paper {
+  margin: auto;
+  padding: 4mm !important;
+  background: white;
+  color: #0b121b;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media print {
+  dialog:has(.fee-paper) {
+    max-height: none;
+    overflow: visible;
+    position: static;
+    border: none;
+  }
+  dialog:has(.fee-paper)::backdrop {
+    background: white;
+  }
+  body .fee-paper.printing {
+    font-size: 10pt;
+    line-height: 1.3;
+    position: static;
+    max-width: 100%;
+    box-shadow: none;
+  }
+}

@@ -69,6 +69,7 @@ import {
 } from './ui'
 
 import Billing, { Commercial } from './Billing'
+import Finance from './Finance'
 import Memberships from './Memberships'
 import Members, { MemberStats } from './Members'
 import Licenses from './Licenses'
@@ -542,6 +543,14 @@ export default function Workspace({
       )}
       {overview}
     </>
+  ) : page === 'finance' && !session.platform && !session.local ? (
+    <Finance
+      key={selected}
+      session={session}
+      branch={selected ?? ''}
+      branchName={activeBranch?.name ?? selected ?? ''}
+      permissions={user.permissions}
+    />
   ) : page === 'memberships' && !session.platform && !session.local ? (
     <Memberships
       key={selected}
@@ -619,6 +628,7 @@ export default function Workspace({
                 'subscriptions',
                 'payments',
                 'subscription',
+                'finance',
                 'memberships',
                 'members',
                 'licenses',

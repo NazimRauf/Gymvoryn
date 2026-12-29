@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { ApiError, type Session } from './client'
 import { Button, Card, Status, Dialog, Skeleton } from './ui'
 
+import Finance from './Finance'
 import Memberships from './Memberships'
 const root = 'gym/members'
 type Branch = { id: string; name: string }
@@ -610,7 +611,17 @@ export default function Members({
                     member={m.id}
                   />
                 )}
-                <p>Payments, attendance and biometric enrollment are unavailable.</p>
+                {permissions.includes('finance.view') && (
+                  <Finance
+                    session={session}
+                    key={m.id}
+                    branch={m.branch}
+                    branchName={label(m.branch)}
+                    member={m.id}
+                    permissions={permissions}
+                  />
+                )}
+                <p>Attendance and biometric enrollment are unavailable.</p>
               </>
             )}
           </Card>

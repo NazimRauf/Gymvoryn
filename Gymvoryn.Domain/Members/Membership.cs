@@ -1,13 +1,26 @@
-using Gymvoryn.Domain.Common;
+﻿using Gymvoryn.Domain.Common;
 
 namespace Gymvoryn.Domain.Members;
 
+public sealed record SettlementPolicy(decimal MinimumPaid, decimal CreditAllowance, int GraceDays, int DueDays)
+{
+    public bool Satisfied(InvoiceBalance balance, DateOnly today)
+    {
+        if (balance.Document.Period == null || balance.Credited != 0) return false;
+        return balance.Outstanding == 0 || balance.Outstanding <= CreditAllowance ||
+        MinimumPaid > 0 && balance.Paid >= MinimumPaid ||
+        GraceDays > 0 && balance.Document.Start is { } start && today >= start && today < start.AddDays(GraceDays);
+    }
+}
 public sealed record MembershipPlanVersion(Guid Branch, string Code, int Version, string Name, string Terms,
  string Unit, int Duration, decimal Price, decimal Joining, string Currency, bool Active, bool Future, bool Renewable,
- int FreezeDays, bool Extend, int Opens, int Closes, int ReminderDays, int? Visits = null, bool RequireSettlement = false)
+ int FreezeDays, bool Extend, int Opens, int Closes, int ReminderDays, int? Visits = null, bool RequireSettlement = false,
+ [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] SettlementPolicy? Settlement = null)
 {
     public void Validate()
     {
+        if (Settlement is { } s && (!Money(s.MinimumPaid) || !Money(s.CreditAllowance) || s.GraceDays is < 0 or > 365 || s.DueDays is < 0 or > 365 ||
+         !RequireSettlement && (s.MinimumPaid > 0 || s.CreditAllowance > 0 || s.GraceDays > 0))) throw new BusinessRuleException("package.settlement");
         MemberProfile.Field(Name, 100, true);
         MemberProfile.Field(Terms, 500, true);
         if (Branch == Guid.Empty || Version < 1 || Code is not { Length: > 0 and <= 24 } || Code.Any(c => !char.IsAsciiLetterUpper(c) && !char.IsAsciiDigit(c) && c != '-') ||
@@ -67,13 +80,13 @@ public sealed record MembershipPeriod(Guid Id, MembershipPlanVersion Plan, DateO
 }
 public sealed record MembershipEligibility(bool Allowed, string Reason)
 {
-    public static MembershipEligibility Check(Member member, Guid branch, MembershipPeriod period, DateTime local)
+    public static MembershipEligibility Check(Member member, Guid branch, MembershipPeriod period, DateTime local, bool settled = false)
     {
         var p = period.Plan;
         var minutes = local.Hour * 60 + local.Minute;
         var reason = member.Status != MemberStatus.Active ? "account" : branch != member.Branch || branch != p.Branch ? "branch" :
         period.Status(DateOnly.FromDateTime(local)) != "Active" ? "period" : minutes < p.Opens || minutes >= p.Closes ? "schedule" :
-        p.Visits != null ? "visits_unverified" : p.RequireSettlement ? "settlement_unverified" : "eligible";
+        p.Visits != null ? "visits_unverified" : p.RequireSettlement && !settled ? "settlement_unverified" : "eligible";
         return new(reason == "eligible", reason);
     }
 }

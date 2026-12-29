@@ -79,11 +79,13 @@ internal static partial class MemberApi
         }
         var e = new TermEvent(w.Scope, c.Branch, c.Operation, stream, c.Expected + 1, w.Actor.Value, now, c.Action, Hash(c), c.Member, c.Plan, package, term, c.Reason);
         await Append(w, e);
+        if (c.Action is "assign" or "renew") await BillTerm(w, e, day);
         w.Record("membership." + c.Action, c.Operation);
         return e;
     }
     private static void MapMemberships(WebApplication app)
     {
+        MapFinance(app);
         var root = app.MapGroup("/api/v1/gym/memberships").WithMetadata(new Realm(false)).RequireAuthorization("memberships.view");
         root.MapPost("", (TermCommand command, IdentityStore store, RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
         Run(store, user, clock, true, (w, p, allowed) =>
@@ -105,6 +107,7 @@ internal static partial class MemberApi
             var plans = all.Where(x => x.Plan != null).Reverse().ToArray();
             var history = all.Where(x => x.Member != null && (member == null || member == x.Member)).Reverse().ToArray();
             var account = member.HasValue ? await Get(w, member.Value, [branch]) : null;
+            var settled = account == null ? new Dictionary<Guid, InvoiceBalance>() : await Settled(w, branch, account.Id, today);
             var periods = history.DistinctBy(x => x.Term!.Id).Select(x =>
             {
                 var t = x.Term!;
@@ -117,7 +120,7 @@ internal static partial class MemberApi
                     status = t.Status(today),
                     days,
                     remind = days > 0 && days <= t.Plan.ReminderDays && !t.Cancelled,
-                    eligibility = account == null ? null : MembershipEligibility.Check(account, branch, t, local)
+                    eligibility = account == null ? null : MembershipEligibility.Check(account, branch, t, local, settled.TryGetValue(t.Id, out var balance) && (t.Plan.Settlement ?? new SettlementPolicy(0, 0, 0, 0)).Satisfied(balance, today))
                 };
             }).ToArray();
             if (export == true) w.Record("membership.export");

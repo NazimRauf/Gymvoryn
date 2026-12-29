@@ -37,7 +37,7 @@ internal static partial class MemberApi
             var day = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             var policy = LicenseApi.Policy(await LicenseApi.Load(w, t));
             var account = (await CommercialApi.Read(w, t, day)).Single();
-            if (write && (account.Entitlement?.Plan.Features.Contains(feature) != true || policy?.Features.Contains(feature) != true)
+            if ((write || feature == "finance" && account.Entitlement != null) && (account.Entitlement?.Plan.Features.Contains(feature) != true || policy?.Features.Contains(feature) != true)
             || !write && account.Entitlement == null && policy?.ReadExpired != true) throw new AccessDenied();
             var branches = await w.Branches();
             return await body(w, user, user.Role == "GymOwner" ? branches : branches.Intersect(user.Branches).ToArray());

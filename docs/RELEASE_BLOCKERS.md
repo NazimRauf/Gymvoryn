@@ -1,9 +1,12 @@
-# Release blockers
+﻿# Release blockers
 
-## Open after Phase 8B
+## Open after Phase 9A
 
 - Production offline human authentication stays disabled. A trusted runtime enrollment host, approved local identity lifecycle and end-to-end session tests through disconnect, re-enrollment, changed permissions and revocation remain required. Signed receptionist provisioning checks installation and lease bounds. Session validation checks the current verified grant, branch, account stamp and generation. A denied exchange clears the cached grant. Disconnected sites cannot learn immediate remote changes. The local schema excludes managers and the legacy trainer test path must never be exposed as a production workaround.
 - Membership replication needs an authorized operator conflict interface, recovery for stuck requests after staff changes and extended multi-page outage tests. No current signed role may upload renewal or freeze commands. Keep the opt-in worker under controlled testing.
 - Media synchronization needs scoped resumable transfer, digest checks and interrupted transfer tests. There is no malware scanning service. Retain the limited file policy and require scanner integration and quarantine tests before broadening attachments.
 - Hardware camera and printing, data retention and privacy requests, large branch history performance, production time-zone configuration and deployment recovery still need operational qualification.
-- Visit and settlement eligibility remain denied until authoritative evidence exists. No device actuation, payment collection or communications provider is connected.
+- Visit verification and physical devices remain unavailable. Payment eligibility now uses verified cloud records and explicit package policies. Historical memberships without corresponding invoices require manual review. No external payment gateway or communications provider is connected.
+- Offline human payment posting is disabled. No shared balance reservations, disconnected cash-intake workflow or production financial recovery qualification. Existing installation replication is opt-in, limited to approved branches. Complete signed identity lifecycle and revocation tests before considering financial writes from installations.
+- Validate staff separation, historical opening balances, discount and credit policies, tax, local numbering and receipt requirements with the responsible operators. The subledger requires independent financial review. Physical printer support remains unverified.
+- Require reviewed database backup and recovery, production configuration, performance tests and privacy controls before any production deployment. Media replication and malware scanning remain open.

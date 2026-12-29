@@ -26,10 +26,10 @@ public sealed partial class PostgresTests
         var snapshot = await admin.Post<Snapshot>(MachineRoot + "activate", Sign(proof, key));
         await LocalActivation.Bind(await SetupTarget(false, members: true), snapshot, "Synthetic", default);
         await admin.LoginAs(fixture.ConsoleRoot!);
-        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships"], Members = 2 });
+        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships", "finance"], Members = 2 });
         await admin.Post<Gymvoryn.Billing.Statement>(Platform + "/billing/accounts/" + t, new Gymvoryn.Billing.Command("trial", Guid.NewGuid(), 0, Monthly() with { Code = "OFFLINE" }));
         var route = Platform + "/licenses/" + t;
-        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff", "memberships"])));
+        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff", "memberships", "finance"])));
         await admin.Post<object>(route, new LicenseControl(1, "approve", desk.Id));
         admin.Bearer(null);
         var binding = new Binding(t, desk.Id, b, snapshot.Version);
@@ -49,7 +49,7 @@ public sealed partial class PostgresTests
         h.Bearer(session.AccessToken);
         (await h.Client.PutAsync(Gym + "/users/" + staff.Id + "/branches/" + b + "?enabled=true", null)).EnsureSuccessStatusCode();
         const string url = Gym + "/gym/members";
-        var enrollment = new MemberEnrollment(desk.Id, staff.Id, 45, true);
+        var enrollment = new MemberEnrollment(desk.Id, staff.Id, 45, true, FinanceReplica: true);
         await h.Post<object>(url + "/offline", enrollment);
         var runtime = new Npgsql.NpgsqlConnectionStringBuilder(Connection(true)) { Database = "gymvoryn_members_test" }.ConnectionString;
         var replica = new MemberReplica(runtime, lease, pins, admin.Clock);
@@ -85,6 +85,10 @@ public sealed partial class PostgresTests
         Assert.True(await replica.AcceptTermConflict(staff.Id, refused.Command.Operation, default));
         var imported = await Protocol.Run(runtime, binding, true, async (db, ct) => await MemberApi.Events(new IdentityWork(db, t, Guid.NewGuid(), ct), b).CountAsync(ct), default);
         Assert.Equal(3, imported);
+        var importedFees = await Protocol.Run(runtime, binding, true, async (db, ct) => await MemberApi.Fees(new IdentityWork(db, t, Guid.NewGuid(), ct), b).ToArrayAsync(ct), default);
+        Assert.Equal(2, importedFees.Length);
+        Assert.Equal(110m, importedFees[0].Decode().Command.Amount);
+        Assert.Equal(100m, importedFees[1].Decode().Command.Amount);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await h.Client.GetAsync(url + "hips?branch=" + Guid.NewGuid())).StatusCode);
         await using var unrelated = Create(await NewGym());
         await unrelated.ExecuteAsync(async ct => Assert.Empty(await unrelated.Database.SqlQueryRaw<Guid>("SELECT operation FROM public.membership_events").ToArrayAsync(ct)));
