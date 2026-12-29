@@ -43,7 +43,7 @@ internal sealed class IdentityTestHost : IAsyncDisposable
         Client.BaseAddress = new Uri("https://localhost");
     }
 
-    internal static async Task<IdentityTestHost> Start(bool local = false, IInstallationVerifier? verifier = null, PostgresFixture? platformFixture = null)
+    internal static async Task<IdentityTestHost> Start(bool local = false, IInstallationVerifier? verifier = null, PostgresFixture? platformFixture = null, ILicenseKey? signer = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
@@ -60,6 +60,7 @@ internal sealed class IdentityTestHost : IAsyncDisposable
         }
         else builder.Services.AddLocalStore(runtime);
         builder.Services.AddGymIdentity(local, runtime, console);
+        if(signer!=null) builder.Services.AddSingleton(signer);
         builder.Services.AddSingleton<IDataProtectionProvider>(platformFixture?.ConsoleKeys ?? new EphemeralDataProtectionProvider());
         var clock = platformFixture?.ConsoleTime ?? new ManualTime();
         builder.Services.AddSingleton<TimeProvider>(clock);

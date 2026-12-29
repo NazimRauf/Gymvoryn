@@ -1,4 +1,4 @@
-using System.Runtime.Versioning;
+﻿using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using Gymvoryn.Application.Security;
 using Gymvoryn.Infrastructure.Persistence;
@@ -15,6 +15,7 @@ public static class BackgroundSync
 {
     public static void AddLocalSync(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton<OfflineLicenses>();
         if (configuration.GetValue<bool>("Sync:Enabled"))
         {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
@@ -24,7 +25,7 @@ public static class BackgroundSync
 }
 
 [SupportedOSPlatform("windows")]
-internal sealed class SyncWorker(IConfiguration config, ILogger<SyncWorker> log) : BackgroundService
+internal sealed class SyncWorker(IConfiguration config, OfflineLicenses licensing, ILogger<SyncWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -39,7 +40,7 @@ internal sealed class SyncWorker(IConfiguration config, ILogger<SyncWorker> log)
                     throw new InvalidOperationException();
                 using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
                 { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(15) };
-                await Once(config.GetConnectionString("LocalDatabase")!, client, stoppingToken);
+                await Once(config.GetConnectionString("LocalDatabase")!, client, stoppingToken, licensing);
                 failures = 0;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
@@ -52,7 +53,7 @@ internal sealed class SyncWorker(IConfiguration config, ILogger<SyncWorker> log)
         }
     }
 
-    internal static async Task<bool> Once(string connection, HttpClient cloud, CancellationToken ct)
+    internal static async Task<bool> Once(string connection, HttpClient cloud, CancellationToken ct, OfflineLicenses? licensing = null)
     {
         var settings = new NpgsqlConnectionStringBuilder(connection);
         if (settings.Username != "gym_local" || cloud.BaseAddress?.Scheme != "https") throw new InvalidOperationException();
@@ -78,6 +79,14 @@ internal sealed class SyncWorker(IConfiguration config, ILogger<SyncWorker> log)
         var scope = await Protocol.Run(connection, new Binding(tenant, id, Guid.Empty, 0), true,
             (db, token) => db.Installations.Where(x => x.Id == id).Select(x => new Binding(tenant, id, x.BranchId, x.Version)).SingleAsync(token), ct);
         var transport = new Transport(cloud, scope, key);
-        return await new Cycle(connection, scope, transport.Send).Tick(ct);
+        var identity = new Gymvoryn.Licensing.LicenseScope(scope.Tenant, scope.Installation, scope.Branch, scope.Generation,
+            Gymvoryn.Licensing.CommercialSignature.Thumbprint(pub));
+        if (licensing != null) await licensing.Poll(connection, identity, transport, ct);
+        try { return await new Cycle(connection, scope, transport.Send).Tick(ct); }
+        catch (HttpRequestException ex) when (licensing != null && ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized)
+        {
+            await licensing.Deny(connection, identity, ct);
+            throw;
+        }
     }
 }

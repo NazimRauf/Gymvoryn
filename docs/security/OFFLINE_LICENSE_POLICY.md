@@ -1,0 +1,11 @@
+# Offline lease policy
+
+No policy, missing signing identity, missing approval, unavailable grant or absent verification pins means no new offline grant. Lease hours must be 1–168, refresh minutes at least 5 and strictly less than the lease duration, grace hours 0–24 and installation cap positive. Trial issuance requires explicit approval. Offline expiry and signed grace are both capped at the earlier of credential and subscription end. Grace permits the signed features until its exclusive deadline. Expired commercial writes are denied.
+
+Cloud registration counts active, pending and suspended installations. Branch capacity includes suspended sites. Staff reservations count non-owner accounts including inactive and invited users. This intentionally prevents deactivate/reactivate quota escapes. Plan and policy use exact feature identifiers settings, branches, installations and staff. Growth uses the tenant transaction lock. Phase 7A compatibility remains for unassigned gyms without a policy. A configured subscription without an offline policy still follows cloud agreement limits but cannot obtain a lease. Device and member modules have quota contracts only.
+
+The authenticated owner retains cloud subscription, licensing and profile/branch export access. ReadExpired controls ordinary expired profile and branch reads. Existing backup and recovery procedures stay available. No restore engine, historical data deletion or building access control is included.
+
+The worker compares wall time with elapsed monotonic time and protected last-observed time. No local clock can conclusively establish time across a reboot or a privileged rollback of the database and key ring. Restore from trusted backups and reconnect for verification. A disconnected PC cannot learn a remote revocation immediately. The cloud rejects future requests and local access ends at the signed deadline at the latest under a trustworthy clock.
+
+Production offline human login remains disabled. Existing local password hashing and enrollment primitives lack a production channel for individually authorized signed membership and permission grants, bounded session policy, reconnect revocation reconciliation and a fully tested negative authorization suite. A lease never satisfies these conditions.

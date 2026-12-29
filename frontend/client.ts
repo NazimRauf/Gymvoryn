@@ -104,6 +104,13 @@ export class Session {
       throw new ApiError(status)
     }
   }
+  licenseHealth = (signal: AbortSignal) =>
+    this.send<{ state: string; verified?: string; expires?: string }>(
+      '/health/license',
+      undefined,
+      undefined,
+      signal,
+    )
   health = async (probe: 'live' | 'ready', signal: AbortSignal) => {
     try {
       const res = await this.api.get('/health/' + probe, { signal, timeout: 4000 })
@@ -205,7 +212,8 @@ export class Session {
     return this.send<T>(this.path.slice(0, -4) + resource, undefined, this.ticket.accessToken, signal)
   }
   async organization<T>(resource: string, data?: unknown, signal?: AbortSignal) {
-    if (!/^(gym|tenants|billing)([/?]|$)/.test(resource) || resource.includes('..')) throw new ApiError(400)
+    if (!/^(gym|tenants|billing|licenses)([/?]|$)/.test(resource) || resource.includes('..'))
+      throw new ApiError(400)
     await this.renew
     if (!this.ticket) throw new ApiError(401)
     return this.send<T>(this.path.slice(0, -4) + resource, data, this.ticket.accessToken, signal)

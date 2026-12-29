@@ -50,6 +50,7 @@ public sealed partial class PostgresTests
         using var generated = certificateRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(15));
         // Windows Schannel needs a user key handle. Dispose it with the isolated server.
         using var certificate = X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx), null);
+        using var licenseSigner=new TemporarySigner();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             WebRootPath = Path.Combine(repo, project, "dist")
@@ -61,6 +62,7 @@ public sealed partial class PostgresTests
         builder.Services.AddSingleton<IDataProtectionProvider>(platform ? fixture.ConsoleKeys : new EphemeralDataProtectionProvider());
         var time = platform ? fixture.ConsoleTime : new ManualTime();
         builder.Services.AddSingleton<TimeProvider>(time);
+        builder.Services.AddSingleton<ILicenseKey>(licenseSigner);
         await using var app = builder.Build();
         app.UseDefaultFiles();
         app.UseStaticFiles();
@@ -74,14 +76,14 @@ public sealed partial class PostgresTests
         await using var scope = app.Services.CreateAsyncScope();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
         Guid? tenant = platform ? null : await NewGym();
-        await using var reporting=await IdentityTestHost.Start(platformFixture:fixture);
+        await using var reporting=await IdentityTestHost.Start(platformFixture:fixture,signer:licenseSigner);
         using var syncKey=ECDsa.Create(ECCurve.NamedCurves.nistP256);
         Cycle? cycle=null;
         if(tenant is Guid gym)
         {
             await reporting.LoginAs(fixture.ConsoleRoot??=await reporting.Owner(null));
             var commercial=IdentityTestHost.Platform+"/billing/";
-            await reporting.Post<Gymvoryn.Billing.Plan>(commercial+"plans",ExamplePlan() with {Code="OWNER",Name="Owner test plan"});
+            await reporting.Post<Gymvoryn.Billing.Plan>(commercial+"plans",ExamplePlan() with {Code="OWNER",Name="Owner test plan",Features=["reports","branches","installations","staff","settings"]});
             await reporting.Post<Gymvoryn.Billing.Statement>(commercial+"accounts/"+gym,
                 new Gymvoryn.Billing.Command("trial",Guid.NewGuid(),0,Monthly() with {Code="OWNER"}));
             await reporting.Post<Gymvoryn.Billing.Statement>(commercial+"accounts/"+gym,
@@ -97,6 +99,12 @@ public sealed partial class PostgresTests
             await LocalActivation.Bind(await SetupTarget(false,report:true),snapshot,"Test only",default);
             var runtime=new NpgsqlConnectionStringBuilder(Connection(true)){Database="gymvoryn_report_test"}.ConnectionString;
             var binding=new Binding(gym,desk.Id,branch.Id,snapshot.Version);
+            await reporting.LoginAs(fixture.ConsoleRoot!);
+            var route=IdentityTestHost.Platform+"/licenses/"+gym;
+            await reporting.Post<object>(route,new LicenseControl(0,"policy",Policy:new(2,20,0,true,true,3,["reports","branches","installations","staff","settings"])));
+            await reporting.Post<object>(route,new LicenseControl(1,"approve",desk.Id));
+            reporting.Bearer(null);
+            await new Transport(reporting.Client,binding,syncKey).Refresh(default);
             cycle=new Cycle(runtime,binding,new Transport(reporting.Client,binding,syncKey).Send);
             Assert.True(await cycle.Tick(default));
         }

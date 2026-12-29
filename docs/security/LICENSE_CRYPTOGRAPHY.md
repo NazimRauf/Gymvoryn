@@ -1,0 +1,7 @@
+# License signatures
+
+Version 1 uses compact JWS with ES256, type gymvoryn-lease+jws and a kid derived from uppercase hexadecimal SHA-256 over DER SubjectPublicKeyInfo. The .NET ECDSA implementation signs ASCII base64url(header) followed by a period and base64url(payload), with SHA-256 and fixed-width P1363 signature encoding. Verification uses the received signing input, without JSON reserialization. The verifier rejects unknown algorithms, wrong curves, unknown keys, duplicate JSON properties and extra members.
+
+The payload binds issuer Gymvoryn.Cloud, audience Gymvoryn.Local, UUID, serial, machine SPKI fingerprint, tenant, branch, installation, credential generation, subscription, billing revision, plan code and version. It includes UTC validity, issuance, refresh, offline expiry and grace boundaries, read policy, feature allowlist and five limits. The signature provides authenticity. Do not treat signed claims as confidential or log compact tokens.
+
+The cloud service must use a dedicated P-256 certificate. Local verification uses an administrator-controlled public pin set. The installation private key is the existing non-exportable CNG user key. ASP.NET Core Data Protection protects cached evidence and time metadata. Keep the local key ring private and persistent. Verification rejects a serial below the stored floor, rejects replacement at the same serial and checks a five-minute receipt freshness window. A compromised signing service or privileged local administrator is outside the trust guarantee.

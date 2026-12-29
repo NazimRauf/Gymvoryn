@@ -19,7 +19,7 @@ internal static class CommercialApi
         var rows = await w.Db.Database.SqlQueryRaw<string>("SELECT terms::text FROM public.saas_plans ORDER BY code,version DESC").ToArrayAsync(w.Ct);
         return rows.Select(x => JsonSerializer.Deserialize<Plan>(x, Json)!).ToArray();
     }
-    private static async Task<Statement[]> Read(IdentityWork w, Guid? id, DateOnly day)
+    internal static async Task<Statement[]> Read(IdentityWork w, Guid? id, DateOnly day)
     {
         var rows = await w.Db.Database.SqlQuery<Row>($"""
  SELECT t."Id" AS "Tenant",t."Details_Name" AS "Customer",e.event::text AS "Json"
@@ -54,13 +54,20 @@ internal static class CommercialApi
         return new Ledger(id, state.Customer, [.. state.History, entry]).Read(Day(clock));
     }
     // Serialize capacity reservations with plan changes. Existing sites remain usable.
-    internal static async Task RequireCapacity(IdentityWork work, Guid tenant, bool installation, DateTimeOffset now)
+    internal static async Task RequireCapacity(IdentityWork work, Guid tenant, bool installation, DateTimeOffset now,bool staff=false)
     {
         var sql = work.Db.Database;
         await sql.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({tenant.ToString()},71))", work.Ct);
         var state = (await Read(work, tenant, DateOnly.FromDateTime(now.UtcDateTime))).Single();
-        if (state.Version == 0) return;
+        var policy = LicenseApi.Policy(await LicenseApi.Load(work,tenant));
+        if (state.Version == 0 && policy==null) return;
         var plan = state.Entitlement?.Plan ?? throw new AccessDenied();
+        var feature=staff?"staff":installation?"installations":"branches";
+        if(policy!=null&&(!policy.Valid()||!policy.Features.Contains(feature)||!plan.Features.Contains(feature)))throw new AccessDenied();
+        if(staff){
+            if(await work.Accounts.CountAsync(a=>a.Role!="GymOwner",work.Ct)>=plan.Staff)throw new AccessDenied();
+            return;
+        }
         var used = installation
             ? await sql.SqlQuery<int>($"""
                 SELECT count(*)::integer AS "Value" FROM public."Installations" WHERE "TenantId"={tenant} AND "Status" IN (1,2,4)
@@ -68,7 +75,7 @@ internal static class CommercialApi
             : await sql.SqlQuery<int>($"""
                 SELECT count(*)::integer AS "Value" FROM public."Branches" WHERE "TenantId"={tenant} AND "Status"<>3
                 """).SingleAsync(work.Ct);
-        if (used >= (installation ? plan.Installations : plan.Branches)) throw new AccessDenied();
+        if (used >= (installation ? Math.Min(plan.Installations,policy?.InstallationLimit??int.MaxValue) : plan.Branches)) throw new AccessDenied();
     }
 
     internal static void MapBilling(this WebApplication app)

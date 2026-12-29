@@ -22,6 +22,13 @@ internal sealed class CloudEngine(string connection, IDataProtectionProvider pro
         return Run(connection, scope, false, async (db, token) =>
         {
             var sql = db.Database;
+            if(input.Action=="push"){
+                var work=new IdentityWork(db,t,Guid.NewGuid(),token);
+                try { await LicenseApi.Demand(work,t,"branches",clock.GetUtcNow()); }
+                catch(AccessDenied){return new Reply(scope,"retry");}
+                var decisions=await LicenseApi.Load(work,t);
+                if(decisions.FirstOrDefault(x=>x.Installation==i)?.Action=="revoke")return new Reply(scope,"retry");
+            }
             await sql.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({i.ToString()},6))", token);
             if (verified.ValidUntil <= clock.GetUtcNow() || !await sql.SqlQuery<bool>($"""
                 SELECT EXISTS(SELECT FROM public."Installations" WHERE "TenantId"={t} AND "Id"={i}

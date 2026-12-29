@@ -73,6 +73,7 @@ internal sealed partial class IdentityService
     internal Task<object> Profile(Guid? target, CancellationToken ct) => WithSession<object>(async (w, actor, _) =>
     {
         var id = await TargetGym(w, target);
+        if(!w.Platform)await LicenseApi.Demand(w,id,"settings",Now,true);
         var gym = await DirectoryRows(w).SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new MissingGym();
         var history = await w.Db.Set<SecurityEvent>().Where(x => x.ScopeId == w.Scope && x.Subject == id &&
             x.Action.StartsWith("tenant.")).OrderByDescending(x => x.AtUtc)
@@ -83,6 +84,7 @@ internal sealed partial class IdentityService
     internal Task<SiteRow[]> Sites(Guid? target, CancellationToken ct) => WithSession(async (w, actor, _) =>
     {
         var id = await TargetGym(w, target);
+        if(!w.Platform)await LicenseApi.Demand(w,id,"branches",Now,true);
         var sites = w.Db.Database.SqlQuery<SiteRow>($"""
             SELECT "Id","Code","Name","Address",phone AS "Phone","Status","Version"
             FROM public."Branches" WHERE "TenantId"={id}
@@ -125,6 +127,7 @@ internal sealed partial class IdentityService
             }
             else
             {
+                if(!w.Platform)await LicenseApi.Demand(w,id,"settings",Now);
                 var details = edit?.Gym?.Validate() ?? throw new InvalidInput();
                 var preferred = edit.Gym.DefaultBranch;
                 if (preferred.HasValue && !await w.Db.Database.SqlQuery<Guid>($"""
@@ -148,6 +151,7 @@ internal sealed partial class IdentityService
         {
             var id = await TargetGym(w, target);
             if (!w.Platform && actor.Role != "GymOwner") throw new AccessDenied();
+            if(!w.Platform)await LicenseApi.Demand(w,id,"branches",Now);
             var db = w.Db.Database;
             if (!(await db.SqlQuery<Guid>($"""
                 SELECT "Id" AS "Value" FROM public."Tenants" WHERE "Id"={id} AND "Status"=1 FOR SHARE

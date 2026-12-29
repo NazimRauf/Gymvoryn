@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+﻿import { chromium } from 'playwright-core'
 import https from 'node:https'
 import assert from 'node:assert/strict'
 import axe from 'axe-core'
@@ -46,6 +46,8 @@ async function submit(button) {
 }
 try {
   await page.goto(origin)
+  await page.getByText(/Offline license · Restricted/).waitFor()
+  await page.screenshot({ path: '../docs/frontend/screenshots/local-license.png', fullPage: true })
   await click('Start activation')
   await page.locator('#activation-code').waitFor()
   await page.evaluate(() => document.fonts.ready)

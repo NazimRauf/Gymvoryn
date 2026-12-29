@@ -14,7 +14,7 @@ internal sealed record Handoff(Guid Id, string? Code, DateTimeOffset? Expires);
 
 internal sealed partial class IdentityService
 {
-    private static IQueryable<Machine> Machines(IdentityWork w, Guid tenant) =>
+    internal static IQueryable<Machine> Machines(IdentityWork w, Guid tenant) =>
         w.Db.Database.SqlQuery<Machine>($"""
             SELECT i."Id",i."TenantId",i."BranchId",i."Name",i."Status",i."Version",i."CreatedAtUtc",
               k.activated AS "Activated",k.last_seen AS "LastSeen",k.valid_until AS "ValidUntil",

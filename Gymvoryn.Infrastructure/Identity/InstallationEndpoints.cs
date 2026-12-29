@@ -25,8 +25,8 @@ internal sealed class MachineHandler(IOptionsMonitor<AuthenticationSchemeOptions
             var proof = JsonSerializer.Deserialize<MachineProof>(Convert.FromBase64String(header[13..]), JsonSerializerOptions.Web)
                 ?? throw new AuthDenied();
             var purpose = Request.Path.Value?.Split('/').Last().ToLowerInvariant();
-            if (purpose is not ("health" or "snapshot" or "sync")) throw new AuthDenied();
-            if (purpose == "sync")
+            if (purpose is not ("health" or "snapshot" or "sync" or "license")) throw new AuthDenied();
+            if (purpose is "sync" or "license")
             {
                 if (Request.ContentLength is not (> 0 and <= 16384)) throw new InvalidInput();
                 Request.EnableBuffering(16384, 16384);

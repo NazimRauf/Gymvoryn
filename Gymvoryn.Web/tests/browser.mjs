@@ -160,7 +160,7 @@ try {
     await page.locator('#org-branchCode').fill('NORTH')
     await page.locator('#org-branchAddress').fill('North Test Road')
     await click('Save branch')
-    await page.getByText('North Annex', { exact: true }).waitFor()
+    await page.locator('main').getByText('North Annex', { exact: true }).first().waitFor()
     await inspect('branches')
     await desktop()
     phase = 'owner settings'
@@ -262,6 +262,33 @@ try {
     await inspect('subscription')
   }
   await desktop()
+  await visit('licenses')
+  if (platform) {
+    await page.locator('#gym-search').fill('SUMMIT-TEST')
+    await page.getByText('SUMMIT-TEST', { exact: true }).click()
+    await page.getByText('Offline policy', { exact: true }).click()
+    for (const [k, v] of Object.entries({
+      hours: 12,
+      refreshMinutes: 20,
+      graceHours: 0,
+      installationLimit: 2,
+      features: 'reports',
+    }))
+      await page.locator('main [name="' + k + '"]').fill(String(v))
+    await click('Review policy')
+    await click('Confirm decision')
+    await page.getByText('License decision recorded').waitFor()
+    await inspect('licenses')
+  } else {
+    await page.getByText(/Offline lease expiring/).waitFor()
+    await inspect('licenses')
+    await desktop()
+    await page
+      .getByText(/Offline lease expiring/)
+      .locator('..')
+      .screenshot({ path: dir + '/license-warning.png' })
+  }
+  await desktop()
   phase = 'logout'
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
   await click('Profile menu')
@@ -286,7 +313,10 @@ try {
       phase,
       failures,
       reason: error.name,
-      control: phase.includes('sign out') ? error.message.split('\n')[0].slice(0, 120) : undefined,
+      control:
+        phase.includes('sign out') || phase === 'organization'
+          ? error.message.split('\n')[0].slice(0, 120)
+          : undefined,
     }),
   )
   process.exitCode = 1

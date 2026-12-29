@@ -85,6 +85,7 @@ internal sealed partial class IdentityService
     internal Task<Invitation> Register(Invite input, CancellationToken ct) => WithSession(async (w, actor, _) =>
     {
         RequireAdmin(actor);
+        if(!w.Platform)await CommercialApi.RequireCapacity(w,w.Scope,false,Now,staff:true);
         var user = Create(w, input);
         await Assign(w, user, new(input.Role, input.CustomId));
         w.Db.Add(user);

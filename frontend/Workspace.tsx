@@ -69,6 +69,7 @@ import {
 } from './ui'
 
 import Billing, { Commercial } from './Billing'
+import Licenses from './Licenses'
 import SyncCenter from './SyncCenter'
 import { Organizations, Totals } from './Organizations'
 type Link = [string, string, string, LucideIcon]
@@ -84,6 +85,7 @@ const gym: Link[] = [
   ['expenses', 'Expenses', 'expenses.view', Receipt],
   ['reports', 'Reports', 'reports.view', ChartColumn],
   ['users', 'Staff & permissions', 'users.view', UserRoundCog],
+  ['licenses', 'Licenses', 'settings.view', KeyRound],
   ['subscription', 'Subscription', 'settings.view', CreditCard],
   ['sync', 'Synchronization', 'sync.view', RefreshCw],
   ['backup', 'Backup & restore', 'backup.view', HardDrive],
@@ -259,7 +261,8 @@ export default function Workspace({
   const active = links.find(([path]) => path === page)
   const authorized = ([path, , key]: Link) =>
     user.permissions.includes(key) &&
-    (path !== 'subscription' || (!session.local && user.role === 'GymOwner'))
+    ((path !== 'subscription' && (path !== 'licenses' || session.platform)) ||
+      (!session.local && user.role === 'GymOwner'))
   const account = page === 'account'
   const title = account
     ? 'My account'
@@ -533,6 +536,12 @@ export default function Workspace({
       {session.platform && user.permissions.includes('billing.view') && <Commercial session={session} />}
       {overview}
     </>
+  ) : page === 'licenses' ? (
+    session.platform ? (
+      <Organizations key={page} session={session} user={user} branches={false} licensing />
+    ) : (
+      <Licenses session={session} />
+    )
   ) : ['plans', 'subscriptions', 'payments', 'subscription'].includes(page) ? (
     <Billing key={page} session={session} page={page} permissions={user.permissions} />
   ) : !session.local && page === 'sync' ? (
@@ -589,6 +598,7 @@ export default function Workspace({
                 'subscriptions',
                 'payments',
                 'subscription',
+                'licenses',
                 ...(!session.local ? ['sync'] : []),
                 ...(session.platform ? ['installations'] : ['settings']),
               ].includes(path) && <span className="soon">Soon</span>}

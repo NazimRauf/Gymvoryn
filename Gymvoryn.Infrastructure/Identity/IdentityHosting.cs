@@ -50,6 +50,7 @@ public static class IdentityHosting
         services.AddSingleton(new StoreSettings(local, connection, local ? null : consoleConnection));
         services.AddDataProtection().SetApplicationName(local ? "Gymvoryn.Local" : "Gymvoryn.Cloud");
         services.AddSingleton(TimeProvider.System);
+        if (!local) services.AddSingleton<ILicenseKey,CertificateKey>();
         services.AddSingleton<Credentials>();
         services.AddScoped<IdentityStore>();
         services.AddScoped<IdentityService>();
@@ -64,7 +65,7 @@ public static class IdentityHosting
         services.AddAuthorization(options =>
         {
             if (!local)
-                foreach (var scope in new[] { "snapshot", "health", "sync" })
+                foreach (var scope in new[] { "snapshot", "health", "sync", "license" })
                     options.AddPolicy("installation." + scope, p => p.AddAuthenticationSchemes("Installation")
                         .RequireAuthenticatedUser().RequireClaim("scope", scope));
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
@@ -127,7 +128,7 @@ public static class IdentityHosting
                     Gymvoryn.Billing.BillingRule or Domain.Common.BusinessRuleException or InvalidInput or BadHttpRequestException or System.Text.Json.JsonException => 400,
                     MissingGym => 404,
                     AuthDenied => 401,
-                    AccessDenied or Application.Exceptions.ForbiddenException or Application.Exceptions.MissingTenantException => 403,
+                    Gymvoryn.Licensing.LicenseDenied or AccessDenied or Application.Exceptions.ForbiddenException or Application.Exceptions.MissingTenantException => 403,
                     PostgresException { SqlState: "23505" } or DbUpdateConcurrencyException or DbUpdateException { InnerException: PostgresException { SqlState: "23505" } } => 409,
                     NpgsqlException or DbUpdateException => 503,
                     _ => 500
@@ -140,7 +141,7 @@ public static class IdentityHosting
         app.UseAuthentication();
         app.UseAuthorization();
         MapRealm(app, false, local);
-        if (!local) { MapRealm(app, true, false); app.MapBilling(); app.MapProofs(); }
+        if (!local) { MapRealm(app, true, false); app.MapBilling(); app.MapLicenses(); app.MapProofs(); }
     }
 
     private static Task Problem(HttpContext http, int status) =>

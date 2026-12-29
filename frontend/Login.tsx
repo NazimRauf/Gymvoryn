@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react'
+import { OfflineStatus } from './Licenses'
 import Activation from './Activation'
 import type { FormEvent } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
@@ -172,7 +173,10 @@ export default function LoginPage({ session, live }: { session: Session; live?: 
         </header>
         <div className="center">
           {local ? (
-            <Activation />
+            <>
+              <Activation />
+              <OfflineStatus session={session} />
+            </>
           ) : (
             <motion.form
               key={stage}

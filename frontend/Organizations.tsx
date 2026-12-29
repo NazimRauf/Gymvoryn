@@ -1,4 +1,5 @@
-﻿import SyncCenter from './SyncCenter'
+﻿import Licenses from './Licenses'
+import SyncCenter from './SyncCenter'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dumbbell, Mountain } from 'lucide-react'
@@ -306,7 +307,9 @@ function Wizard({ session, close }: { session: Session; close: (id?: string) => 
     </Card>
   )
 }
-export function Organizations(props: Props & { installations?: boolean; monitoring?: boolean }) {
+export function Organizations(
+  props: Props & { installations?: boolean; monitoring?: boolean; licensing?: boolean },
+) {
   const { session, user } = props
   const [search, find] = useState('')
   const [status, filter] = useState(0)
@@ -317,6 +320,15 @@ export function Organizations(props: Props & { installations?: boolean; monitori
     'tenants?' + new URLSearchParams({ search, status: String(status), page: String(page) }),
     session.platform && !id,
   )
+  if (props.licensing && id)
+    return (
+      <Licenses
+        session={session}
+        tenant={id}
+        back={() => choose('')}
+        write={user.permissions.includes('licensing.configure')}
+      />
+    )
   if (props.monitoring && id) return <SyncCenter session={session} tenant={id} back={() => choose('')} />
   if (props.installations && id) return <InstallationCenter {...props} tenant={id} back={() => choose('')} />
   if (id === 'new') return <Wizard session={session} close={(id) => choose(id || '')} />
@@ -326,19 +338,24 @@ export function Organizations(props: Props & { installations?: boolean; monitori
     <Card className="org">
       <div className="row">
         <h2>
-          {props.monitoring
-            ? 'Sync monitoring · Choose a gym'
-            : props.installations
-              ? 'Installation center · Choose a gym'
-              : props.branches
-                ? 'Choose a gym'
-                : 'Tenant directory'}
+          {props.licensing
+            ? 'License center · Choose a gym'
+            : props.monitoring
+              ? 'Sync monitoring · Choose a gym'
+              : props.installations
+                ? 'Installation center · Choose a gym'
+                : props.branches
+                  ? 'Choose a gym'
+                  : 'Tenant directory'}
         </h2>
-        {!props.monitoring && !props.installations && user.permissions.includes('tenants.create') && (
-          <Button className="primary" onClick={() => choose('new')}>
-            Register gym
-          </Button>
-        )}
+        {!props.licensing &&
+          !props.monitoring &&
+          !props.installations &&
+          user.permissions.includes('tenants.create') && (
+            <Button className="primary" onClick={() => choose('new')}>
+              Register gym
+            </Button>
+          )}
       </div>
       <div className="org-fields">
         <Field

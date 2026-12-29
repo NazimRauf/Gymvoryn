@@ -241,6 +241,13 @@ export function portalTests(path: PortalPath) {
       expect(await screen.findByText('No registered installations')).toBeVisible()
       expect(screen.queryByText('Sync now')).toBeNull()
     })
+  it('restricts license management to authorized roles', async () => {
+    location.hash = '#/licenses'
+    ui()
+    await signIn()
+    expect(document.querySelector('a[href="#/licenses"]')).toBeNull()
+    expect(screen.queryByText('Approve issuance')).toBeNull()
+  })
   it('restricts commercial plan administration', async () => {
     if (platform) user.permissions.push('billing.view')
     location.hash = platform ? '#/plans' : '#/subscription'

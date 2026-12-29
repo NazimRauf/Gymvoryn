@@ -31,6 +31,7 @@ namespace Gymvoryn.Local.API
 
             app.UseGymIdentity(true);
             app.MapLocalActivation();
+            Gymvoryn.Sync.LeaseStatusRoute.MapLicenseStatus(app);
 
 
             app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
