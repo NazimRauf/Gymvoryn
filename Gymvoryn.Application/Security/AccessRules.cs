@@ -12,6 +12,7 @@ public static class AccessRules
         ["members"] = "view create update delete export",
         ["memberships"] = "view create update approve",
         ["attendance"] = "view create update export",
+        ["installations"] = "view configure",
         ["devices"] = "view configure",
         ["finance"] = "view create approve export",
         ["expenses"] = "view create update approve export",
@@ -41,11 +42,11 @@ public static class AccessRules
 
     public static string[] Grants(string role) => role switch
     {
-        "SuperAdmin" => Permissions.Where(p => p.Split('.')[0] is "tenants" or "billing" or "licensing"
+        "SuperAdmin" => Permissions.Where(p => p.Split('.')[0] is "tenants" or "installations" or "billing" or "licensing"
             or "users" or "audit" or "settings" or "dashboard" || p == "roles.view").ToArray(),
-        "PlatformAdministrator" => ["dashboard.view","tenants.view","tenants.update","billing.view","licensing.view","audit.view"],
+        "PlatformAdministrator" => ["dashboard.view","tenants.view","tenants.update","installations.view","billing.view","licensing.view","audit.view"],
         "SupportOperator" => ["dashboard.view","tenants.view"],
-        "GymOwner" => Permissions.Where(p => p.Split('.')[0] is not ("tenants" or "billing" or "licensing")).ToArray(),
+        "GymOwner" => Permissions.Where(p => p.Split('.')[0] is not ("tenants" or "installations" or "billing" or "licensing")).ToArray(),
         "Manager" => ["dashboard.view","branches.view","members.view","members.create","members.update",
             "memberships.view","memberships.create","attendance.view","attendance.create","reports.view","expenses.view"],
         "Receptionist" => ["dashboard.view","branches.view","members.view","members.create","attendance.view","attendance.create"],

@@ -1,0 +1,112 @@
+using System.Diagnostics;
+using System.Net;
+using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using Gymvoryn.Infrastructure.Identity;
+using Gymvoryn.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using static Gymvoryn.Tests.Database.PostgresFixture;
+
+namespace Gymvoryn.Tests.Database;
+
+public sealed partial class PostgresTests
+{
+    [BrowserFact]
+    [SupportedOSPlatform("windows")]
+    public async Task BrowserActivation()
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var root = Environment.GetEnvironmentVariable("GYM_WIZARD_DIST") ?? throw new InvalidOperationException("Build local portal first");
+        var setup = await SetupTarget(true);
+        await using var admin = await IdentityTestHost.Start(platformFixture: fixture);
+        var (path, _, branch) = await ActivationAdmin(admin);
+        var invitation = (await admin.Post<Handoff>(path, new NewMachine(branch, "Reception PC"))).Code!;
+        var alias = LocalActivation.KeyName(invitation);
+        Assert.False(CngKey.Exists(alias));
+        var secret = Credentials.Random();
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddIpAddress(IPAddress.Loopback);
+        request.CertificateExtensions.Add(san.Build());
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-2), DateTimeOffset.UtcNow.AddMinutes(15));
+        using var tls = X509CertificateLoader.LoadPkcs12(cert.Export(X509ContentType.Pfx), null);
+        WebApplication Host(bool local)
+        {
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = local ? root : null });
+            builder.Logging.ClearProviders();
+            builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, l => l.UseHttps(tls)));
+            if (local) builder.Services.AddLocalStore(Connection(true));
+            else builder.Services.AddCloudStore(Connection(false));
+            builder.Services.AddGymIdentity(local, Connection(local), local ? null : Environment.GetEnvironmentVariable("GYM_TEST_CONSOLE"));
+            var app = builder.Build();
+            if (local) { app.UseDefaultFiles(); app.UseStaticFiles(); }
+            app.UseGymIdentity(local);
+            app.MapGet("/health/live", () => Microsoft.AspNetCore.Http.Results.Ok()).AllowAnonymous();
+            return app;
+        }
+        await using var cloud = Host(false);
+        await cloud.StartAsync();
+        await using var pc = Host(true);
+        pc.Configuration["Activation:OperatorCode"] = secret;
+        pc.Configuration["Activation:CloudOrigin"] = cloud.Urls.Single();
+        pc.Configuration["ConnectionStrings:LocalSetup"] = setup;
+        LocalActivation.MapSetup(pc, () => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+            {
+                CertificateChainPolicy = new X509ChainPolicy
+                {
+                    TrustMode = X509ChainTrustMode.CustomRootTrust,
+                    CustomTrustStore = { tls }
+                }
+            }
+        });
+        await pc.StartAsync();
+        try
+        {
+            var start = new ProcessStartInfo("node")
+            {
+                WorkingDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Gymvoryn.Web")),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardError = true
+            };
+            start.ArgumentList.Add("tests/activation.mjs");
+            foreach (var k in start.Environment.Keys.Where(k => k.StartsWith("GYM_") || k.StartsWith("PG") ||
+                k.StartsWith("ConnectionStrings", StringComparison.OrdinalIgnoreCase)).ToArray()) start.Environment.Remove(k);
+            using var proc = Process.Start(start)!;
+            var errors = proc.StandardError.ReadToEndAsync();
+            await proc.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new
+            {
+                origin = pc.Urls.Single(),
+                ca = tls.ExportCertificatePem(),
+                invitation,
+                secret
+            }));
+            proc.StandardInput.Close();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            try { await proc.WaitForExitAsync(timeout.Token); }
+            finally { if (!proc.HasExited) proc.Kill(true); }
+            Assert.True(proc.ExitCode == 0, await errors);
+            using var bound = CngKey.Open(alias);
+            Assert.False(bound.IsMachineKey);
+            Assert.Equal(CngExportPolicies.None, bound.ExportPolicy);
+        }
+        finally
+        {
+            await pc.StopAsync();
+            await cloud.StopAsync();
+            if (CngKey.Exists(alias)) { using var stored = CngKey.Open(alias); stored.Delete(); }
+        }
+    }
+}

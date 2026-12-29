@@ -221,6 +221,16 @@ export function portalTests(path: PortalPath) {
     expect(formatAmount(100, 'ur-PK')).toMatch(/Rs|PKR|روپے/)
     expect(formatDate('2026-01-01T20:00:00Z', 'en-PK')).toMatch(/02|2 Jan/)
   })
+  if (!platform)
+    it('rejects malformed installation credentials before any setup request', async () => {
+      render(<Portal path="/api/v1/auth" local />)
+      click('Start activation')
+      enter('Local operator code', 'invalid')
+      enter('Installation invitation', 'bad')
+      click('Verify installation')
+      expect(await screen.findByText('Check both codes before connecting.')).toBeVisible()
+      expect(calls).not.toContain('/api/v1/setup/activation')
+    })
   it('never offers offline production authentication', async () => {
     render(<Portal path="/api/v1/auth" local />)
     await waitFor(() => expect(screen.getByText(/Offline sign-in is disabled/)).toBeVisible())

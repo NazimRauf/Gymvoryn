@@ -79,6 +79,7 @@ button.org-row:hover {
   width: 100%;
 }
 .org .field select {
+  max-width: none;
   height: 54px;
 }
 .org form h2 {

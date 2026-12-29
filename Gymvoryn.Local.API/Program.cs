@@ -29,6 +29,7 @@ namespace Gymvoryn.Local.API
             app.UseHttpsRedirection();
 
             app.UseGymIdentity(true);
+            app.MapLocalActivation();
 
 
             app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

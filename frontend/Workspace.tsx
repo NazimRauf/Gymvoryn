@@ -93,7 +93,7 @@ const platform: Link[] = [
   ['plans', 'Subscription plans', 'billing.view', ClipboardList],
   ['subscriptions', 'Monthly & yearly plans', 'billing.view', CreditCard],
   ['licenses', 'Licenses', 'licensing.view', KeyRound],
-  ['installations', 'Installations', 'licensing.view', HardDrive],
+  ['installations', 'Installations', 'installations.view', HardDrive],
   ['payments', 'Platform payments', 'billing.view', Banknote],
   ['sync', 'Sync monitoring', 'tenants.view', CloudCog],
   ['backup', 'Backup monitoring', 'tenants.configure', Database],
@@ -521,6 +521,8 @@ export default function Workspace({
     </Empty>
   ) : page === 'dashboard' ? (
     overview
+  ) : session.platform && page === 'installations' ? (
+    <Organizations key={page} session={session} user={user} branches={false} installations />
   ) : !session.local && (page === 'branches' || page === (session.platform ? 'tenants' : 'settings')) ? (
     <Organizations key={page} session={session} user={user} branches={page === 'branches'} />
   ) : page === 'users' && !session.local ? (
@@ -563,7 +565,7 @@ export default function Workspace({
                 'users',
                 'tenants',
                 'branches',
-                ...(session.platform ? [] : ['settings']),
+                ...(session.platform ? ['installations'] : ['settings']),
               ].includes(path) && <span className="soon">Soon</span>}
             </a>
           ))}

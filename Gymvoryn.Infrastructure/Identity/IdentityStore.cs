@@ -11,7 +11,7 @@ internal sealed class IdentityStore(StoreSettings settings)
     internal bool Local => settings.Local;
 
     internal async Task<T> Run<T>(Guid scope, Guid correlation, Func<IdentityWork, Task<T>> action,
-        CancellationToken ct, bool provisioning = false)
+        CancellationToken ct, bool provisioning = false, bool bindEmpty = false)
     {
         var platform = scope == Guid.Empty;
         if (Local && platform) throw new AuthDenied();
@@ -34,7 +34,15 @@ internal sealed class IdentityStore(StoreSettings settings)
         if (!platform)
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT set_config('gym.tenant_id', {scope.ToString()}, true)", ct);
-        if (Local && !await db.Database.SqlQuery<bool>($"""
+        if (bindEmpty)
+        {
+            if (!Local || !provisioning || scope == Guid.Empty) throw new AccessDenied();
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(59203371)", ct);
+            if (await db.Database.SqlQuery<bool>($"""
+                SELECT EXISTS(SELECT FROM public.local_binding WHERE tenant_id<>{scope}) AS "Value"
+                """).SingleAsync(ct)) throw new InstallationError("binding-conflict");
+        }
+        if (Local && !bindEmpty && !await db.Database.SqlQuery<bool>($"""
             SELECT EXISTS(SELECT FROM public.local_binding WHERE tenant_id={scope}) AS "Value"
             """).SingleAsync(ct)) throw new AuthDenied();
         var work = new IdentityWork(db, scope, correlation, ct);
@@ -82,7 +90,11 @@ internal sealed class IdentityWork(GymContext db, Guid scope, Guid correlation, 
 
     internal void Record(string action, Guid? subject = null) => db.Add(new SecurityEvent
     {
-        ScopeId = Scope, Action = action, Subject = subject, Actor = Actor, Correlation = correlation,
+        ScopeId = Scope,
+        Action = action,
+        Subject = subject,
+        Actor = Actor,
+        Correlation = correlation,
         AtUtc = DateTimeOffset.UtcNow
     });
 

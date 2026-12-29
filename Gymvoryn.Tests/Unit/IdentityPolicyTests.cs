@@ -12,6 +12,8 @@ public sealed class IdentityPolicyTests
     [InlineData("SuperAdmin","members.view")]
     [InlineData("SupportOperator","users.update")]
     [InlineData("PlatformAdministrator","finance.view")]
+    [InlineData("GymOwner","installations.configure")]
+    [InlineData("PlatformAdministrator","installations.configure")]
     [InlineData("GymOwner","tenants.view")]
     [InlineData("Trainer","expenses.view")]
     [InlineData("Receptionist","roles.create")]

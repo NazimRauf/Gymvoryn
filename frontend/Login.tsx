@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react'
+import Activation from './Activation'
 import type { FormEvent } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import {
@@ -108,17 +109,13 @@ export default function LoginPage({ session, live }: { session: Session; live?: 
     setError('')
     const tenantId = platform ? null : tenant.trim()
     const invitation = { tenantId, userId: name.trim(), token: token.trim() }
-    if (!platform && !uuid.test(tenantId!))
-      return setError('Enter the full gym ID from your administrator.')
+    if (!platform && !uuid.test(tenantId!)) return setError('Enter the full gym ID from your administrator.')
     if (stage === 'login') {
       if (!name.trim() || !password) return setError('Enter your login and password.')
       setStage('factor')
       return
     }
-    if (
-      stage === 'invite' &&
-      (!uuid.test(invitation.userId) || !/^[\da-f]{64}$/i.test(invitation.token))
-    )
+    if (stage === 'invite' && (!uuid.test(invitation.userId) || !/^[\da-f]{64}$/i.test(invitation.token)))
       return setError('Check your user ID and invitation token.')
     if (stage === 'setup' && !validPassword(password))
       return setError('Use 15–128 characters with at least five distinct characters.')
@@ -174,151 +171,151 @@ export default function LoginPage({ session, live }: { session: Session; live?: 
           <Theme />
         </header>
         <div className="center">
-          <motion.form
-            key={stage}
-            noValidate
-            onSubmit={submit}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <div className="eyebrow">
-              {platform ? <ShieldCheck size={18} /> : <Fingerprint size={19} />}
-              {hero}
-            </div>
-            <h1 ref={heading} tabIndex={-1}>
-              {title}
-            </h1>
-            <p>{subtitle}</p>
-            {reason === 'changed' && (
-              <p role="status">Password changed. Sign in with your new password.</p>
-            )}
-            {reason === 'unconfirmed' && (
-              <Notice text="Signed out on this device. Server revocation could not be confirmed." />
-            )}
-            {local ? (
-              <Notice text="Offline sign-in is disabled until this installation can be securely provisioned." />
-            ) : expired ? (
-              <Button className="primary wide" type="submit">
-                Back to sign in <ArrowRight size={19} />
-              </Button>
-            ) : (
-              <>
-                {first && !platform && (
-                  <Field
-                    label="Gym ID"
-                    id="gym"
-                    icon={<Building2 />}
-                    autoComplete="organization"
-                    placeholder="Enter your gym ID"
-                    value={tenant}
-                    onChange={(e) => setTenant(e.target.value)}
-                  />
-                )}
-                {first && (
-                  <Field
-                    label={stage === 'login' ? 'Email or username' : 'User ID'}
-                    id="login"
-                    icon={<UserRound />}
-                    autoComplete={stage === 'login' ? 'username' : 'off'}
-                    placeholder={stage === 'login' ? 'Enter email or username' : 'Enter your user ID'}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                )}
-                {stage === 'invite' && (
-                  <Field
-                    label="Invitation token"
-                    type="password"
-                    id="invite"
-                    icon={<KeyRound />}
-                    autoComplete="off"
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                  />
-                )}
-                {stage === 'setup' && (
-                  <div className="secret">
-                    <strong>Setup key</strong>
-                    <code>{seed}</code>
-                  </div>
-                )}
-                {(stage === 'login' || stage === 'setup') && (
-                  <Field
-                    label={stage === 'login' ? 'Password' : 'New password'}
-                    id="password"
-                    icon={<LockKeyhole />}
-                    type="password"
-                    placeholder={stage === 'login' ? 'Enter your password' : 'At least 15 characters'}
-                    autoComplete={stage === 'login' ? 'current-password' : 'new-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                )}
-                {(stage === 'factor' || stage === 'setup') && (
-                  <Field
-                    id="code"
-                    label={recovery ? 'Recovery code' : 'Authenticator code'}
-                    inputMode={recovery ? 'text' : 'numeric'}
-                    type={recovery ? 'password' : 'text'}
-                    autoComplete="one-time-code"
-                    icon={<Smartphone />}
-                    value={code}
-                    maxLength={recovery ? 64 : 6}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                )}
-                {stage === 'codes' && (
-                  <div className="secret">
-                    {codes.map((c) => (
-                      <code key={c}>{c}</code>
-                    ))}
-                    <p>Wait for a fresh authenticator code before signing in.</p>
-                  </div>
-                )}
-                <Notice text={error} />
-                <Button className="primary wide" type="submit" busy={busy}>
-                  {
-                    {
-                      login: 'Continue',
-                      factor: 'Sign in',
-                      invite: 'Continue',
-                      setup: 'Activate account',
-                      codes: 'I saved my codes',
-                    }[stage]
-                  }
-                  <ArrowRight size={20} />
+          {local ? (
+            <Activation />
+          ) : (
+            <motion.form
+              key={stage}
+              noValidate
+              onSubmit={submit}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <div className="eyebrow">
+                {platform ? <ShieldCheck size={18} /> : <Fingerprint size={19} />}
+                {hero}
+              </div>
+              <h1 ref={heading} tabIndex={-1}>
+                {title}
+              </h1>
+              <p>{subtitle}</p>
+              {reason === 'changed' && <p role="status">Password changed. Sign in with your new password.</p>}
+              {reason === 'unconfirmed' && (
+                <Notice text="Signed out on this device. Server revocation could not be confirmed." />
+              )}
+              {expired ? (
+                <Button className="primary wide" type="submit">
+                  Back to sign in <ArrowRight size={19} />
                 </Button>
-                {stage === 'login' ? (
-                  <div className="join">
-                    Have an invitation?{' '}
-                    <Button disabled={busy} onClick={() => reset(true)}>
-                      Activate account
-                    </Button>
-                  </div>
-                ) : (
-                  stage !== 'codes' && (
-                    <div className="row below">
-                      <Button disabled={busy} onClick={() => reset()}>
-                        <ArrowLeft size={15} /> Back
-                      </Button>
-                      {stage === 'factor' && (
-                        <Button
-                          disabled={busy}
-                          onClick={() => {
-                            setRecovery(!recovery)
-                            setCode('')
-                            setError('')
-                          }}
-                        >
-                          {recovery ? 'Use authenticator' : 'Use recovery code'}
-                        </Button>
-                      )}
+              ) : (
+                <>
+                  {first && !platform && (
+                    <Field
+                      label="Gym ID"
+                      id="gym"
+                      icon={<Building2 />}
+                      autoComplete="organization"
+                      placeholder="Enter your gym ID"
+                      value={tenant}
+                      onChange={(e) => setTenant(e.target.value)}
+                    />
+                  )}
+                  {first && (
+                    <Field
+                      label={stage === 'login' ? 'Email or username' : 'User ID'}
+                      id="login"
+                      icon={<UserRound />}
+                      autoComplete={stage === 'login' ? 'username' : 'off'}
+                      placeholder={stage === 'login' ? 'Enter email or username' : 'Enter your user ID'}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  )}
+                  {stage === 'invite' && (
+                    <Field
+                      label="Invitation token"
+                      type="password"
+                      id="invite"
+                      icon={<KeyRound />}
+                      autoComplete="off"
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                    />
+                  )}
+                  {stage === 'setup' && (
+                    <div className="secret">
+                      <strong>Setup key</strong>
+                      <code>{seed}</code>
                     </div>
-                  )
-                )}
-              </>
-            )}
-          </motion.form>
+                  )}
+                  {(stage === 'login' || stage === 'setup') && (
+                    <Field
+                      label={stage === 'login' ? 'Password' : 'New password'}
+                      id="password"
+                      icon={<LockKeyhole />}
+                      type="password"
+                      placeholder={stage === 'login' ? 'Enter your password' : 'At least 15 characters'}
+                      autoComplete={stage === 'login' ? 'current-password' : 'new-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  )}
+                  {(stage === 'factor' || stage === 'setup') && (
+                    <Field
+                      id="code"
+                      label={recovery ? 'Recovery code' : 'Authenticator code'}
+                      inputMode={recovery ? 'text' : 'numeric'}
+                      type={recovery ? 'password' : 'text'}
+                      autoComplete="one-time-code"
+                      icon={<Smartphone />}
+                      value={code}
+                      maxLength={recovery ? 64 : 6}
+                      onChange={(e) => setCode(e.target.value)}
+                    />
+                  )}
+                  {stage === 'codes' && (
+                    <div className="secret">
+                      {codes.map((c) => (
+                        <code key={c}>{c}</code>
+                      ))}
+                      <p>Wait for a fresh authenticator code before signing in.</p>
+                    </div>
+                  )}
+                  <Notice text={error} />
+                  <Button className="primary wide" type="submit" busy={busy}>
+                    {
+                      {
+                        login: 'Continue',
+                        factor: 'Sign in',
+                        invite: 'Continue',
+                        setup: 'Activate account',
+                        codes: 'I saved my codes',
+                      }[stage]
+                    }
+                    <ArrowRight size={20} />
+                  </Button>
+                  {stage === 'login' ? (
+                    <div className="join">
+                      Have an invitation?{' '}
+                      <Button disabled={busy} onClick={() => reset(true)}>
+                        Activate account
+                      </Button>
+                    </div>
+                  ) : (
+                    stage !== 'codes' && (
+                      <div className="row below">
+                        <Button disabled={busy} onClick={() => reset()}>
+                          <ArrowLeft size={15} /> Back
+                        </Button>
+                        {stage === 'factor' && (
+                          <Button
+                            disabled={busy}
+                            onClick={() => {
+                              setRecovery(!recovery)
+                              setCode('')
+                              setError('')
+                            }}
+                          >
+                            {recovery ? 'Use authenticator' : 'Use recovery code'}
+                          </Button>
+                        )}
+                      </div>
+                    )
+                  )}
+                </>
+              )}
+            </motion.form>
+          )}
         </div>
         <footer>
           <Status good={live}>

@@ -2,7 +2,7 @@
 
 namespace Gymvoryn.Domain.Organizations;
 
-public enum InstallationStatus { Active = 1, Suspended, Revoked }
+public enum InstallationStatus { Active = 1, Suspended, Revoked, Pending, Replaced }
 
 public sealed class Installation : TenantEntity
 {
@@ -19,6 +19,20 @@ public sealed class Installation : TenantEntity
         BranchId = branch.Id;
         Name = GymDetails.Required(name, 100);
     }
+
+    public static InstallationStatus Next(InstallationStatus current, string action) => (current, action) switch
+    {
+        (InstallationStatus.Pending, "activate") => InstallationStatus.Active,
+        (InstallationStatus.Active, "suspend") => InstallationStatus.Suspended,
+        (InstallationStatus.Suspended, "resume") => InstallationStatus.Active,
+        (InstallationStatus.Active or InstallationStatus.Pending or InstallationStatus.Suspended, "rotate")
+            => InstallationStatus.Pending,
+        (InstallationStatus.Active or InstallationStatus.Pending or InstallationStatus.Suspended, "revoke")
+            => InstallationStatus.Revoked,
+        (InstallationStatus.Active or InstallationStatus.Pending or InstallationStatus.Suspended, "replace")
+            => InstallationStatus.Replaced,
+        _ => throw new BusinessRuleException("installation.invalid_transition")
+    };
 
     // A new version invalidates proofs bound to an earlier credential generation.
     public void RotateCredential()

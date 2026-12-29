@@ -26,15 +26,16 @@ public sealed class PersistenceTests
     {
         using GymContext db = local ? new LocalFactory().CreateDbContext([]) : new CloudFactory().CreateDbContext([]);
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(local ? 2 : 3, db.Database.GetMigrations().Count());
+        Assert.Equal(local ? 3 : 4, db.Database.GetMigrations().Count());
         Assert.EndsWith(local ? "_IdentityLocal" : "_IdentityCloud", db.Database.GetMigrations().ElementAt(1));
-        if (!local) Assert.EndsWith("_Onboarding", db.Database.GetMigrations().Last());
+        if (!local) Assert.EndsWith("_Onboarding", db.Database.GetMigrations().ElementAt(2));
+        Assert.EndsWith(local ? "_LocalActivation" : "_Activation", db.Database.GetMigrations().Last());
         var sql = db.GetService<IMigrator>().GenerateScript();
         Assert.Contains(local ? "__LocalHistory" : "__CloudHistory", sql);
         Assert.Equal(local, sql.Contains("CREATE TABLE public.local_binding"));
         Assert.DoesNotContain("ON DELETE CASCADE", sql);
-        Assert.Equal(12, sql.Split("FORCE ROW LEVEL SECURITY").Length - 1);
-        Assert.Equal(12, sql.Split("CREATE POLICY tenant_scope").Length - 1);
+        Assert.Equal(local ? 12 : 14, sql.Split("FORCE ROW LEVEL SECURITY").Length - 1);
+        Assert.Equal(local ? 12 : 14, sql.Split("CREATE POLICY tenant_scope").Length - 1);
         Assert.Contains(local ? "GRANT USAGE ON SCHEMA public TO gym_local_setup;" :
             "GRANT USAGE ON SCHEMA public TO gym_console;", sql);
         Assert.Contains("WITH CHECK", sql);

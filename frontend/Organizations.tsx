@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dumbbell, Mountain } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -305,7 +305,7 @@ function Wizard({ session, close }: { session: Session; close: (id?: string) => 
     </Card>
   )
 }
-export function Organizations(props: Props) {
+export function Organizations(props: Props & { installations?: boolean }) {
   const { session, user } = props
   const [search, find] = useState('')
   const [status, filter] = useState(0)
@@ -316,14 +316,21 @@ export function Organizations(props: Props) {
     'tenants?' + new URLSearchParams({ search, status: String(status), page: String(page) }),
     session.platform && !id,
   )
+  if (props.installations && id) return <InstallationCenter {...props} tenant={id} back={() => choose('')} />
   if (id === 'new') return <Wizard session={session} close={(id) => choose(id || '')} />
   if (id || !session.platform)
     return <Details {...props} path={id ? 'tenants/' + id : 'gym'} back={() => choose('')} />
   return (
     <Card className="org">
       <div className="row">
-        <h2>{props.branches ? 'Choose a gym' : 'Tenant directory'}</h2>
-        {user.permissions.includes('tenants.create') && (
+        <h2>
+          {props.installations
+            ? 'Installation center · Choose a gym'
+            : props.branches
+              ? 'Choose a gym'
+              : 'Tenant directory'}
+        </h2>
+        {!props.installations && user.permissions.includes('tenants.create') && (
           <Button className="primary" onClick={() => choose('new')}>
             Register gym
           </Button>
@@ -652,6 +659,240 @@ function Details({ session, user, branches, path, back }: Props & { path: string
           </Button>
         </Dialog>
       )}
+    </div>
+  )
+}
+type Machine = Row & {
+  branchId: string
+  createdAtUtc: string
+  deadline: string | null
+  activated: string | null
+  lastSeen: string | null
+  validUntil: string | null
+  appVersion: string | null
+  predecessor: string | null
+  publicKey: string | null
+}
+type Handoff = { id: string; code: string | null; expires: string | null }
+const machineStates = ['All statuses', 'Activated', 'Suspended', 'Revoked', 'Pending', 'Replaced']
+const when = (date: string | null) => (date ? new Date(date).toLocaleString() : '—')
+const lifecycle: Values = {
+  rotate: 'Immediately invalidate the old credential and issue a new invitation for this installation.',
+  replace:
+    'Permanently disable this PC and issue a new identity for the same branch. This does not restore data.',
+  suspend: 'Stop online access until resumed.',
+  resume: 'Allow authentication again if the credential is still valid.',
+  revoke: 'Permanently revoke this installation and any open invitation.',
+}
+function InstallationCenter({ session, user, tenant, back }: Props & { tenant: string; back: () => void }) {
+  const root = 'tenants/' + tenant
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 10000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const path = root + '/installations'
+  const list = useData<Machine[]>(session, path)
+  const profile = useData<Profile>(session, root)
+  const branches = useData<Site[]>(session, root + '/branches')
+  const [name, setName] = useState('')
+  const [branch, select] = useState('')
+  const [search, find] = useState('')
+  const [status, filter] = useState(0)
+  const [id, focus] = useState('')
+  const [pending, confirm] = useState<{ action: string; version?: number }>()
+  const [issued, show] = useState<Handoff>()
+  const { save, busy, error } = useSave(session)
+  const detail = useData<{ machine: Machine; history: Profile['history'] }>(session, path + '/' + id, !!id)
+  const m = detail.data?.machine
+  const can = user.permissions.includes('installations.configure')
+  const live = profile.data?.gym.status === 1
+  const site = (id: string) => branches.data?.find((b) => b.id === id)
+  const items = list.data?.filter(
+    (r) =>
+      (!status || r.status === status) &&
+      [r.name, r.id, site(r.branchId)?.name].join(' ').toLowerCase().includes(search.toLowerCase()),
+  )
+  function submit() {
+    if (!pending) return
+    const create = pending.action === 'create'
+    void save<Handoff>(
+      create ? path : path + '/' + id,
+      create ? { name, branchId: branch } : pending,
+      (result) => {
+        if (result.code) show(result)
+        focus(result.id)
+        setName('')
+      },
+    )
+    confirm(undefined)
+  }
+  return (
+    <div className="org">
+      <Button onClick={back}>← Choose another gym</Button>
+      <Card>
+        <span className="eyebrow">Installation center</span>
+        <h2>{profile.data?.gym.name}</h2>
+        {can && live && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              confirm({ action: 'create' })
+            }}
+          >
+            <div className="org-fields">
+              <Field
+                label="Installation name"
+                id="pc-name"
+                required
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <div className="field">
+                <span>Authorized branch</span>
+                <Select
+                  label="Authorized branch"
+                  required
+                  value={branch}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  <option value="">Select a branch</option>
+                  {branches.data
+                    ?.filter((b) => b.status === 1)
+                    .map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                </Select>
+              </div>
+            </div>
+            <Button className="primary" type="submit" disabled={!branch || !name.trim()} busy={busy}>
+              Create invitation
+            </Button>
+          </form>
+        )}
+      </Card>
+      {error}
+      {issued?.code && (
+        <Dialog title="Activation invitation" close={() => show(undefined)}>
+          <p>Send once to the verified operator through a private channel. Expires {when(issued.expires)}.</p>
+          <code style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{issued.code}</code>
+          <Button onClick={() => show(undefined)}>Handoff complete</Button>
+        </Dialog>
+      )}
+      {pending && (
+        <Dialog title={'Confirm ' + pending.action} close={() => confirm(undefined)}>
+          <p>{lifecycle[pending.action] || 'Register ' + name + ' for ' + site(branch)?.name + '?'}</p>
+          <Button onClick={() => confirm(undefined)}>Cancel</Button>
+          <Button className="primary" onClick={submit}>
+            Confirm {pending.action}
+          </Button>
+        </Dialog>
+      )}
+      {id &&
+        (!m ? (
+          <p>{detail.isError ? 'Installation unavailable' : 'Loading installation…'}</p>
+        ) : (
+          <Card>
+            <div className="row">
+              <h2>{m.name}</h2>
+              <Button onClick={() => focus('')}>Dismiss details</Button>
+            </div>
+            <span className="eyebrow">
+              {site(m.branchId)?.name} · {machineStates[m.status]}
+            </span>
+            <div className="org-fields">
+              {Object.entries({
+                'Installation ID': m.id,
+                Registered: when(m.createdAtUtc),
+                Activated: when(m.activated),
+                'Last contact': when(m.lastSeen),
+                'App version': m.appVersion || '—',
+                'Invitation expiry': when(m.deadline),
+                'Credential expiry': when(m.validUntil),
+                Predecessor: m.predecessor || '—',
+              }).map(([k, v]) => (
+                <div key={k}>
+                  <b>{k}</b>
+                  <p>{v}</p>
+                </div>
+              ))}
+            </div>
+            {m.publicKey && (
+              <details>
+                <summary>Public key</summary>
+                <code>{m.publicKey}</code>
+              </details>
+            )}
+            {can && ![3, 5].includes(m.status) && (
+              <div className="org-actions row">
+                {Object.keys(lifecycle)
+                  .filter(
+                    (a) =>
+                      a === 'revoke' ||
+                      (live && (a === 'suspend' ? m.status === 1 : a === 'resume' ? m.status === 2 : true)),
+                  )
+                  .map((a) => (
+                    <Button
+                      key={a}
+                      disabled={busy}
+                      onClick={() => confirm({ action: a, version: m.version })}
+                    >
+                      {a === 'revoke' && m.status === 4 ? 'Revoke invitation' : a}
+                    </Button>
+                  ))}
+              </div>
+            )}
+            <details>
+              <summary>Audit history</summary>
+              {detail.data?.history.map((e, i) => (
+                <p key={i}>
+                  {when(e.atUtc)} · {e.action}
+                </p>
+              ))}
+            </details>
+          </Card>
+        ))}
+      <Card>
+        <h2>Installation directory</h2>
+        <div className="org-fields">
+          <Field
+            id="pc-search"
+            label="Search installations"
+            value={search}
+            onChange={(e) => find(e.target.value)}
+          />
+          <Select label="Installation status" value={status} onChange={(e) => filter(+e.target.value)}>
+            {machineStates.map((s, i) => (
+              <option value={i} key={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+        </div>
+        {list.isLoading ? (
+          <Skeleton />
+        ) : !items ? (
+          <p>Directory unavailable</p>
+        ) : !items.length ? (
+          <p>No matching installations</p>
+        ) : (
+          items.map((r) => (
+            <button key={r.id} className="org-row" onClick={() => focus(r.id)}>
+              <b>{r.name}</b>
+              <span>{site(r.branchId)?.name}</span>
+              <span>
+                {r.deadline && Date.parse(r.deadline) <= now
+                  ? 'Invitation expired'
+                  : machineStates[r.status]}{' '}
+                ›
+              </span>
+            </button>
+          ))
+        )}
+      </Card>
     </div>
   )
 }

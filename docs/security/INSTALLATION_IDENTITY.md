@@ -1,0 +1,19 @@
+# Installation identity security
+
+## Key custody and authorization
+
+Each invitation contains the tenant and installation GUIDs as routing selectors and 32 bytes of cryptographic randomness encoded as hex. Only the SHA-256 digest of the secret is used for invitation storage. Default lifetime is ten minutes. The API returns the invitation once, with no-store headers. Keep request bodies, response bodies and Authorization headers out of reverse proxy logs and monitoring. The UI keeps the handoff in component memory and never includes it in a URL.
+
+The setup process uses Windows CNG, the Microsoft Software Key Storage Provider and user-scoped ECDSA P-256 signing keys. The alias uses a digest of the invitation so retries can reopen the key after an interrupted activation. The key is created with [no export permission](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.cngexportpolicies?view=net-10.0) and without [machine-wide scope](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.cngkeycreationoptions?view=net-10.0). Use a dedicated restricted Windows identity with its own persistent profile. Other code running as that user can potentially request signatures. This is software key storage, with no TPM attestation or hardware fingerprint dependency. Old or abandoned key containers require controlled retirement once recovery is ruled out.
+
+## Authentication
+
+The service validates canonical Base64 SubjectPublicKeyInfo on the named P-256 curve. It signs a UTF-8 domain-separated message with SHA-256 and ECDSA in IEEE P1363 fixed-field format using the supported .NET provider. The message includes purpose, tenant, installation, branch, generation, random challenge, public key and application version. See MachineCrypto.Payload for exact serialization. The challenge record holds a nonce digest and the expected generation, purpose, key and expiration. It is consumed once by a conditional update under an installation row lock. The server revalidates status and active tenant/branch before releasing the scoped projection. Credential expiry and invitation expiry are separate. Rotation invalidates outstanding challenges by advancing version. The signed application version identifies a reported build and is not remote attestation.
+
+The Installation scheme accepts a proof for one specific machine operation. Human bearer sessions cannot replace it. Installation principals carry no human permission claims. Administrative requests use the separate platform authentication scheme. Compromise of the trusted cloud runtime or control of the installation Windows account is outside the protection offered by row filtering and non-exportability alone.
+
+## Defense and limits
+
+Use production HTTPS trust chains. Setup disallows redirects and accepts a configured HTTPS origin without credentials, query or fragment. Only loopback setup requests with the configured random operator secret are allowed. Disable setup configuration after enrollment. Never expose a reverse proxy that makes external requests appear local. Global and credential-specific IP rate limits apply. Enrollment and state changes enter protected security history. No deletes or updates to audit history are granted. Configure retention for expired challenges and monitoring for setup failures. No scheduled rekeying or offline revocation broadcast is included.
+
+A compromised invitation can be redeemed by its holder before the intended operator. Verify recipients, limit the handoff window and revoke suspicious invitations. The machine proof confirms key possession, not physical PC ownership. Before production, review deployment hardening, trusted clock configuration, logging, credential retention, recovery and dedicated account isolation. Offline human login remains disabled.

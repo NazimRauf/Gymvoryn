@@ -60,8 +60,13 @@ public static class IdentityHosting
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<RequestIdentity>().Principal
             ?? throw new Application.Exceptions.ForbiddenException());
         services.AddAuthentication("Session").AddScheme<AuthenticationSchemeOptions, SessionHandler>("Session", _ => { });
+        if (!local) services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, MachineHandler>("Installation", _ => { });
         services.AddAuthorization(options =>
         {
+            if (!local)
+                foreach (var scope in new[] { "snapshot", "health" })
+                    options.AddPolicy("installation." + scope, p => p.AddAuthenticationSchemes("Installation")
+                        .RequireAuthenticatedUser().RequireClaim("scope", scope));
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
             foreach (var permission in AccessRules.Permissions)
                 options.AddPolicy(permission, p => p.RequireAuthenticatedUser().RequireClaim("permission", permission));
@@ -111,6 +116,12 @@ public static class IdentityHosting
             }
             catch (Exception ex) when (!http.Response.HasStarted)
             {
+                if (ex is InstallationError activation)
+                {
+                    await Results.Problem(statusCode: 403, title: "Installation rejected",
+                        extensions: new Dictionary<string, object?> { ["reason"] = activation.Reason }).ExecuteAsync(http);
+                    return;
+                }
                 var status = ex switch
                 {
                     Domain.Common.BusinessRuleException or InvalidInput or BadHttpRequestException or System.Text.Json.JsonException => 400,
@@ -129,7 +140,7 @@ public static class IdentityHosting
         app.UseAuthentication();
         app.UseAuthorization();
         MapRealm(app, false, local);
-        if (!local) MapRealm(app, true, false);
+        if (!local) { MapRealm(app, true, false); app.MapProofs(); }
     }
 
     private static Task Problem(HttpContext http, int status) =>
@@ -171,6 +182,7 @@ public static class IdentityHosting
             }).RequireAuthorization("branches.view");
 
         if (local) return;
+        if (platform) root.MapMachines();
         if (platform)
             root.MapPost("/tenants", (GymRegistration input, IdentityService service, CancellationToken ct) =>
                 service.Onboard(input, ct)).RequireAuthorization("tenants.create");
