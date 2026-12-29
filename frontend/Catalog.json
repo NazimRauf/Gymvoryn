@@ -23,6 +23,7 @@
     "vendor": "ZKTeco",
     "family": "F",
     "model": "F18",
+    "sdk": "Standalone SDK (model listing only)",
     "source": "https://www.zkteco.com/en/FSeries/F18",
     "features": [
       "Fingerprint",
@@ -32,13 +33,16 @@
   {
     "vendor": "ZKTeco",
     "family": "F",
-    "model": "F21"
+    "model": "F21",
+    "source": "https://zkteco.com/en/FSeries/F21",
+    "sdk": "Standalone SDK (model listing only)"
   },
   {
     "vendor": "ZKTeco",
     "family": "F",
     "model": "F22",
-    "source": "https://www.zkteco.com/en/HybridBiometric4ZM/f22",
+    "sdk": "Standalone SDK (model listing only)",
+    "source": "https://www.zkteco.com/en/FSeries/F22",
     "features": [
       "Fingerprint",
       "Attendance",

@@ -9,8 +9,8 @@ Reviewed 2026-12-29. Each row names a requested candidate. Linked features are d
 |ZKTeco|K|K60|Unknown|
 |ZKTeco|K|K70|Unknown|
 |ZKTeco|F|F18|[Fingerprint, Access control](https://www.zkteco.com/en/FSeries/F18) |
-|ZKTeco|F|F21|Unknown|
-|ZKTeco|F|F22|[Fingerprint, Attendance, Access control](https://www.zkteco.com/en/HybridBiometric4ZM/f22) |
+|ZKTeco|F|F21|[Standalone SDK listing](https://zkteco.com/en/FSeries/F21)|
+|ZKTeco|F|F22|[Fingerprint, Attendance, Access control](https://www.zkteco.com/en/FSeries/F22) |
 |ZKTeco|uFace|uFace 302|Unknown|
 |ZKTeco|uFace|uFace 800|Unknown|
 |ZKTeco|SpeedFace|SpeedFace V5L|[Face, Fingerprint, ADMS, TA Push, AC Push](https://www.zkteco.com/en/SpeedFaceSeries/SpeedFace-V5L-Series) |
@@ -78,3 +78,7 @@ Reviewed 2026-12-29. Each row names a requested candidate. Linked features are d
 |Dahua|ASC3|ASC3202B|[Access controller](https://material.dahuasecurity.com/uploads/soft/20220926/ASC3202B_datasheet.pdf#page=1) DHI-ASC3202B|
 |Dahua|ASC3|ASC3204B|Unknown|
 |Dahua|ASC4|ASC4204|Unknown|
+
+## Standalone terminal evidence by candidate
+
+The first 20 rows above each inherit these independent results. Manufacturer evidence follows the linked feature column. SDK listing is documented only for F18, F21 and F22. SDK compatibility with exact firmware is unknown for all 20. Native adapter implementation, initialization verification, official fixture verification, model simulator verification, physical connection, attendance download, user management and enrollment verification are each absent for every row. No definitive vendor incompatibility is established. Runtime operations are unsupported pending qualification. See [source notes](ZKTECO_PULL_INTEGRATION.md).
