@@ -1,4 +1,4 @@
-﻿using Gymvoryn.Devices.Core;
+using Gymvoryn.Devices.Core;
 using Gymvoryn.Licensing;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -86,15 +86,30 @@ internal sealed class DevicePump(IConfiguration config, OfflineLicenses licensin
         {
             foreach (var item in config.GetSection("Devices:Fixtures").GetChildren().Take(32))
             {
-                var device = item.GetValue<Guid>("Device");
-                var port = new DeviceSimulator { Profile = item.GetValue<SyntheticProfile>("Profile") };
-                foreach (var scan in item.GetSection("Events").Get<Scan[]>()?.Take(100) ?? []) port.Emit(scan);
-                await port.ExecuteAsync(new(DeviceAction.Connect), ct);
-                var now = TimeProvider.System.GetUtcNow();
-                await exchange.Schedule(new Probe(device, Guid.NewGuid(), DeviceAction.Health, now, now.AddMinutes(2)), ct);
-                await exchange.Process(device, port, ct);
-                var reply = await port.ExecuteAsync(new(DeviceAction.History), ct);
-                foreach (var scan in reply.Events ?? []) await exchange.Capture(device, scan, ct);
+                try
+                {
+                    var device = item.GetValue<Guid>("Device");
+                    var port = new DeviceSimulator { Profile = item.GetValue<SyntheticProfile>("Profile") };
+                    foreach (var scan in item.GetSection("Events").Get<Scan[]>()?.Take(10000) ?? []) port.Emit(scan);
+                    await port.ExecuteAsync(new(DeviceAction.Connect), ct);
+                    var now = TimeProvider.System.GetUtcNow();
+                    await exchange.Schedule(new Probe(device, Guid.NewGuid(), DeviceAction.Health, now, now.AddMinutes(2)), ct);
+                    await exchange.Process(device, port, ct);
+                    // Only explicitly append-only synthetic histories have stable offsets.
+                    var incremental = item.GetValue<bool>("AppendOnly");
+                    var offset = incremental ? await exchange.Position(device, ct) : 0;
+                    var reply = await port.ExecuteAsync(new(DeviceAction.History, offset), ct);
+                    if (reply is { Simulated: true, Result: DeviceResult.Ok, Events: { Count: > 0 } page })
+                    {
+                        if (incremental) await exchange.Commit(device, offset, page, true, ct);
+                        else foreach (var scan in page) await exchange.Capture(device, scan, ct);
+                    }
+                }
+                catch (Exception error) when (!ct.IsCancellationRequested && error is
+                    LicenseDenied or InvalidDataException or InvalidOperationException or FormatException)
+                {
+                    logger.LogWarning("Simulator fixture rejected. Other devices will continue.");
+                }
             }
         }
         finally

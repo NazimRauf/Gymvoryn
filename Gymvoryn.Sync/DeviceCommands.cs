@@ -54,6 +54,21 @@ internal sealed partial class DeviceExchange
         return true;
     }, ct);
 
+    internal Task<bool> CancelPending(Guid device, Guid command, CancellationToken ct) =>
+        Local(async (db, token) =>
+        {
+            await RequireDevice(db, device, token);
+            var history = await Rows(db, scope).Where(x => x.Device == device && x.Operation == command)
+                .ToArrayAsync(token);
+            var pending = history.SingleOrDefault(x => x.Kind == "command");
+            if (pending == null || history.Any(x => x.Kind is "cancel" or "result")) return false;
+            var probe = Decode<Probe>(pending.Body);
+            if (probe.Device != device || probe.Id != command || probe.Expires <= clock.GetUtcNow()) return false;
+            await Append(db, scope, device, command, "cancel",
+                Encode(new { At = clock.GetUtcNow(), scope.Generation }), token);
+            return true;
+        }, ct);
+
     internal Task<Outcome?> Process(Guid device, DeviceSimulator port, CancellationToken ct) =>
         Local<Outcome?>(async (db, token) =>
         {

@@ -2,12 +2,20 @@
   {
     "vendor": "ZKTeco",
     "family": "K",
-    "model": "K40"
+    "model": "K40",
+    "source": "https://www.zkteco.com/en/faq.html",
+    "features": [
+      "Attendance"
+    ]
   },
   {
     "vendor": "ZKTeco",
     "family": "K",
-    "model": "K50"
+    "model": "K50",
+    "source": "https://zkteco.com/en/faq",
+    "features": [
+      "USB report export"
+    ]
   },
   {
     "vendor": "ZKTeco",
@@ -57,7 +65,11 @@
   {
     "vendor": "ZKTeco",
     "family": "uFace",
-    "model": "uFace 800"
+    "model": "uFace 800",
+    "source": "https://www.zkteco.com/en/case/Comprehensive_Security_Solution_of_Centauru_Mall_in_Pakistan",
+    "features": [
+      "Manufacturer case study only"
+    ]
   },
   {
     "vendor": "ZKTeco",
@@ -75,12 +87,22 @@
   {
     "vendor": "ZKTeco",
     "family": "SpeedFace",
-    "model": "SpeedFace V4L"
+    "model": "SpeedFace V4L",
+    "source": "https://zkteco.eu/sites/default/files/content/downloads/speedface-v4l_datasheet.pdf#page=1",
+    "features": [
+      "Face",
+      "Palm"
+    ]
   },
   {
     "vendor": "ZKTeco",
     "family": "SpeedFace",
-    "model": "SpeedFace V3L"
+    "model": "SpeedFace V3L",
+    "source": "https://www.zkteco.com/en/Access_Control/SpeedFace-V3L-Series",
+    "features": [
+      "Access control",
+      "ADMS"
+    ]
   },
   {
     "vendor": "ZKTeco",
@@ -120,7 +142,14 @@
   {
     "vendor": "ZKTeco",
     "family": "SenseFace",
-    "model": "SenseFace 7A"
+    "model": "SenseFace 7A",
+    "source": "https://zkteco.com/en/SenseFaceSeries/SenseFace_7_Series",
+    "features": [
+      "7 Series evidence",
+      "ADMS",
+      "AC Push",
+      "TA Push"
+    ]
   },
   {
     "vendor": "ZKTeco",
@@ -140,7 +169,13 @@
   {
     "vendor": "ZKTeco",
     "family": "MB",
-    "model": "MB360"
+    "model": "MB360",
+    "source": "https://www.zkteco.me/download-file/1017#page=1",
+    "features": [
+      "Attendance",
+      "TCP/IP",
+      "USB"
+    ]
   },
   {
     "vendor": "ZKTeco",

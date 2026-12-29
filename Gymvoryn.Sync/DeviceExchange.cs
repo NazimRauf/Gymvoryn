@@ -14,7 +14,7 @@ internal sealed record DevicePage(DeviceDelta[] Rows, Guid[] Accepted);
 internal sealed record DeviceDelta(long Revision, ActivityResult Event);
 internal sealed record DeviceLog(Guid Device, Guid Operation, string Kind, string Body, long Revision);
 
-internal sealed partial class DeviceExchange(string connection, Lease lease, ECDsa key, TimeProvider clock)
+internal sealed partial class DeviceExchange(string connection, Lease lease, ECDsa key, TimeProvider clock) : IPullJournal
 {
     private readonly Binding scope = new(lease.Scope.Tenant, lease.Scope.Installation, lease.Scope.Branch, lease.Scope.Generation);
 
@@ -64,8 +64,34 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
         (await Rows(db, scope).Where(x => x.Kind == "replica").ToArrayAsync(ct))
             .Select(x => Decode<DeviceDelta>(x.Body)).OrderBy(x => x.Revision).ToArray();
 
+    private sealed record ReadPosition(long Offset, DateTimeOffset Received);
+
+    private async Task<long> Position(GymContext db, Guid device, CancellationToken token)
+    {
+        await RequireDevice(db, device, token);
+        var latest = await Rows(db, scope).Where(x => x.Device == device && x.Kind == "health")
+            .OrderByDescending(x => x.Revision).FirstOrDefaultAsync(token);
+        return latest == null ? 0 : Decode<ReadPosition>(latest.Body).Offset;
+    }
+
+    public Task<long> Position(Guid device, CancellationToken token) =>
+        Local((db, ct) => Position(db, device, ct), token);
+
+    public Task Commit(Guid device, long expected, IReadOnlyList<Scan> page, bool simulated, CancellationToken token) =>
+        Local(async (db, ct) =>
+        {
+            if (!simulated || page.Count is < 1 or > 100 || expected != await Position(db, device, ct))
+                throw new InvalidDataException();
+            foreach (var scan in page) await Capture(db, device, scan, ct);
+            await Append(db, scope, device, Guid.NewGuid(), "health",
+                Encode(new ReadPosition(checked(expected + page.Count), clock.GetUtcNow())), ct);
+            return true;
+        }, token);
+
     internal Task<AttendanceObservation> Capture(Guid device, Scan scan, CancellationToken ct) =>
-        Local(async (db, token) =>
+        Local((db, token) => Capture(db, device, scan, token), ct);
+
+    private async Task<AttendanceObservation> Capture(GymContext db, Guid device, Scan scan, CancellationToken token)
         {
             var entries = (await Catalog(db, token)).Select(x => x.Event.Input).ToArray();
             var registration = entries.SingleOrDefault(x => x.Kind == "register" && x.Operation == device) ?? throw new LicenseDenied();
@@ -86,7 +112,7 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
             if (observation.Status == Gymvoryn.Devices.Core.Review.InvalidEvent) throw new InvalidDataException();
             await Append(db, scope, device, id, "scan", Encode(observation), token);
             return observation;
-        }, ct);
+        }
 
     internal Task<DeviceBatch> Pending(CancellationToken ct) => Local(async (db, token) =>
     {

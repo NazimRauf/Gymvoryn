@@ -23,6 +23,13 @@ public static class DeviceCatalog
 
 public enum SyntheticProfile { ZkStandalone, ZkPush, ZkController, HikvisionTerminal, HikvisionController, DahuaTerminal, DahuaController }
 public enum Verification { Unknown, Card, Fingerprint, Face, Pin }
+
+// Implementations must atomically persist the page and next offset or neither.
+public interface IPullJournal
+{
+    Task<long> Position(Guid device, CancellationToken token);
+    Task Commit(Guid device, long expected, IReadOnlyList<Scan> page, bool simulated, CancellationToken token);
+}
 public interface IDeviceAdapterFactory
 {
     IDevicePort Create(SyntheticProfile profile);

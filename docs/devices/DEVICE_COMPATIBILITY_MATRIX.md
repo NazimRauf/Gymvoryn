@@ -4,26 +4,26 @@ Reviewed 2026-12-29. Each row names a requested candidate. Linked features are d
 
 |Vendor|Family|Candidate|Documented features or unknown|
 |---|---|---|---|
-|ZKTeco|K|K40|Unknown|
-|ZKTeco|K|K50|Unknown|
+|ZKTeco|K|K40|[Attendance](https://www.zkteco.com/en/faq.html)|
+|ZKTeco|K|K50|[USB report export](https://zkteco.com/en/faq)|
 |ZKTeco|K|K60|Unknown|
 |ZKTeco|K|K70|Unknown|
 |ZKTeco|F|F18|[Fingerprint, Access control](https://www.zkteco.com/en/FSeries/F18) |
 |ZKTeco|F|F21|[Standalone SDK listing](https://zkteco.com/en/FSeries/F21)|
 |ZKTeco|F|F22|[Fingerprint, Attendance, Access control](https://www.zkteco.com/en/FSeries/F22) |
 |ZKTeco|uFace|uFace 302|Unknown|
-|ZKTeco|uFace|uFace 800|Unknown|
+|ZKTeco|uFace|uFace 800|[Manufacturer case study only](https://www.zkteco.com/en/case/Comprehensive_Security_Solution_of_Centauru_Mall_in_Pakistan)|
 |ZKTeco|SpeedFace|SpeedFace V5L|[Face, Fingerprint, ADMS, TA Push, AC Push](https://www.zkteco.com/en/SpeedFaceSeries/SpeedFace-V5L-Series) |
-|ZKTeco|SpeedFace|SpeedFace V4L|Unknown|
-|ZKTeco|SpeedFace|SpeedFace V3L|Unknown|
+|ZKTeco|SpeedFace|SpeedFace V4L|[Face, Palm](https://zkteco.eu/sites/default/files/content/downloads/speedface-v4l_datasheet.pdf#page=1)|
+|ZKTeco|SpeedFace|SpeedFace V3L|[Access control, ADMS](https://www.zkteco.com/en/Access_Control/SpeedFace-V3L-Series)|
 |ZKTeco|SenseFace|SenseFace 2A|[Fingerprint, Face, Card, ADMS, Access control](https://www.zkteco.com/en/SenseFaceSeries/SenseFace_2A) |
 |ZKTeco|SenseFace|SenseFace 3A|[Face, Card](https://www.zkteco.com/en/SenseFaceSeries/SenseFace_3_Series) 3 Series|
 |ZKTeco|SenseFace|SenseFace 4A|[Face, Card](https://www.zkteco.com/en/SenseFaceSeries/SenseFace_4_Series) 4 Series|
-|ZKTeco|SenseFace|SenseFace 7A|Unknown|
+|ZKTeco|SenseFace|SenseFace 7A|[7 Series evidence, ADMS, AC Push, TA Push](https://zkteco.com/en/SenseFaceSeries/SenseFace_7_Series)|
 |ZKTeco|MB|MB10|Unknown|
 |ZKTeco|MB|MB20|Unknown|
 |ZKTeco|MB|MB200|Unknown|
-|ZKTeco|MB|MB360|Unknown|
+|ZKTeco|MB|MB360|[Attendance, TCP/IP, USB](https://www.zkteco.me/download-file/1017#page=1)|
 |ZKTeco|C3|C3-100|Unknown|
 |ZKTeco|C3|C3-200|Unknown|
 |ZKTeco|C3|C3-400|Unknown|
