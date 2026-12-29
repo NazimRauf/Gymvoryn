@@ -25,4 +25,7 @@
     <Folder Include="Security\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../frontend/Catalog.json" LogicalName="Gymvoryn.Devices.Core.Catalog.json" />
+  </ItemGroup>
 </Project>

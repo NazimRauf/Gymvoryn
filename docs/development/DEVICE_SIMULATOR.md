@@ -1,0 +1,7 @@
+﻿# Development simulator
+
+The worker requires DOTNET_ENVIRONMENT=Development and Devices__Simulator=true. Default count 1, concurrency 4, interval 30 seconds. Set Devices__Count, Devices__Concurrency and Devices__IntervalSeconds to adjust. No service installation is needed. By default only synthetic heartbeat polling runs. No physical connections occur.
+
+For the opt-in development pump also set Devices__Persistent=true under Windows. Use a synthetic installation and isolated databases only. Configure LocalDatabase, Activation:CloudOrigin and Licensing:PublicKeys as for the local sync host. The activation user must own the Windows key and have access to the protected lease. Enable both devices and attendance on the synthetic plan and license policy. Populate Devices:Fixtures with at most 32 entries. Each specifies Device (registered UUID), Profile (SyntheticProfile enum) and Events (up to 100 Scan values with stable EventId, User, zone-less WallTime, Direction and optional Door and Method). Initial online provisioning must replicate the configuration before local ingestion succeeds. Replay the same fixture IDs to check deduplication. See [replication](../architecture/ATTENDANCE_SYNCHRONIZATION.md).
+
+DevicePortTests exercises DeviceSimulator.Emit, historical paging, repeated events, restart, connectivity loss and timeout. Restart preserves the test object's log only. Stopping the process loses the simulator log. Never feed simulator observations into production.

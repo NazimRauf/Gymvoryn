@@ -303,6 +303,17 @@ export function portalTests(path: PortalPath) {
       expect(calls.some((c) => c.includes('finance?branch=' + user.branches[0]))).toBe(true)
     })
   if (!platform)
+    it('filters the device catalog without claiming enrollment', async () => {
+      user.permissions.push('devices.view')
+      location.hash = '#/devices'
+      ui()
+      await signIn()
+      const search = await screen.findByLabelText('Find model', {}, { timeout: 4000 })
+      fireEvent.change(search, { target: { value: 'ASA1222E' } })
+      expect(screen.getByText(/Dahua · ASA1222E/)).toBeVisible()
+      expect(screen.queryByText(/Hikvision · DS-K1T804/)).toBeNull()
+    })
+  if (!platform)
     it('limits expense readers to the assigned activity without posting or exports', async () => {
       user.permissions.push('expenses.view')
       user.branches = [crypto.randomUUID()]

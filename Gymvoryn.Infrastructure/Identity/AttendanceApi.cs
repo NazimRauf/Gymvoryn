@@ -1,0 +1,215 @@
+﻿using Gymvoryn.Devices.Core;
+using Gymvoryn.Domain.Members;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using System.Net;
+using System.Text.Json;
+
+namespace Gymvoryn.Infrastructure.Identity;
+
+internal sealed record Terminal(string Vendor, string Model, string Name, string Address, int Port,
+    string Protocol, string Zone, string? Serial = null, string? Firmware = null, string? Variant = null);
+internal sealed record ActivityInput(Guid Operation, Guid Branch, string Kind, Guid? Member = null,
+    Guid? Installation = null, Guid? Device = null, string? Code = null, Terminal? Configuration = null,
+    Guid? Target = null, string? Reason = null, bool Override = false, bool Enabled = true, Guid? Expected = null);
+internal sealed record ActivityResult(ActivityInput Input, Guid Actor, DateTimeOffset At, DateOnly Day,
+    string Status, string? Decision, string? MemberNumber);
+internal sealed record ActivityRow(Guid Operation, Guid Branch, string Kind, Guid? Member, DateTimeOffset At, DateOnly Day, string Data, Guid? Installation, long Revision)
+{
+    public ActivityResult Decode() => JsonSerializer.Deserialize<ActivityResult>(Data, MemberApi.Json)!;
+}
+
+internal static partial class MemberApi
+{
+    private static IQueryable<ActivityRow> Activities(IdentityWork w) => Activities(w.Db);
+    internal static IQueryable<ActivityRow> Activities(Gymvoryn.Infrastructure.Persistence.GymContext db) => db.Database.SqlQueryRaw<ActivityRow>("""
+        SELECT operation AS "Operation",branch AS "Branch",kind AS "Kind",member AS "Member",
+        at_utc AS "At",day AS "Day",payload::text AS "Data", installation AS "Installation", revision AS "Revision" FROM public.device_activity
+        """);
+
+    internal static void ValidateTerminal(Terminal c)
+    {
+        foreach (var field in new[] { c.Serial, c.Variant, c.Firmware }) MemberProfile.Field(field, 80);
+        MemberProfile.Field(c.Name, 80, true);
+        if (!DeviceCatalog.Profiles.Any(x => x.Model == c.Model && x.Vendor == c.Vendor) ||
+            c.Port is < 1 or > 65535 || !IPAddress.TryParse(c.Address, out var ip) ||
+            ip.ToString() != c.Address || ip.GetAddressBytes() is not
+            ([10, _, _, > 0 and < 255] or [172, >= 16 and <= 31, _, > 0 and < 255] or [192, 168, _, > 0 and < 255]) ||
+            string.IsNullOrWhiteSpace(c.Zone) || !TimeZoneInfo.GetSystemTimeZones().Any(z => z.Id == c.Zone) && !TimeZoneInfo.TryConvertIanaIdToWindowsId(c.Zone, out _) ||
+            !(c.Vendor switch
+            {
+                "ZKTeco" => c.Protocol is "Standalone" or "TA Push" or "AC Push" or "Controller SDK",
+                "Hikvision" => c.Protocol is "ISAPI" or "HCNetSDK",
+                "Dahua" => c.Protocol is "NetSDK" or "HTTP",
+                _ => false
+            })) throw new InvalidInput();
+    }
+
+    internal sealed record ProbeRow(Guid Device, DateTimeOffset Received, int State, double Duration);
+    internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported);
+    internal static Task<DeviceCount[]> Inventory(IdentityWork w) => w.Db.Database.SqlQueryRaw<DeviceCount>("""
+        SELECT installation AS "Installation", configuration->>'vendor' AS "Vendor", configuration->>'model' AS "Model",
+        count(*)::int AS "Count",max(at_utc) AS "Reported" FROM (
+          SELECT DISTINCT ON (coalesce(device,operation)) installation,at_utc,payload->'input'->'configuration' AS configuration
+          FROM public.device_activity WHERE kind IN ('register','edit') ORDER BY coalesce(device,operation),revision DESC
+        ) current_devices GROUP BY 1,2,3
+        """).ToArrayAsync(w.Ct);
+
+    private static void MapAttendance(WebApplication app)
+    {
+        foreach (var devices in new[] { true, false })
+        {
+            var feature = devices ? "devices" : "attendance";
+            var group = app.MapGroup("/api/v1/gym/" + feature).WithMetadata(new Realm(false)).RequireAuthorization(feature + ".view");
+            group.MapGet("", (Guid branch, Guid? member, DateOnly? day, int? page, IdentityStore store,
+                RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
+                Run(store, user, clock, false, async (w, p, allowed) =>
+                {
+                    if (!allowed.Contains(branch) || p.Role == "Trainer") throw new AccessDenied();
+                    if (page is < 1 or > 100000) throw new InvalidInput();
+                    var rows = Activities(w).Where(x => x.Branch == branch);
+                    rows = devices ? rows.Where(x => x.Kind == "register" || x.Kind == "edit" || x.Kind == "map" || x.Kind == "diagnose")
+                        : rows.Where(x => x.Kind == "in" || x.Kind == "out" || x.Kind == "correct");
+                    if (member.HasValue) rows = rows.Where(x => x.Member == member);
+                    if (day.HasValue) rows = rows.Where(x => x.Day == day.Value);
+                    var items = await rows.OrderByDescending(x => x.At).ThenBy(x => x.Operation)
+                        .Skip(((page ?? 1) - 1) * 25).Take(25).ToArrayAsync(ct);
+                    var today = DateOnly.FromDateTime(await LocalTime(w, clock.GetUtcNow()));
+                    var selectedDay = day ?? today;
+                    var zone = TimeZoneInfo.FindSystemTimeZoneById(await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants" """).SingleAsync(ct));
+                    var voids = Activities(w).Where(x => x.Branch == branch && x.Kind == "correct");
+                    var corrections = (await voids.ToArrayAsync(ct)).Select(x => x.Decode().Input.Target).ToHashSet();
+                    var visits = devices ? Array.Empty<ActivityResult>() :
+                        (await rows.Where(x => x.Kind == "in" || x.Kind == "out").ToArrayAsync(ct))
+                        .Select(x => x.Decode()).Where(x => x.Status != "Denied" && !corrections.Contains(x.Input.Operation)).ToArray();
+                    var entries = visits.Where(x => x.Input.Kind == "in").ToArray();
+                    var daily = entries.Where(x => x.Day == selectedDay).ToArray();
+                    var summary = new
+                    {
+                        selectedDay, checkIns = daily.Length, unique = daily.Select(x => x.Input.Member).Distinct().Count(),
+                        checkOuts = visits.Count(x => x.Day == selectedDay && x.Input.Kind == "out"),
+                        hours = daily.GroupBy(x => TimeZoneInfo.ConvertTime(x.At, zone).Hour).OrderBy(x => x.Key)
+                            .Select(x => new { hour = x.Key, count = x.Count() }),
+                        visits = entries.Length, last = entries.OrderByDescending(x => x.At).FirstOrDefault()?.At
+                    };
+                    var simulated = devices && p.Permissions.Contains("devices.configure") ?
+                        await w.Db.Database.SqlQuery<int>($"""
+                            SELECT count(*)::int AS "Value" FROM public.simulation_log WHERE branch={branch} AND kind='scan'
+                            AND body->>'status'='1'
+                            """).SingleAsync(ct) : (int?)null;
+                    var probes = devices && p.Permissions.Contains("devices.configure") ?
+                        await w.Db.Database.SqlQuery<ProbeRow>($"""
+                            SELECT device AS "Device",recorded AS "Received",(body->>'state')::int AS "State",
+                            (body->>'durationMs')::float8 AS "Duration" FROM public.simulation_log
+                            WHERE branch={branch} AND kind='result' ORDER BY revision DESC LIMIT 25
+                            """).ToArrayAsync(ct) : [];
+                    return new { summary, simulated, probes, total = await rows.CountAsync(ct), items = items.Select(x => x.Decode()) };
+                }, ct, feature));
+
+            group.MapPost("", (ActivityInput input, IdentityStore store, RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
+                Run(store, user, clock, true, async (w, p, allowed) =>
+                {
+                    var permission = devices ? "devices.configure" : input.Kind == "correct" || input.Override ? "attendance.update" : "attendance.create";
+                    if (!allowed.Contains(input.Branch) || !p.Permissions.Contains(permission) ||
+                        input.Override && p.Role != "GymOwner") throw new AccessDenied();
+                    if (input.Operation == Guid.Empty || (devices ? input.Kind is not ("register" or "edit" or "map" or "diagnose")
+                        : input.Kind is not ("in" or "out" or "correct"))) throw new InvalidInput();
+                    await LockFees(w);
+                    var previous = await Activities(w).SingleOrDefaultAsync(x => x.Operation == input.Operation, ct);
+                    if (previous != null)
+                    {
+                        var prior = previous.Decode();
+                        return prior.Actor == p.UserId && prior.Input == input ? prior : throw new DbUpdateConcurrencyException();
+                    }
+                    var now = clock.GetUtcNow();
+                    var local = await LocalTime(w, now);
+                    var today = DateOnly.FromDateTime(local);
+                    var b = input.Branch;
+                    string? decision = null;
+                    string? number = null;
+                    var status = "Recorded";
+                    if (devices)
+                    {
+                        if (input.Installation is not Guid id || input.Override || input.Reason != null || input.Target != null)
+                            throw new InvalidInput();
+                        var active = await w.Db.Database.SqlQuery<Guid>($"""
+                            SELECT i."Id" AS "Value" FROM public."Installations" i
+                            JOIN public.installation_keys k ON k.tenant=i."TenantId" AND k.installation=i."Id"
+                            WHERE i."TenantId"={w.Scope} AND i."BranchId"={b} AND i."Id"={id}
+                            AND i."Status"=1 AND k.valid_until>{now}
+                            """).ToArrayAsync(ct);
+                        if (active.Length != 1) throw new AccessDenied();
+                        if (input.Kind is not ("diagnose" or "edit") && (input.Code is not { Length: > 0 and <= 32 } code ||
+                            !code.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_'))) throw new InvalidInput();
+                        if (input.Kind == "register")
+                        {
+                            if (input.Configuration == null || input.Device != null || input.Member != null ||
+                                input.Code != input.Code?.ToUpperInvariant()) throw new InvalidInput();
+                            ValidateTerminal(input.Configuration);
+                            var plan = (await CommercialApi.Read(w, w.Scope, DateOnly.FromDateTime(now.UtcDateTime))).Single().Entitlement?.Plan;
+                            if (plan == null || await Activities(w).CountAsync(x => x.Kind == "register", ct) >= plan.Devices) throw new AccessDenied();
+                            status = "NotConfigured";
+                        }
+                        else
+                        {
+                            var device = await Activities(w).SingleOrDefaultAsync(x => x.Operation == input.Device && x.Kind == "register" && x.Branch == b, ct);
+                            if (device?.Installation != id) throw new AccessDenied();
+                            var edits = await Activities(w).Where(x => x.Kind == "edit" && x.Installation == id)
+                                .OrderByDescending(x => x.Revision).ToArrayAsync(ct);
+                            var current = edits.Select(x => x.Decode().Input).FirstOrDefault(x => x.Device == input.Device) ?? device.Decode().Input;
+                            if (input.Kind == "edit")
+                            {
+                                if (current.Operation != input.Expected) throw new DbUpdateConcurrencyException();
+                                if (input.Configuration == null || input.Code != null || input.Member != null) throw new InvalidInput();
+                                ValidateTerminal(input.Configuration);
+                                status = input.Enabled ? "NotConfigured" : "Disabled";
+                            }
+                            else if (!current.Enabled || input.Configuration != null) throw new AccessDenied();
+                            else if (input.Kind == "map") number = (await Get(w, input.Member ?? throw new InvalidInput(), [b])).Number;
+                            else
+                            {
+                                if (input.Member != null || input.Code != null) throw new InvalidInput();
+                                status = "Unsupported";
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (input.Member is not Guid member || input.Device != null || input.Installation != null ||
+                            input.Configuration != null || input.Code != null || input.Override && input.Kind != "in") throw new InvalidInput();
+                        MemberProfile.Field(input.Reason, 200, true);
+                        number = (await Get(w, member, [b])).Number;
+                        if (input.Kind == "correct")
+                        {
+                            if (!await Activities(w).AnyAsync(x => x.Operation == input.Target && x.Branch == b &&
+                                x.Member == member && (x.Kind == "in" || x.Kind == "out"), ct)) throw new InvalidInput();
+                            status = "Voided";
+                        }
+                        else if (input.Target != null) throw new InvalidInput();
+                        else if (input.Kind == "in")
+                        {
+                            var account = await Get(w, member, [b]);
+                            var balances = await Settled(w, b, member, today);
+                            var periods = (await Events(w, b).ToArrayAsync(ct)).Select(x => x.Decode())
+                                .Where(x => x.Member == member).Reverse().DistinctBy(x => x.Term!.Id).Select(x => x.Term!).ToArray();
+                            var term = periods.FirstOrDefault(x => x.Status(today) == "Active") ?? periods.FirstOrDefault();
+                            var check = term == null ? new MembershipEligibility(false, "no_membership") :
+                                MembershipEligibility.Check(account, b, term, local, balances.TryGetValue(term.Id, out var balance) &&
+                                (term.Plan.Settlement ?? new SettlementPolicy(0, 0, 0, 0)).Satisfied(balance, today));
+                            decision = check.Reason;
+                            if (!check.Allowed) status = input.Override ? "Overridden" : "Denied";
+                        }
+                    }
+                    var result = new ActivityResult(input, p.UserId, now, today, status, decision, number);
+                    var data = JsonSerializer.Serialize(result, Json);
+                    await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
+                        INSERT INTO public.device_activity(tenant,branch,operation,kind,actor,at_utc,day,installation,device,member,target,code,payload)
+                        VALUES({w.Scope},{b},{input.Operation},{input.Kind},{p.UserId},{now},{today},{input.Installation},
+                          {input.Device},{input.Member},{input.Target},{input.Code},{data}::jsonb)
+                        """, ct);
+                    w.Record(feature + "." + input.Kind, input.Operation);
+                    return result;
+                }, ct, feature));
+        }
+    }
+}

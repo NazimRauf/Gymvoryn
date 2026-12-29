@@ -1,0 +1,13 @@
+# Attendance replication boundary
+
+The authenticated installation sync endpoint accepts the devices action. CloudEngine revalidates installation generation, active branch and tenant. DeviceExchange requires the current issued lease ID, generation, expiration, devices and attendance entitlements. No human ticket is issued.
+
+The installation receives a bounded page of up to 25 branch events after its local high water revision. Installation-specific rows are restricted to that installation. Branch manual attendance and compensating corrections include the original decision. All cloud activity writers take the tenant fee transaction lock before inserting into the identity-ordered activity feed. This ordering depends on all writers retaining that lock. The local replica stores each page atomically. Starting from zero replays the feed without deleting pending events. There is no separate snapshot compactor.
+
+The Windows development pump uses the installation account's nonexportable CNG key and the protected cached lease. It must run with the same profile and key ring as local activation and licensing. Local transactions recheck public-key possession, local binding, generation, branch, lease time and replicated registration. The existing restricted gym_local database role is reused. The device code does not receive a human user session. A separate least-privilege OS deployment and database principal remain operational hardening work.
+
+Synthetic fixtures produce scan records in simulation_log. Device and source ID determine the replay key. Changed content fails closed. Unknown user IDs remain unresolved, never auto-enrolled. Device wall time, normalized time and local business day are retained. Historical observations do not authorize entry or consume visits. Synthetic observations have no production eligibility effect.
+
+Each immutable scan or probe result without an ack row is a pending outbox item. Up to 20 of each are submitted on an authenticated request. Cloud storage uses operation uniqueness and body equality. Matching retransmission returns the same acknowledgment. The local transaction records delivery only after scope and acknowledgment checks. A transport failure leaves the work pending. The pump uses bounded backoff with jitter and a 15-second HTTP timeout.
+
+Only synthetic use is enabled. Production offline staff access, finance, physical device capture, raw biometrics and service credentials stay outside this exchange. No immediate offline revocation guarantee. The initial feed requires an online provisioning cycle and an already verified lease. A cached grant cannot be extended offline.

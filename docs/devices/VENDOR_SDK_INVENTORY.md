@@ -1,0 +1,7 @@
+﻿# SDK inventory
+
+Checked 2026-12-29. No packages obtained or installed. No binary version verified. See [protocol evidence](DEVICE_PROTOCOL_RESEARCH.md) for the Hikvision developer portal and Dahua EZAPI beta listing. Neither establishes redistribution rights.
+
+- [ZKTeco SDK center](https://www.zkteco.com/en/SDK) lists ZKFinger Windows and Linux resources. Standalone terminal and controller SDK access remains unconfirmed.
+- [Hikvision Device Network SDK Win64](https://www.hikvision.com/us-en/support/tools/hitools/clc33f9cd4117c753a/) lists development resources subject to the materials agreement. No target compatibility assumed.
+- [Dahua release notes](https://materialfile.dahuasecurity.com/uploads/cpq/SWR/2802098/DH_Faraday_V3.146.0000000.32.R.240824_Release_Notes.pdf#page=8) mention a Win32 NetSDK dependency for another product. Target-specific SDK availability remains unknown.

@@ -39,6 +39,8 @@ internal sealed class CloudEngine(string connection, IDataProtectionProvider pro
                 WHERE b."Id"={b} AND t."Id"={t} AND b."Status"=1 AND t."Status"=1 FOR UPDATE OF b FOR SHARE OF t
                 """).ToArrayAsync(token);
             if (site.Length != 1) throw new AuthDenied();
+            if (input.Action == "devices" && input.Devices != null)
+                return await DeviceExchange.Cloud(db, scope, input.Devices, clock.GetUtcNow(), token);
             if (input.Action == "push") return await Push(db, scope, input.Operation, site[0], token);
             if (input.Operation != null) return new Reply(scope, "rejected");
             var head = await sql.SqlQuery<long>($"""

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 let data = ''
 for await (const chunk of process.stdin) data += chunk
-const { origin, ca, platform, tenant, login, password, code } = JSON.parse(data)
+const { origin, ca, platform, tenant, deviceInstallation, deviceBranch, login, password, code } = JSON.parse(data)
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const dir = '../docs/frontend/screenshots'
 const name = platform ? 'platform' : 'gym'
@@ -153,6 +153,8 @@ try {
     await page.getByText('Installation directory', { exact: true }).waitFor()
     await page.getByText('Revoke invitation', { exact: true }).waitFor()
     await inspect('installations')
+    await desktop()
+    await inspect('device-monitoring')
   } else {
     await page.locator('a[href="#/branches"]').click()
     await click('Add branch')
@@ -306,6 +308,8 @@ try {
     phase = 'profile'
     await page.getByText('Activity and status history').waitFor()
     await inspect('member-profile')
+    await desktop()
+    await inspect('member-attendance')
     await desktop()
     await click('Identification card')
     await page.locator('.printing').waitFor()
@@ -483,6 +487,58 @@ try {
     await capture('reports')
     await choose('Overview')
     await capture('dashboard')
+    await desktop()
+    phase = 'device inventory'
+    await visit('devices')
+    const branchPicker = page.getByRole('combobox', { name: 'Branch', exact: true })
+    const memberBranch = await branchPicker.inputValue()
+    await branchPicker.selectOption(deviceBranch)
+    await page.getByText('Model catalog', { exact: true }).waitFor()
+    await page.getByLabel('Find model').fill('ASA1222E')
+    await inspect('device-catalog')
+    await desktop()
+    const field = (key) => page.locator('main input[name=' + key + ']').first()
+    await field('installation').fill(deviceInstallation)
+    await field('name').fill('Synthetic desk')
+    await field('code').fill('DESK')
+    await field('address').fill('192.168.1.25')
+    await field('port').fill('443')
+    await inspect('device-registration')
+    await desktop()
+    phase = 'submit register'
+    const registration = page.waitForResponse(r => r.url().endsWith('/gym/devices') && r.request().method() === 'POST')
+    await click('Submit register')
+    phase = 'device response ' + (await registration).status()
+    await page.getByText('NotConfigured', { exact: true }).waitFor()
+    await inspect('device-center')
+    await desktop()
+    phase = 'edit registered device'
+    await page.locator('summary').filter({ hasText: 'Synthetic desk' }).first().click()
+    await click('Edit configuration')
+    await field('name').fill('Synthetic terminal')
+    await inspect('device-configuration')
+    await desktop()
+    await click('Submit edit')
+    await page.locator('summary').filter({ hasText: 'Synthetic terminal' }).first().waitFor()
+    await inspect('device-diagnostics')
+    await desktop()
+    await page.getByText('Simulator command history', { exact:true }).click()
+    await inspect('device-commands')
+    await desktop()
+    phase = 'manual attendance'
+    await branchPicker.selectOption(memberBranch)
+    await visit('attendance')
+    await page.getByLabel('Search name or number').fill('Alex')
+    await page.locator('select[name=member] option').nth(1).waitFor({ state: 'attached' })
+    await page.locator('select[name=member]').selectOption({ index: 1 })
+    await field('reason').fill('Synthetic reception test')
+    await inspect('manual-attendance')
+    await desktop()
+    await click('Submit in')
+    await page.getByText('1 events', { exact: true }).waitFor()
+    await inspect('live-attendance')
+    await desktop()
+    await inspect('attendance-dashboard')
     await desktop()
   }
   phase = 'logout'

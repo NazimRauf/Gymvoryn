@@ -18,13 +18,13 @@ internal sealed record Operation(Guid Id, Guid Origin, Guid Entity, string Kind,
     long Version, DateTimeOffset At, Guid? Dependency, string Name, string Address);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record Transfer(string Action, string? Cursor = null, Operation? Operation = null,
-    int Pending = 0, int Failed = 0, int Conflicts = 0, string? Error = null, Guid? CommandId = null, Review? Review = null);
+    int Pending = 0, int Failed = 0, int Conflicts = 0, string? Error = null, Guid? CommandId = null, Review? Review = null, DeviceBatch? Devices = null);
 internal sealed record Review(Guid Operation, Guid Last, long Version, Site Local, Site Cloud);
 internal sealed record Change(long Revision, Guid Operation, Guid? Branch, long Version, string Payload, DateTimeOffset At);
 internal sealed record Profile(string Name, string Email, string Currency, string Zone, int Status, GymPreferences? Preferences);
 internal sealed record Site(string Name, string Address, int Status = 1);
 internal sealed record Reply(Binding Scope, string Result, long Version = 0, string? Cursor = null, long Revision = 0,
-    Change[]? Changes = null, bool More = false, string? Command = null, Guid? Target = null, Guid? CommandId = null, string? Prior = null);
+    Change[]? Changes = null, bool More = false, string? Command = null, Guid? Target = null, Guid? CommandId = null, string? Prior = null, DevicePage? Devices = null);
 internal sealed record Position(Binding Scope, long Revision, DateTimeOffset Expires);
 
 internal static class Protocol

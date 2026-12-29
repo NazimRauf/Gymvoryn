@@ -5,6 +5,7 @@ import { ApiError, type Session } from './client'
 import { Button, Card, Status, Dialog, Skeleton } from './ui'
 
 import Finance from './Finance'
+import Activity from './Activity'
 import Memberships from './Memberships'
 const root = 'gym/members'
 type Branch = { id: string; name: string }
@@ -621,7 +622,8 @@ export default function Members({
                     permissions={permissions}
                   />
                 )}
-                <p>Attendance and biometric enrollment are unavailable.</p>
+                {permissions.includes('attendance.view') && !session.local && <Activity session={session} branch={m.branch} permissions={permissions} devices={false} profile={m.id} />}
+                <p>Biometric enrollment unavailable.</p>
               </>
             )}
           </Card>

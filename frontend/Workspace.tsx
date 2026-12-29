@@ -70,6 +70,8 @@ import {
 
 import Billing, { Commercial } from './Billing'
 import { lazy, Suspense } from 'react'
+const DeviceActivity = lazy(() => import('./Activity'))
+const DeviceCenter = lazy(() => import('./DeviceCenter'))
 const Operations = lazy(() => import('./Operations'))
 import Finance from './Finance'
 import Memberships from './Memberships'
@@ -545,6 +547,11 @@ export default function Workspace({
       )}
       {overview}
     </>
+  ) : (page === 'devices' || page === 'attendance') && !session.platform ? (
+    <Suspense fallback={<p>Loading catalog…</p>}>
+      {page === 'devices' && <DeviceCenter />}
+      {!session.local && <DeviceActivity key={page + selected} session={session} branch={selected ?? ''} devices={page === 'devices'} permissions={user.permissions} />}
+    </Suspense>
   ) : page === 'expenses' && !session.platform && !session.local ? (
     <Suspense fallback={<p>Loading operations…</p>}>
       <Operations
@@ -656,6 +663,8 @@ export default function Workspace({
                 'subscriptions',
                 'payments',
                 'subscription',
+                'devices',
+                'attendance',
                 'expenses',
                 'finance',
                 'memberships',

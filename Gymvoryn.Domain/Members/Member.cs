@@ -1,4 +1,4 @@
-using System.Net.Mail;
+﻿using System.Net.Mail;
 using System.Text.Json.Serialization;
 using Gymvoryn.Domain.Common;
 
@@ -13,7 +13,7 @@ public sealed record MemberProfile(string Name, MemberContact Contact, MemberAdd
  string? Preferred = null, DateOnly? Birth = null, string? Gender = null, string? Occupation = null, string? Referral = null,
  string? Notes = null, GuardianConsent? Guardian = null, bool AdultConfirmed = false)
 {
-    internal static void Field(string? value, int max, bool required = false)
+    public static void Field(string? value, int max, bool required = false)
     {
         if (value == null && !required) return;
         if (string.IsNullOrWhiteSpace(value) || value != value.Trim() || value.Length > max || value.Any(char.IsControl))

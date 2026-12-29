@@ -53,6 +53,11 @@ internal static class InstallationEndpoints
     internal static void MapMachines(this RouteGroupBuilder root)
     {
         var machines = root.MapGroup("/tenants/{tenant:guid}/installations");
+        machines.MapGet("/inventory", (Guid tenant, IdentityStore store, RequestIdentity identity, CancellationToken ct) =>
+        {
+            if (tenant == Guid.Empty || identity.Principal is not { TenantId: null }) throw new AccessDenied();
+            return store.Run(tenant, identity.OperationId, MemberApi.Inventory, ct);
+        }).RequireAuthorization("installations.view");
         machines.MapGet("", (Guid tenant, IdentityService service, CancellationToken ct) =>
             service.DirectoryMachines(tenant, null, ct)).RequireAuthorization("installations.view");
         machines.MapGet("/{id:guid}", (Guid tenant, Guid id, IdentityService service, CancellationToken ct) =>

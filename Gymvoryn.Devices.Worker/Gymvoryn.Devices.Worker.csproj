@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
+﻿<Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Gymvoryn.Sync\Gymvoryn.Sync.csproj" />
     <ProjectReference Include="..\Gymvoryn.Application\Gymvoryn.Application.csproj" />
     <ProjectReference Include="..\Gymvoryn.Devices.Core\Gymvoryn.Devices.Core.csproj" />
     <ProjectReference Include="..\Gymvoryn.Devices.ZK.Pull\Gymvoryn.Devices.ZK.Pull.csproj" />

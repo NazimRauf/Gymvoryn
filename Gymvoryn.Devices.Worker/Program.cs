@@ -10,6 +10,7 @@ public class Program
         var builder = Host.CreateApplicationBuilder(args);
 
         builder.Services.AddHostedService<Worker>();
+        Gymvoryn.Sync.DeviceHost.Register(builder.Services, builder.Configuration, builder.Environment);
 
         using var host = builder.Build();
 

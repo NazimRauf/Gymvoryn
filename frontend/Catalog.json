@@ -1,0 +1,456 @@
+[
+  {
+    "vendor": "ZKTeco",
+    "family": "K",
+    "model": "K40"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "K",
+    "model": "K50"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "K",
+    "model": "K60"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "K",
+    "model": "K70"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "F",
+    "model": "F18",
+    "source": "https://www.zkteco.com/en/FSeries/F18",
+    "features": [
+      "Fingerprint",
+      "Access control"
+    ]
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "F",
+    "model": "F21"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "F",
+    "model": "F22",
+    "source": "https://www.zkteco.com/en/HybridBiometric4ZM/f22",
+    "features": [
+      "Fingerprint",
+      "Attendance",
+      "Access control"
+    ]
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "uFace",
+    "model": "uFace 302"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "uFace",
+    "model": "uFace 800"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "SpeedFace",
+    "model": "SpeedFace V5L",
+    "source": "https://www.zkteco.com/en/SpeedFaceSeries/SpeedFace-V5L-Series",
+    "features": [
+      "Face",
+      "Fingerprint",
+      "ADMS",
+      "TA Push",
+      "AC Push"
+    ]
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "SpeedFace",
+    "model": "SpeedFace V4L"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "SpeedFace",
+    "model": "SpeedFace V3L"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "SenseFace",
+    "model": "SenseFace 2A",
+    "source": "https://www.zkteco.com/en/SenseFaceSeries/SenseFace_2A",
+    "features": [
+      "Fingerprint",
+      "Face",
+      "Card",
+      "ADMS",
+      "Access control"
+    ]
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "SenseFace",
+    "model": "SenseFace 3A",
+    "source": "https://www.zkteco.com/en/SenseFaceSeries/SenseFace_3_Series",
+    "features": [
+      "Face",
+      "Card"
+    ],
+    "variant": "3 Series"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "SenseFace",
+    "model": "SenseFace 4A",
+    "source": "https://www.zkteco.com/en/SenseFaceSeries/SenseFace_4_Series",
+    "features": [
+      "Face",
+      "Card"
+    ],
+    "variant": "4 Series"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "SenseFace",
+    "model": "SenseFace 7A"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "MB",
+    "model": "MB10"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "MB",
+    "model": "MB20"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "MB",
+    "model": "MB200"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "MB",
+    "model": "MB360"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "C3",
+    "model": "C3-100"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "C3",
+    "model": "C3-200"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "C3",
+    "model": "C3-400"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "C3 Plus",
+    "model": "C3-100 Plus"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "C3 Plus",
+    "model": "C3-200 Plus"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "C3 Plus",
+    "model": "C3-400 Plus"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "inBio",
+    "model": "inBio160"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "inBio",
+    "model": "inBio260"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "inBio",
+    "model": "inBio460"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "inBio Pro",
+    "model": "inBio160 Pro"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "inBio Pro",
+    "model": "inBio260 Pro"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "inBio Pro",
+    "model": "inBio460 Pro"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "Other",
+    "model": "inBio Pro Plus",
+    "source": "https://www.zkteco.com/en/InBioProPlusSeries/InBio_Pro_Plus_Series",
+    "variant": "160 / 260 / 460 Pro Plus",
+    "features": ["Access control"]
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "Other",
+    "model": "Atlas Bio"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "Other",
+    "model": "C2"
+  },
+  {
+    "vendor": "ZKTeco",
+    "family": "Other",
+    "model": "InBioPC"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Attendance",
+    "model": "DS-K1A340"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Attendance",
+    "model": "DS-K1A850"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Attendance",
+    "model": "DS-K1A802"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Fingerprint",
+    "model": "DS-K1T804",
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000102/OFR000133/M000039822/Data_Sheet/DS-K1T804-Series-Access-Control-Terminal_Datasheet_V1.2_20191028.PDF#page=2",
+    "features": [
+      "Fingerprint",
+      "Access control"
+    ],
+    "variant": "F / MF / EF"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "MinMoe Value",
+    "model": "DS-K1T320"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "MinMoe Value",
+    "model": "DS-K1T341"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "MinMoe Value",
+    "model": "DS-K1T342",
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000054133/User_Manual/UD25849B-C_Baseline_DS-K1T342-Series-Face-Recognition-Terminal_User-Manual_V3.0_20240219.pdf#page=144",
+    "features": [
+      "Face",
+      "RS485"
+    ],
+    "variant": "Series manual V3.0 2024-02-19"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "MinMoe Value",
+    "model": "DS-K1T343"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "MinMoe Pro",
+    "model": "DS-K1T642"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "MinMoe Pro",
+    "model": "DS-K1T671"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "MinMoe Pro",
+    "model": "DS-K1T673"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Controller",
+    "model": "DS-K2601"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Controller",
+    "model": "DS-K2602",
+    "source": "https://assets.hikvision.com/prd/public/all/doc/m000001516/UD06312B_Spec-of-DS-K2600-Network-Access-Controller_V2.0_20220919.pdf#page=1",
+    "features": [
+      "Two-door controller",
+      "TCP/IP",
+      "RS485"
+    ],
+    "variant": "V2.0 2022-09-19"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Controller",
+    "model": "DS-K2604"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Controller",
+    "model": "DS-K2801",
+    "source": "https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=2",
+    "variant": "DS-K2800 Series V2.0 2022-09-19",
+    "features": ["Network controller"]
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Controller",
+    "model": "DS-K2802"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Controller",
+    "model": "DS-K2804",
+    "source": "https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=2",
+    "variant": "DS-K2800 Series V2.0 2022-09-19",
+    "features": ["Network controller"]
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Distributed",
+    "model": "DS-K2700"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Distributed",
+    "model": "DS-K27M01"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Distributed",
+    "model": "DS-K27M02"
+  },
+  {
+    "vendor": "Hikvision",
+    "family": "Distributed",
+    "model": "DS-K27M04"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASA",
+    "model": "ASA1222E",
+    "source": "https://www.dahuasecurity.com/products/network-products/explosion-proof-%26-anti-corrosion/time-attendance/asa1222e",
+    "features": [
+      "Attendance",
+      "Fingerprint",
+      "Password"
+    ]
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASA",
+    "model": "ASA1222G"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASA",
+    "model": "ASA2212A"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASI3",
+    "model": "ASI3213G-MW",
+    "source": "https://www.dahuasecurity.com/id/products/Access-Control/Standalone/ASI3213G-MW",
+    "features": [
+      "Access control",
+      "Face"
+    ],
+    "variant": "Indonesia listing"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASI6",
+    "model": "ASI6213J-MW"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASI6",
+    "model": "ASI6214J-MFW"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASI7",
+    "model": "ASI7213X"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASI7",
+    "model": "ASI7213X-V1"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASI8",
+    "model": "ASI8213Y-V3"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASC1",
+    "model": "ASC1202B"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASC1",
+    "model": "ASC1202B-S"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASC1",
+    "model": "ASC1204B"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASC2",
+    "model": "ASC2202B"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASC2",
+    "model": "ASC2204B"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASC3",
+    "model": "ASC3202B",
+    "source": "https://material.dahuasecurity.com/uploads/soft/20220926/ASC3202B_datasheet.pdf#page=1",
+    "features": [
+      "Access controller"
+    ],
+    "variant": "DHI-ASC3202B"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASC3",
+    "model": "ASC3204B"
+  },
+  {
+    "vendor": "Dahua",
+    "family": "ASC4",
+    "model": "ASC4204"
+  }
+]

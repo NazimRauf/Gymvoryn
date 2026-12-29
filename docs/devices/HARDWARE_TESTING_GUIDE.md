@@ -1,0 +1,3 @@
+﻿# Hardware qualification
+
+For 10B require separate approval, exact ZKTeco SKU and revision, firmware, authorized isolated test terminal, private endpoint allowlist, protected credentials, official Standalone SDK with matching process architecture, provenance, license and API guide. Use synthetic IDs and read-only retrieval first. Check repeat reads, local times, disconnects, reboot, missing records and resource cleanup against independent evidence. Record the tested combination only. Keep all physical safety circuits independent. Simulator health, recorded browser inventory and manufacturer documentation count as separate evidence. None substitutes for a dated physical test report.

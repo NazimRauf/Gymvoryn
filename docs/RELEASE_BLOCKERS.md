@@ -1,6 +1,8 @@
 ﻿# Release blockers
 
-## Open after Phase 9B
+## Open during revised Phase 10A
+
+- Multi-vendor catalog evidence is incomplete. No vendor SDK or hardware qualification. Simulator profiles cannot authorize attendance, enrollment or access. Cloud inventory limit and branch enforcement have synthetic test coverage. The development simulator exchange passed synthetic PostgreSQL tests. Production worker isolation, independent Windows restart and DPAPI qualification, operator credential replacement, command history and extended outage recovery remain mandatory.
 
 - Mandatory financial conflict recovery remains open. Keep disconnected spending, transfers, refunds and cash intake disabled pending signed staff authority, per-register reservations, protected pending queues, late-period quarantine and tested reconnect reconciliation. Branch replication does not confer write authority.
 - Qualify drawer assignment, late verification, discrepancy review, closed-period recovery and historical obligation imports with operators. Test larger ledgers, outage recovery and physical voucher printers. No cross-branch transfer clearing or external bank reconciliation.
@@ -13,3 +15,4 @@
 - Offline human payment posting is disabled. No shared balance reservations, disconnected cash-intake workflow or production financial recovery qualification. Existing installation replication is opt-in, limited to approved branches. Complete signed identity lifecycle and revocation tests before considering financial writes from installations.
 - Validate staff separation, historical opening balances, discount and credit policies, tax, local numbering and receipt requirements with the responsible operators. The subledger requires independent financial review. Physical printer support remains unverified.
 - Require reviewed database backup and recovery, production configuration, performance tests and privacy controls before any production deployment. Media replication and malware scanning remain open.
+- Phase 10A physical interoperability is unverified. Do not enable live adapters or production biometric capture. Unknown-user adjudication, device telemetry, scoped restore and revocation testing remain pending.

@@ -1,0 +1,65 @@
+﻿using Gymvoryn.Infrastructure.Identity;
+using Gymvoryn.Licensing;
+using System.Security.Cryptography;
+using System.Net.Http.Json;
+using static Gymvoryn.Tests.Database.IdentityTestHost;
+
+namespace Gymvoryn.Tests.Database;
+
+public sealed partial class PostgresTests
+{
+    [PostgresFact]
+    public async Task ScopedDeviceQuotaAndAttendance()
+    {
+        await using var admin = await Start(platformFixture: fixture);
+        var (path, t, b) = await ActivationAdmin(admin);
+        var desk = await admin.Post<Handoff>(path, new NewMachine(b, "Check-in desk"));
+        admin.Bearer(null);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var proof = await admin.Post<Challenge>(MachineRoot + "challenge", new ChallengeRequest(t, desk.Id, CommercialSignature.Public(key), "activate", desk.Code!.Split('.')[2]));
+        await admin.Post<Snapshot>(MachineRoot + "activate", Sign(proof, key));
+        await admin.LoginAs(fixture.ConsoleRoot!);
+        string[] features = ["devices", "attendance", "members"];
+        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "DESK", Features = features, Devices = 1 });
+        await admin.Post<Gymvoryn.Billing.Statement>(Platform + "/billing/accounts/" + t, new Gymvoryn.Billing.Command("trial", Guid.NewGuid(), 0, Monthly() with { Code = "DESK" }));
+        await admin.Post<object>(Platform + "/licenses/" + t, new LicenseControl(0, "policy", Policy: new(2, 20, 0, true, true, 2, features)));
+        await using var h = await Start(platformFixture: fixture);
+        await h.LoginAs(await h.Owner(t));
+        const string devices = Gym + "/gym/devices", attendance = Gym + "/gym/attendance";
+        var terminal = new Terminal("Dahua", "ASA1222E", "Example", "192.168.1.25", 443, "HTTP", "Asia/Karachi");
+        var input = new ActivityInput(Guid.NewGuid(), b, "register", Installation: desk.Id, Code: "A", Configuration: terminal);
+        var race = await Task.WhenAll(h.Client.PostAsJsonAsync(devices, input),
+            h.Client.PostAsJsonAsync(devices, input with { Operation = Guid.NewGuid(), Code = "B" }));
+        Assert.Single(race, r => r.StatusCode == System.Net.HttpStatusCode.Forbidden);
+        var registered = (await race.Single(r => r.IsSuccessStatusCode).Content.ReadFromJsonAsync<ActivityResult>())!;
+        await h.Post<ActivityResult>(devices, registered.Input);
+        var edit = new ActivityInput(Guid.NewGuid(), b, "edit", Installation: desk.Id, Device: registered.Input.Operation,
+            Expected: registered.Input.Operation, Configuration: terminal with { Name = "Updated" });
+        await h.Post<ActivityResult>(devices, edit);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await h.Client.PostAsJsonAsync(devices, edit with { Operation = Guid.NewGuid() })).StatusCode);
+        var inventory = await admin.Client.GetStringAsync(path + "/inventory");
+        Assert.Contains("ASA1222E", inventory);
+        Assert.DoesNotContain("192.168", inventory);
+        var member = MemberRegistration(b);
+        await h.Post<object>(Gym + "/gym/members", member);
+        var map = new ActivityInput(Guid.NewGuid(), b, "map", member.Id, desk.Id, registered.Input.Operation, "123");
+        await h.Post<ActivityResult>(devices, map);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict,
+            (await h.Client.PostAsJsonAsync(devices, map with { Operation = Guid.NewGuid() })).StatusCode);
+        var check = new ActivityInput(Guid.NewGuid(), b, "in", member.Id, Reason: "Desk");
+        Assert.Equal("Denied", (await h.Post<ActivityResult>(attendance, check)).Status);
+        await h.Post<ActivityResult>(attendance, check);
+        var history = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(attendance + "?branch=" + b);
+        Assert.Equal(1, history.GetProperty("total").GetInt32());
+        var approved = check with { Operation = Guid.NewGuid(), Override = true, Reason = "Approved synthetic exception" };
+        Assert.Equal("Overridden", (await h.Post<ActivityResult>(attendance, approved)).Status);
+        var totals = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(attendance + "?branch=" + b + "&member=" + member.Id);
+        Assert.Equal(1, totals.GetProperty("summary").GetProperty("unique").GetInt32());
+        var correction = new ActivityInput(Guid.NewGuid(), b, "correct", member.Id, Target: approved.Operation, Reason: "Synthetic correction");
+        Assert.Equal("Voided", (await h.Post<ActivityResult>(attendance, correction)).Status);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict,
+            (await h.Client.PostAsJsonAsync(attendance, correction with { Operation = Guid.NewGuid() })).StatusCode);
+        Assert.False((await h.Client.GetAsync(attendance + "?branch=" + Guid.NewGuid())).IsSuccessStatusCode);
+        Assert.False((await admin.Client.GetAsync(attendance + "?branch=" + b)).IsSuccessStatusCode);
+    }
+}

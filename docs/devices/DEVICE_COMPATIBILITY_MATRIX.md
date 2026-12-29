@@ -1,0 +1,80 @@
+# Candidate inventory
+
+Reviewed 2026-12-29. Each row names a requested candidate. Linked features are documented only at the indicated product or family scope. Other fields including exact hardware, firmware, authentication, command APIs, SDK compatibility, doors and subscriptions remain unknown unless explicitly stated. All physical adapters are unavailable and zero devices are physically verified. Simulator profiles are independent of this catalog.
+
+|Vendor|Family|Candidate|Documented features or unknown|
+|---|---|---|---|
+|ZKTeco|K|K40|Unknown|
+|ZKTeco|K|K50|Unknown|
+|ZKTeco|K|K60|Unknown|
+|ZKTeco|K|K70|Unknown|
+|ZKTeco|F|F18|[Fingerprint, Access control](https://www.zkteco.com/en/FSeries/F18) |
+|ZKTeco|F|F21|Unknown|
+|ZKTeco|F|F22|[Fingerprint, Attendance, Access control](https://www.zkteco.com/en/HybridBiometric4ZM/f22) |
+|ZKTeco|uFace|uFace 302|Unknown|
+|ZKTeco|uFace|uFace 800|Unknown|
+|ZKTeco|SpeedFace|SpeedFace V5L|[Face, Fingerprint, ADMS, TA Push, AC Push](https://www.zkteco.com/en/SpeedFaceSeries/SpeedFace-V5L-Series) |
+|ZKTeco|SpeedFace|SpeedFace V4L|Unknown|
+|ZKTeco|SpeedFace|SpeedFace V3L|Unknown|
+|ZKTeco|SenseFace|SenseFace 2A|[Fingerprint, Face, Card, ADMS, Access control](https://www.zkteco.com/en/SenseFaceSeries/SenseFace_2A) |
+|ZKTeco|SenseFace|SenseFace 3A|[Face, Card](https://www.zkteco.com/en/SenseFaceSeries/SenseFace_3_Series) 3 Series|
+|ZKTeco|SenseFace|SenseFace 4A|[Face, Card](https://www.zkteco.com/en/SenseFaceSeries/SenseFace_4_Series) 4 Series|
+|ZKTeco|SenseFace|SenseFace 7A|Unknown|
+|ZKTeco|MB|MB10|Unknown|
+|ZKTeco|MB|MB20|Unknown|
+|ZKTeco|MB|MB200|Unknown|
+|ZKTeco|MB|MB360|Unknown|
+|ZKTeco|C3|C3-100|Unknown|
+|ZKTeco|C3|C3-200|Unknown|
+|ZKTeco|C3|C3-400|Unknown|
+|ZKTeco|C3 Plus|C3-100 Plus|Unknown|
+|ZKTeco|C3 Plus|C3-200 Plus|Unknown|
+|ZKTeco|C3 Plus|C3-400 Plus|Unknown|
+|ZKTeco|inBio|inBio160|Unknown|
+|ZKTeco|inBio|inBio260|Unknown|
+|ZKTeco|inBio|inBio460|Unknown|
+|ZKTeco|inBio Pro|inBio160 Pro|Unknown|
+|ZKTeco|inBio Pro|inBio260 Pro|Unknown|
+|ZKTeco|inBio Pro|inBio460 Pro|Unknown|
+|ZKTeco|Other|inBio Pro Plus|[Access control](https://www.zkteco.com/en/InBioProPlusSeries/InBio_Pro_Plus_Series) 160 / 260 / 460 Pro Plus|
+|ZKTeco|Other|Atlas Bio|Unknown|
+|ZKTeco|Other|C2|Unknown|
+|ZKTeco|Other|InBioPC|Unknown|
+|Hikvision|Attendance|DS-K1A340|Unknown|
+|Hikvision|Attendance|DS-K1A850|Unknown|
+|Hikvision|Attendance|DS-K1A802|Unknown|
+|Hikvision|Fingerprint|DS-K1T804|[Fingerprint, Access control](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000102/OFR000133/M000039822/Data_Sheet/DS-K1T804-Series-Access-Control-Terminal_Datasheet_V1.2_20191028.PDF#page=2) F / MF / EF|
+|Hikvision|MinMoe Value|DS-K1T320|Unknown|
+|Hikvision|MinMoe Value|DS-K1T341|Unknown|
+|Hikvision|MinMoe Value|DS-K1T342|[Face, RS485](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000054133/User_Manual/UD25849B-C_Baseline_DS-K1T342-Series-Face-Recognition-Terminal_User-Manual_V3.0_20240219.pdf#page=144) Series manual V3.0 2024-02-19|
+|Hikvision|MinMoe Value|DS-K1T343|Unknown|
+|Hikvision|MinMoe Pro|DS-K1T642|Unknown|
+|Hikvision|MinMoe Pro|DS-K1T671|Unknown|
+|Hikvision|MinMoe Pro|DS-K1T673|Unknown|
+|Hikvision|Controller|DS-K2601|Unknown|
+|Hikvision|Controller|DS-K2602|[Two-door controller, TCP/IP, RS485](https://assets.hikvision.com/prd/public/all/doc/m000001516/UD06312B_Spec-of-DS-K2600-Network-Access-Controller_V2.0_20220919.pdf#page=1) V2.0 2022-09-19|
+|Hikvision|Controller|DS-K2604|Unknown|
+|Hikvision|Controller|DS-K2801|[Network controller](https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=2) DS-K2800 Series V2.0 2022-09-19|
+|Hikvision|Controller|DS-K2802|Unknown|
+|Hikvision|Controller|DS-K2804|[Network controller](https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=2) DS-K2800 Series V2.0 2022-09-19|
+|Hikvision|Distributed|DS-K2700|Unknown|
+|Hikvision|Distributed|DS-K27M01|Unknown|
+|Hikvision|Distributed|DS-K27M02|Unknown|
+|Hikvision|Distributed|DS-K27M04|Unknown|
+|Dahua|ASA|ASA1222E|[Attendance, Fingerprint, Password](https://www.dahuasecurity.com/products/network-products/explosion-proof-%26-anti-corrosion/time-attendance/asa1222e) |
+|Dahua|ASA|ASA1222G|Unknown|
+|Dahua|ASA|ASA2212A|Unknown|
+|Dahua|ASI3|ASI3213G-MW|[Access control, Face](https://www.dahuasecurity.com/id/products/Access-Control/Standalone/ASI3213G-MW) Indonesia listing|
+|Dahua|ASI6|ASI6213J-MW|Unknown|
+|Dahua|ASI6|ASI6214J-MFW|Unknown|
+|Dahua|ASI7|ASI7213X|Unknown|
+|Dahua|ASI7|ASI7213X-V1|Unknown|
+|Dahua|ASI8|ASI8213Y-V3|Unknown|
+|Dahua|ASC1|ASC1202B|Unknown|
+|Dahua|ASC1|ASC1202B-S|Unknown|
+|Dahua|ASC1|ASC1204B|Unknown|
+|Dahua|ASC2|ASC2202B|Unknown|
+|Dahua|ASC2|ASC2204B|Unknown|
+|Dahua|ASC3|ASC3202B|[Access controller](https://material.dahuasecurity.com/uploads/soft/20220926/ASC3202B_datasheet.pdf#page=1) DHI-ASC3202B|
+|Dahua|ASC3|ASC3204B|Unknown|
+|Dahua|ASC4|ASC4204|Unknown|

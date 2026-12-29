@@ -1,0 +1,5 @@
+﻿# Biometric privacy
+
+The internal device secret store uses ASP.NET Data Protection with tenant, branch, installation generation and device-specific purposes. The development Windows host protects key material using current-user DPAPI. Replacement appends a protected version with UTC rotation metadata. Only the newest value is opened. A changed generation or lost profile requires authorized reprovisioning. No cloud credential API exists. Keep actual device credentials out of fixtures. Operator-facing credential replacement and production service-account qualification are still pending.
+
+Prefer on-device matching. Prohibit raw templates, face recognition, credential logging and biometric export. Keep simulator data outside production. Before live capture require documented purpose, consent or authorized basis, retention and erasure rules, branch-scoped access, audit controls and review of unresolved identifiers. No automatic member creation or access from historical events. No emergency egress dependency.

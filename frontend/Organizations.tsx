@@ -713,6 +713,7 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
     return () => window.clearInterval(timer)
   }, [])
   const path = root + '/installations'
+  const inventory = useData<{ installation:string; vendor:string; model:string; count:number; reported:string }[]>(session, path + '/inventory')
   const list = useData<Machine[]>(session, path)
   const profile = useData<Profile>(session, root)
   const branches = useData<Site[]>(session, root + '/branches')
@@ -753,6 +754,13 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
       <Button onClick={back}>← Choose another gym</Button>
       <Card>
         <span className="eyebrow">Installation center</span>
+        <h3>Device inventory</h3>
+        {inventory.data ? <>
+          <p>{inventory.data.reduce((sum, row) => sum + row.count, 0)} registered · Physical health and sync freshness unavailable</p>
+          {inventory.data.map(row => <p key={row.installation + row.vendor + row.model}>
+            {list.data?.find(x => x.id === row.installation)?.name ?? row.installation} · {row.vendor} {row.model} × {row.count} · Configuration {when(row.reported)} · Hardware unverified
+          </p>)}
+        </> : <p>Inventory unavailable</p>}
         <h2>{profile.data?.gym.name}</h2>
         {can && live && (
           <form

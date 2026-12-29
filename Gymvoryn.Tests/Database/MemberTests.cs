@@ -26,10 +26,10 @@ public sealed partial class PostgresTests
         var snapshot = await admin.Post<Snapshot>(MachineRoot + "activate", Sign(proof, key));
         await LocalActivation.Bind(await SetupTarget(false, members: true), snapshot, "Synthetic", default);
         await admin.LoginAs(fixture.ConsoleRoot!);
-        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships", "finance"], Members = 2 });
+        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships", "finance", "devices", "attendance"], Members = 2 });
         await admin.Post<Gymvoryn.Billing.Statement>(Platform + "/billing/accounts/" + t, new Gymvoryn.Billing.Command("trial", Guid.NewGuid(), 0, Monthly() with { Code = "OFFLINE" }));
         var route = Platform + "/licenses/" + t;
-        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff", "memberships", "finance"])));
+        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff", "memberships", "finance", "devices", "attendance"])));
         await admin.Post<object>(route, new LicenseControl(1, "approve", desk.Id));
         admin.Bearer(null);
         var binding = new Binding(t, desk.Id, b, snapshot.Version);
@@ -66,6 +66,45 @@ public sealed partial class PostgresTests
         Assert.Single((await replica.Read(default)).Outbox);
         await replica.Tick(cloud.Members, default);
         Assert.Empty((await replica.Read(default)).Outbox);
+        var reader = new ActivityInput(Guid.NewGuid(), b, "register", Installation: desk.Id, Code: "TEST",
+            Configuration: new("Hikvision", "DS-K1T804", "Fixture", "192.168.1.20", 443, "ISAPI", "Asia/Karachi"));
+        await h.Post<ActivityResult>(Gym + "/gym/devices", reader);
+        await h.Post<ActivityResult>(Gym + "/gym/devices", new ActivityInput(Guid.NewGuid(), b, "map", id, desk.Id, reader.Operation, "100"));
+        await using var deviceHost = await Start(platformFixture: fixture, signer: signer);
+        var deviceTransport = new Transport(deviceHost.Client, binding, key);
+        var devices = new DeviceExchange(runtime, lease, key, admin.Clock);
+        await devices.Tick(deviceTransport.Send, default);
+        var scan = new Gymvoryn.Devices.Core.Scan("1", "100", new(2026, 1, 1), Gymvoryn.Devices.Core.Direction.In);
+        using var bad = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        await Assert.ThrowsAsync<LicenseDenied>(() => new DeviceExchange(runtime, lease, bad, admin.Clock).Pending(default));
+        await Assert.ThrowsAsync<LicenseDenied>(() => devices.Capture(Guid.NewGuid(), scan, default));
+        Assert.Equal(id, (await devices.Capture(reader.Operation, scan, default)).Member);
+        await devices.Capture(reader.Operation, scan, default);
+        Assert.Equal(Gymvoryn.Devices.Core.Review.UnknownUser, (await devices.Capture(reader.Operation, scan with { EventId = "2", User = "99" }, default)).Status);
+        await Assert.ThrowsAsync<HttpRequestException>(() => devices.Tick(async (req, ct) => { await deviceTransport.Send(req, ct); throw new HttpRequestException(); }, default));
+        var restarted = new DeviceExchange(runtime, lease, key, admin.Clock);
+        Assert.Equal(2, (await restarted.Pending(default)).Upload.Length);
+        await restarted.Tick(deviceTransport.Send, default);
+        Assert.Empty((await restarted.Pending(default)).Upload);
+        var vault = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+        var secret = RandomNumberGenerator.GetBytes(32);
+        await devices.Rotate(vault, reader.Operation, secret, default);
+        Assert.Equal(secret, await restarted.ReadSecret(vault, reader.Operation, default));
+        await Assert.ThrowsAsync<CryptographicException>(() => devices.ReadSecret(
+            new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), reader.Operation, default));
+        var port = new Gymvoryn.Devices.Core.DeviceSimulator();
+        await port.ExecuteAsync(new(Gymvoryn.Devices.Core.DeviceAction.Connect), default);
+        var probe = new Probe(reader.Operation, Guid.NewGuid(), Gymvoryn.Devices.Core.DeviceAction.Health,
+            admin.Clock.Value, admin.Clock.Value.AddMinutes(2));
+        await devices.Schedule(probe, default);
+        Assert.Equal(CommandState.Completed, (await restarted.Process(reader.Operation, port, default))!.State);
+        await devices.Schedule(probe, default);
+        Assert.Null(await restarted.Process(reader.Operation, port, default));
+        await devices.Schedule(probe with { Id = Guid.NewGuid(), Created = admin.Clock.Value.AddMinutes(-3), Expires = admin.Clock.Value.AddMinutes(-1) }, default);
+        Assert.Equal(CommandState.Expired, (await restarted.Process(reader.Operation, port, default))!.State);
+        await Assert.ThrowsAsync<LicenseDenied>(() => devices.Schedule(probe with { Action = Gymvoryn.Devices.Core.DeviceAction.Remove }, default));
+        await restarted.Tick(deviceTransport.Send, default);
+        Assert.Empty((await restarted.Pending(default)).Reports);
         var pack = await h.Post<TermEvent>(url + "hips", new TermCommand(Guid.NewGuid(), b, "package", 0, Plan: MembershipTests.Plan(b)));
         var start = DateOnly.FromDateTime(admin.Clock.Value.UtcDateTime).AddDays(1);
         var term = new TermCommand(Guid.NewGuid(), b, "assign", 0, id, Package: pack.Operation, Start: start);
