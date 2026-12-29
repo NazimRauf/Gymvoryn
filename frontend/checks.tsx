@@ -16,7 +16,7 @@ export function portalTests(path: PortalPath) {
     role: platform ? 'SupportOperator' : 'Trainer',
     name: 'Example',
     permissions: ['dashboard.view'],
-    branches: [],
+    branches: [] as string[],
     installationId: null,
   }
   const body = { tenantId, loginName: 'synthetic', password: crypto.randomUUID(), code: '123456' }
@@ -27,6 +27,7 @@ export function portalTests(path: PortalPath) {
     health = true
   const calls: string[] = []
   beforeEach(() => {
+    user.branches = []
     user.permissions = ['dashboard.view']
     renewed = 0
     revoked = false
@@ -76,6 +77,21 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/history')) data = []
       else if (url.includes('/tenants?')) data = { items: [], total: 0 }
       else if (url.endsWith('/billing/plans')) data = []
+      else if (url.includes('/gym/memberships?'))
+        data = {
+          today: '2026-12-29',
+          plans: [],
+          history: [],
+          version: 0,
+          total: 0,
+          counts: {},
+          packages: {},
+          periods: [],
+          renewals: 0,
+          lastDay: 0,
+          week: 0,
+          month: 0,
+        }
       else if (url.includes('/gym/members?')) data = { items: [], total: 0 }
       else if (url.endsWith('/gym/branches') || url.endsWith('/gym/sync')) data = []
       else if (url.endsWith('/users')) return reject(403)
@@ -250,6 +266,17 @@ export function portalTests(path: PortalPath) {
       await signIn()
       expect(await screen.findByText('No matching members')).toBeVisible()
       expect(screen.queryByText('Add member')).toBeNull()
+    })
+  if (!platform)
+    it('shows a branch membership overview without owner controls', async () => {
+      user.permissions.push('memberships.view')
+      user.branches = [crypto.randomUUID()]
+      location.hash = '#/memberships'
+      ui()
+      await signIn()
+      expect(await screen.findByText('No packages at this branch')).toBeVisible()
+      expect(screen.queryByText('Review package')).toBeNull()
+      expect(calls.some((c) => c.includes('branch=' + user.branches[0]))).toBe(true)
     })
   it('restricts license management to authorized roles', async () => {
     location.hash = '#/licenses'

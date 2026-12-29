@@ -1,15 +1,49 @@
-using Gymvoryn.Infrastructure.Identity;
+﻿using Gymvoryn.Infrastructure.Identity;
 using Gymvoryn.Domain.Members;
 using Gymvoryn.Licensing;
 using Microsoft.EntityFrameworkCore;
 using static Gymvoryn.Sync.Protocol;
 namespace Gymvoryn.Sync;
 
+// A trusted enrollment host must supply the bound installation and protected lease store.
+internal sealed class OfflineStaffVerifier(string connection, OfflineLicenses licenses, LicenseScope scope,
+    TimeProvider clock) : IOfflineStaffVerifier
+{
+    public async Task<StaffGrant?> Current(CancellationToken ct)
+    {
+        try
+        {
+            var lease = await licenses.Check(connection, scope, ct);
+            if (lease == null) return null;
+            var pins = licenses.Pins();
+            var replica = await new MemberReplica(connection, lease, pins, clock).Read(ct);
+            return replica.Grant?.Verify(lease, pins, clock.GetUtcNow());
+        }
+        catch (LicenseDenied) { return null; }
+    }
+}
+
 // Only trusted host code can supply a verified lease. No anonymous local member routes.
 internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDictionary<string, string> pins, TimeProvider clock)
 {
     internal sealed record Pending(Guid User, Guid Stamp, MemberEdit Edit, Member? Conflict = null);
-    internal sealed record Replica(long Position, SignedStaffGrant? Grant, Pending[] Outbox);
+    internal sealed record Replica(long Position, SignedStaffGrant? Grant, Pending[] Outbox, long TermPosition = 0, QueuedTerm? Term = null);
+    internal sealed record QueuedTerm(Guid User, Guid Stamp, TermCommand Command, bool Conflict = false);
+    internal Task<bool> QueueTerm(Guid actor, TermCommand command, CancellationToken ct) => Work<bool>((_, s) =>
+    {
+        var now = clock.GetUtcNow();
+        var grant = s.Grant?.Verify(lease, pins, now) ?? throw new LicenseDenied();
+        if (!lease.Allows("memberships", now) || grant.User != actor || s.Term != null || command.Branch != scope.Branch || command.Discount != 0 ||
+        command.Member == null || command.Action is not ("assign" or "renew" or "freeze" or "resume") ||
+        !grant.Permissions.Contains(command.Action == "assign" ? "memberships.create" : "memberships.update")) throw new LicenseDenied();
+        return Task.FromResult((s with { Term = new(actor, grant.Stamp, command) }, true));
+    }, ct);
+    internal Task<bool> AcceptTermConflict(Guid actor, Guid reviewed, CancellationToken ct) => Work<bool>((_, s) =>
+    {
+        var grant = s.Grant?.Verify(lease, pins, clock.GetUtcNow()) ?? throw new LicenseDenied();
+        if (grant.Role != "Manager" || grant.User != actor || s.Term is not { Conflict: true } q || q.Command.Operation != reviewed) throw new LicenseDenied();
+        return Task.FromResult((s with { Term = null }, true));
+    }, ct);
     private readonly LicenseScope scope = lease.Scope;
     private async Task<T> Work<T>(Func<IdentityWork, Replica, Task<(Replica State, T Value)>> body, CancellationToken ct)
     {
@@ -73,7 +107,8 @@ internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDic
     {
         var before = await Read(ct);
         var pending = before.Outbox.FirstOrDefault(x => x.Conflict == null);
-        var request = new MemberRequest(lease.Id, before.Position, pending?.User, pending?.Stamp, pending?.Edit);
+        var send = pending == null && before.Term is { Conflict: false } ? before.Term : null;
+        var request = new MemberRequest(lease.Id, before.Position, pending?.User ?? send?.User, pending?.Stamp ?? send?.Stamp, pending?.Edit, before.TermPosition, send?.Command);
         MemberPage page;
         try { page = await exchange(request, ct); }
         catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized)
@@ -85,7 +120,7 @@ internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDic
         var grant = page.Grant.Verify(lease, pins, clock.GetUtcNow());
         await Work<bool>(async (w, s) =>
         {
-            if (s.Position != before.Position) return (s, false);
+            if (s.TermPosition != before.TermPosition || s.Position != before.Position) return (s, false);
             var queue = s.Outbox.ToList();
             if (pending != null)
             {
@@ -105,7 +140,22 @@ internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDic
             foreach (var slot in page.Slots) await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
  INSERT INTO public.member_slots(tenant,id,branch,installation) VALUES({scope.Tenant},{slot},{scope.Branch},{scope.Installation}) ON CONFLICT DO NOTHING
  """, ct);
-            return (new Replica(page.Position, page.Grant, queue.ToArray()), true);
+            var position = s.TermPosition;
+            if (page.Terms is { } terms)
+            {
+                if (terms.Length > 16 || !lease.Allows("memberships", clock.GetUtcNow()) || !grant.Permissions.Contains("memberships.view")) throw new LicenseDenied();
+                foreach (var row in terms)
+                {
+                    var e = row.Decode();
+                    if (e.Tenant != scope.Tenant || e.Branch != scope.Branch || row.Revision <= position) throw new LicenseDenied();
+                    if (e.Member is { } id && !await MemberApi.Rows(w).AnyAsync(x => x.Id == id && x.Branch == scope.Branch, ct)) break;
+                    await MemberApi.Append(w, e, row.Revision);
+                    position = row.Revision;
+                }
+            }
+            var queued = s.Term;
+            if (send != null && queued == send) queued = page.Decision switch { "accepted" => null, "conflict" => send with { Conflict = true }, _ => throw new LicenseDenied() };
+            return (new Replica(page.Position, page.Grant, queue.ToArray(), position, queued), true);
         }, ct);
     }
 }

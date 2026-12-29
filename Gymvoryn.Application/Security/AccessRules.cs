@@ -10,7 +10,7 @@ public static class AccessRules
         ["users"] = "view create update",
         ["roles"] = "view create configure",
         ["members"] = "view create update delete export",
-        ["memberships"] = "view create update approve",
+        ["memberships"] = "view create update approve export",
         ["attendance"] = "view create update export",
         ["installations"] = "view configure",
         ["devices"] = "view configure",

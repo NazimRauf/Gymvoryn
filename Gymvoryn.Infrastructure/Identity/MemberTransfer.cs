@@ -9,8 +9,8 @@ using System.Text.Json;
 namespace Gymvoryn.Infrastructure.Identity;
 
 internal sealed record MemberEnrollment(Guid Installation, Guid User, int Minutes, bool Reserve, bool Revoke = false);
-internal sealed record MemberRequest(Guid LeaseId, long Position, Guid? User = null, Guid? Stamp = null, MemberEdit? Edit = null);
-internal sealed record MemberPage(LicenseScope Scope, SignedStaffGrant Grant, long Position, Guid[] Slots, Member[] Members, string Result, Member? Conflict);
+internal sealed record MemberRequest(Guid LeaseId, long Position, Guid? User = null, Guid? Stamp = null, MemberEdit? Edit = null, long TermPosition = 0, TermCommand? Command = null);
+internal sealed record MemberPage(LicenseScope Scope, SignedStaffGrant Grant, long Position, Guid[] Slots, Member[] Members, string Result, Member? Conflict, TermRow[]? Terms = null, string? Decision = null);
 internal sealed record MemberRevision(long Revision, Guid Id);
 internal static partial class MemberApi
 {
@@ -121,7 +121,25 @@ internal static partial class MemberApi
         var slots = await db.SqlQuery<Guid>($"""
  SELECT id AS "Value" FROM public.member_slots WHERE installation={i} AND branch={b} AND NOT spent ORDER BY id LIMIT 32
  """).ToArrayAsync(w.Ct);
+        TermRow[]? terms = null;
+        string? decision = null;
+        var permissions = Gymvoryn.Application.Security.AccessRules.Grants(user.Role);
+        if (permissions.Contains("memberships.view") && lease.Allows("memberships", now) && grant.Plan.Features.Contains("memberships") && LicenseApi.Policy(events)?.Features.Contains("memberships") == true)
+        {
+            if (req.TermPosition < 0) throw new InvalidInput();
+            await db.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({t.ToString()},812))", w.Ct);
+            if (req.Command is { } command)
+            {
+                if (req.Edit != null || req.User != user.Id || req.Stamp != user.Stamp || command.Branch != b || command.Member == null ||
+                command.Action is not ("assign" or "renew" or "freeze" or "resume") || command.Discount != 0 ||
+                !permissions.Contains(command.Action == "assign" ? "memberships.create" : "memberships.update")) throw new AccessDenied();
+                try { await ExecuteTerm(w, command, now, false); decision = "accepted"; }
+                catch (Exception ex) when (ex is DbUpdateConcurrencyException or InvalidInput or Gymvoryn.Domain.Common.BusinessRuleException) { decision = "conflict"; }
+            }
+            terms = await Events(w, b, req.TermPosition).Take(16).ToArrayAsync(w.Ct);
+        }
+        else if (req.Command != null) throw new AccessDenied();
         w.Record("member.exchange", i);
-        return new(scope, proof, revisions.LastOrDefault()?.Revision ?? req.Position, slots, rows.Select(x => x.Decode()).ToArray(), result, conflict);
+        return new(scope, proof, revisions.LastOrDefault()?.Revision ?? req.Position, slots, rows.Select(x => x.Decode()).ToArray(), result, conflict, terms, decision);
     }
 }

@@ -317,6 +317,49 @@ try {
       .first()
       .waitFor()
     await inspect('member-dashboard')
+    await visit('memberships')
+    const termField = async (key, value) => page.locator('main input[name="' + key + '"]').fill(value)
+    for (const [k, v] of Object.entries({
+      code: 'CORE',
+      name: 'Core Monthly',
+      terms: 'Standard access',
+      price: '1200',
+      joining: '100',
+      freezeDays: '10',
+    }))
+      await termField(k, v)
+    await click('Review package')
+    await click('Confirm agreement')
+    await page.getByText('Core Monthly · CORE').waitFor()
+    await inspect('membership-packages')
+    await visit('members')
+    await click('Alex Example')
+    await click('Assign membership')
+    await inspect('membership-assignment')
+    await desktop()
+    await click('Confirm agreement')
+    await page.getByText('Core Monthly · Active').waitFor()
+    await inspect('membership-profile')
+    await desktop()
+    const day = await page.locator('main input[name=start]').inputValue()
+    const plus = (n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
+    await termField('until', plus(3))
+    phase = 'membership freeze'
+    await page.getByLabel('Change reason', { exact: true }).fill('Travel')
+    await click('Review status')
+    await click('Confirm agreement')
+    await page.getByText('Core Monthly · Frozen').waitFor()
+    await inspect('membership-freeze')
+    await desktop()
+    await termField('start', plus(36))
+    await click('Renew membership')
+    await inspect('membership-renewal')
+    await desktop()
+    await click('Confirm agreement')
+    await page.getByText('Core Monthly · Scheduled').waitFor()
+    await visit('memberships')
+    await page.getByText('Core Monthly · Frozen').waitFor()
+    await inspect('membership-expiration')
     await desktop()
   }
   phase = 'logout'

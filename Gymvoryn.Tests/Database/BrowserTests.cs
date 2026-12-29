@@ -83,7 +83,7 @@ public sealed partial class PostgresTests
         {
             await reporting.LoginAs(fixture.ConsoleRoot??=await reporting.Owner(null));
             var commercial=IdentityTestHost.Platform+"/billing/";
-            await reporting.Post<Gymvoryn.Billing.Plan>(commercial+"plans",ExamplePlan() with {Code="OWNER",Name="Owner test plan",Features=["reports","branches","installations","staff","settings","members"]});
+            await reporting.Post<Gymvoryn.Billing.Plan>(commercial+"plans",ExamplePlan() with {Code="OWNER",Name="Owner test plan",Features=["reports","branches","installations","staff","settings","members","memberships"]});
             await reporting.Post<Gymvoryn.Billing.Statement>(commercial+"accounts/"+gym,
                 new Gymvoryn.Billing.Command("trial",Guid.NewGuid(),0,Monthly() with {Code="OWNER"}));
             await reporting.Post<Gymvoryn.Billing.Statement>(commercial+"accounts/"+gym,
@@ -101,7 +101,7 @@ public sealed partial class PostgresTests
             var binding=new Binding(gym,desk.Id,branch.Id,snapshot.Version);
             await reporting.LoginAs(fixture.ConsoleRoot!);
             var route=IdentityTestHost.Platform+"/licenses/"+gym;
-            await reporting.Post<object>(route,new LicenseControl(0,"policy",Policy:new(2,20,0,true,true,3,["reports","branches","installations","staff","settings","members"])));
+            await reporting.Post<object>(route,new LicenseControl(0,"policy",Policy:new(2,20,0,true,true,3,["reports","branches","installations","staff","settings","members","memberships"])));
             await reporting.Post<object>(route,new LicenseControl(1,"approve",desk.Id));
             reporting.Bearer(null);
             await new Transport(reporting.Client,binding,syncKey).Refresh(default);

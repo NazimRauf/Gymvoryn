@@ -14,19 +14,21 @@ internal sealed class OfflineProvisioning(IdentityStore setup, Credentials passw
         IReadOnlyDictionary<string, string> trustedPins, string login, string name, string localPassword, CancellationToken ct)
     {
         var grant = authorization.Verify(verifiedLease, trustedPins, clock.GetUtcNow());
-        await Provision(grant.User, login, name, grant.Role, localPassword, grant.Until, ct, grant.Scope);
+        if (grant.Role != "Receptionist") throw new AccessDenied();
+        await Provision(grant.User, login, name, grant.Role, localPassword, grant.Until, ct, grant);
     }
 
     internal async Task Provision(Guid userId, string login, string name, string role, string localPassword,
         DateTimeOffset until, CancellationToken ct) => await Provision(userId, login, name, role, localPassword, until, ct, null);
 
     private async Task Provision(Guid userId, string login, string name, string role, string localPassword,
-        DateTimeOffset until, CancellationToken ct, LicenseScope? scope)
+        DateTimeOffset until, CancellationToken ct, StaffGrant? grant)
     {
+        var scope = grant?.Scope;
         var proof = await verifier.VerifyAsync(ct);
         var now = clock.GetUtcNow();
         if (!setup.Local || proof is null || proof.TenantId == Guid.Empty || userId == Guid.Empty ||
-            (scope == null ? role is not ("Receptionist" or "Trainer") :
+            (scope == null ? role != "Trainer" :
                 scope.Tenant != proof.TenantId || scope.Installation != proof.InstallationId ||
                 scope.Branch != proof.BranchId || scope.Generation != proof.CredentialVersion) || until <= now || until > now.AddHours(24) ||
             until > proof.ExpiresUtc) throw new AccessDenied();
@@ -43,6 +45,7 @@ internal sealed class OfflineProvisioning(IdentityStore setup, Credentials passw
                 InstallationId = proof.InstallationId, Login = Credentials.Normalize(login),
                 Name = Credentials.Text(name), Active = true, OfflineUntil = until
             };
+            if (grant != null) user.Stamp = grant.Stamp;
             user.PasswordHash = passwords.Hash(user, localPassword);
             w.Db.Add(user);
             w.Db.Add(new BranchGrant { ScopeId = w.Scope, UserId = userId, BranchId = proof.BranchId });

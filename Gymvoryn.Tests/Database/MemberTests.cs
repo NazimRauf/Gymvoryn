@@ -26,14 +26,15 @@ public sealed partial class PostgresTests
         var snapshot = await admin.Post<Snapshot>(MachineRoot + "activate", Sign(proof, key));
         await LocalActivation.Bind(await SetupTarget(false, members: true), snapshot, "Synthetic", default);
         await admin.LoginAs(fixture.ConsoleRoot!);
-        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff"], Members = 2 });
+        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships"], Members = 2 });
         await admin.Post<Gymvoryn.Billing.Statement>(Platform + "/billing/accounts/" + t, new Gymvoryn.Billing.Command("trial", Guid.NewGuid(), 0, Monthly() with { Code = "OFFLINE" }));
         var route = Platform + "/licenses/" + t;
-        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff"])));
+        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff", "memberships"])));
         await admin.Post<object>(route, new LicenseControl(1, "approve", desk.Id));
         admin.Bearer(null);
         var binding = new Binding(t, desk.Id, b, snapshot.Version);
-        var cloud = new Transport(admin.Client, binding, key);
+        await using var machineHost = await Start(platformFixture: fixture, signer: signer);
+        var cloud = new Transport(machineHost.Client, binding, key);
         var signed = await cloud.Refresh(default);
         using var pubKey = signer.Open();
         var pub = CommercialSignature.Public(pubKey);
@@ -65,6 +66,28 @@ public sealed partial class PostgresTests
         Assert.Single((await replica.Read(default)).Outbox);
         await replica.Tick(cloud.Members, default);
         Assert.Empty((await replica.Read(default)).Outbox);
+        var pack = await h.Post<TermEvent>(url + "hips", new TermCommand(Guid.NewGuid(), b, "package", 0, Plan: MembershipTests.Plan(b)));
+        var start = DateOnly.FromDateTime(admin.Clock.Value.UtcDateTime).AddDays(1);
+        var term = new TermCommand(Guid.NewGuid(), b, "assign", 0, id, Package: pack.Operation, Start: start);
+        await replica.QueueTerm(staff.Id, term, default);
+        await Assert.ThrowsAsync<HttpRequestException>(() => replica.Tick(async (req, ct) => { await cloud.Members(req, ct); throw new HttpRequestException(); }, default));
+        await replica.Tick(cloud.Members, default);
+        Assert.Null((await replica.Read(default)).Term);
+        Assert.True((await replica.Read(default)).TermPosition > 0);
+        var renewal = term with { Operation = Guid.NewGuid(), Expected = 1, Action = "renew", Start = start.AddMonths(1) };
+        var responses = await Task.WhenAll(h.Client.PostAsJsonAsync(url + "hips", renewal), h.Client.PostAsJsonAsync(url + "hips", renewal with { Operation = Guid.NewGuid() }));
+        Assert.Single(responses, x => x.IsSuccessStatusCode);
+        Assert.Single(responses, x => x.StatusCode == System.Net.HttpStatusCode.Conflict);
+        await replica.QueueTerm(staff.Id, term with { Operation = Guid.NewGuid() }, default);
+        await replica.Tick(cloud.Members, default);
+        var refused = (await replica.Read(default)).Term!;
+        Assert.True(refused.Conflict);
+        Assert.True(await replica.AcceptTermConflict(staff.Id, refused.Command.Operation, default));
+        var imported = await Protocol.Run(runtime, binding, true, async (db, ct) => await MemberApi.Events(new IdentityWork(db, t, Guid.NewGuid(), ct), b).CountAsync(ct), default);
+        Assert.Equal(3, imported);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await h.Client.GetAsync(url + "hips?branch=" + Guid.NewGuid())).StatusCode);
+        await using var unrelated = Create(await NewGym());
+        await unrelated.ExecuteAsync(async ct => Assert.Empty(await unrelated.Database.SqlQueryRaw<Guid>("SELECT operation FROM public.membership_events").ToArrayAsync(ct)));
         var edit = create with { Operation = Guid.NewGuid(), Expected = 1, Action = "edit", Profile = local.Profile with { Name = "Offline" } };
         await replica.Queue(staff.Id, edit, default);
         await h.Post<object>(url, edit with { Operation = Guid.NewGuid(), Profile = local.Profile with { Name = "Cloud" } });
@@ -78,8 +101,10 @@ public sealed partial class PostgresTests
         Assert.Equal(local.Number, stored.Number);
         Assert.Equal(MemberStatus.Inactive, stored.Status);
         await h.Post<object>(url + "/offline", enrollment with { Reserve = false, Revoke = true });
-        await Assert.ThrowsAsync<HttpRequestException>(() => replica.Tick(cloud.Members, default));
+        var denial = await Assert.ThrowsAsync<HttpRequestException>(() => replica.Tick(cloud.Members, default));
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, denial.StatusCode);
         Assert.Null((await replica.Read(default)).Grant);
+        await Assert.ThrowsAsync<LicenseDenied>(() => replica.QueueTerm(staff.Id, term, default));
     }
     [Fact]
     public void MemberValidationAndHistory()

@@ -4,8 +4,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gymvoryn.Infrastructure.Identity;
 
+internal interface IOfflineStaffVerifier
+{
+    Task<Gymvoryn.Licensing.StaffGrant?> Current(CancellationToken ct);
+}
+
 internal sealed partial class IdentityService(IdentityStore store, Credentials credentials, TimeProvider clock,
-    RequestIdentity request, IInstallationVerifier? verifier = null)
+    RequestIdentity request, IInstallationVerifier? verifier = null, IOfflineStaffVerifier? staffVerifier = null)
 {
     private DateTimeOffset Now => clock.GetUtcNow();
     private string? _presented;
@@ -31,6 +36,14 @@ internal sealed partial class IdentityService(IdentityStore store, Credentials c
         var proof = await verifier.VerifyAsync(w.Ct);
         if (proof is null || proof.TenantId != w.Scope || proof.InstallationId != user.InstallationId ||
             proof.ExpiresUtc <= Now) return false;
+        if (user.Role == "Receptionist")
+        {
+            var grant = staffVerifier == null ? null : await staffVerifier.Current(w.Ct);
+            if (grant == null || grant.User != user.Id || grant.Role != user.Role || grant.Stamp != user.Stamp ||
+                grant.Scope.Tenant != w.Scope || grant.Scope.Installation != proof.InstallationId ||
+                grant.Scope.Generation != proof.CredentialVersion || grant.Scope.Branch != proof.BranchId ||
+                grant.Until <= Now || grant.Issued > Now) return false;
+        }
         return await w.Db.Database.SqlQuery<bool>($"""
             SELECT EXISTS (SELECT FROM public."Installations" i JOIN public."Branches" b
               ON i."TenantId"=b."TenantId" AND i."BranchId"=b."Id"

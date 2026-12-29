@@ -27,7 +27,7 @@ internal static partial class MemberApi
  version AS "Version",profile::text AS "Data" FROM public.members
  """);
     internal static async Task<T> Run<T>(IdentityStore store, RequestIdentity identity, TimeProvider clock, bool write,
-    Func<IdentityWork, Principal, Guid[], Task<T>> body, CancellationToken ct)
+    Func<IdentityWork, Principal, Guid[], Task<T>> body, CancellationToken ct,string feature="members")
     {
         if (identity.Principal is not { TenantId: Guid t } user || store.Local || t == Guid.Empty) throw new AccessDenied();
         return await store.Run(t, identity.OperationId, async w =>
@@ -37,7 +37,7 @@ internal static partial class MemberApi
             var day = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             var policy = LicenseApi.Policy(await LicenseApi.Load(w, t));
             var account = (await CommercialApi.Read(w, t, day)).Single();
-            if (write && (account.Entitlement?.Plan.Features.Contains("members") != true || policy?.Features.Contains("members") != true)
+            if (write && (account.Entitlement?.Plan.Features.Contains(feature) != true || policy?.Features.Contains(feature) != true)
             || !write && account.Entitlement == null && policy?.ReadExpired != true) throw new AccessDenied();
             var branches = await w.Branches();
             return await body(w, user, user.Role == "GymOwner" ? branches : branches.Intersect(user.Branches).ToArray());
@@ -129,6 +129,7 @@ internal static partial class MemberApi
 
     internal static void MapMemberApi(this WebApplication app)
     {
+        MapMemberships(app);
         var root = app.MapGroup("/api/v1/gym/members").WithMetadata(new Realm(false)).RequireAuthorization("members.view");
         Files(root);
         root.MapGet("", (string? search, Guid? branch, int? status, DateOnly? registered, int? page, bool? export,
