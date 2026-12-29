@@ -16,3 +16,7 @@
 - Validate staff separation, historical opening balances, discount and credit policies, tax, local numbering and receipt requirements with the responsible operators. The subledger requires independent financial review. Physical printer support remains unverified.
 - Require reviewed database backup and recovery, production configuration, performance tests and privacy controls before any production deployment. Media replication and malware scanning remain open.
 - Phase 10A physical interoperability is unverified. Do not enable live adapters or production biometric capture. Unknown-user adjudication, device telemetry, scoped restore and revocation testing remain pending.
+
+## Phase 10B
+
+The [managed Pull boundary](devices/ZKTECO_PULL_INTEGRATION.md) is unavailable for physical use. Require authorized SDK acquisition, terms, verified bindings, crash isolation, production journal, callback reconciliation, local credential provisioning, service identity and physical qualification. Preserve offline staff login and disconnected financial posting blockers. See [remaining work](PHASE_10B_COMPLETION_REPORT.md).

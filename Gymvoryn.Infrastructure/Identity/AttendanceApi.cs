@@ -46,6 +46,7 @@ internal static partial class MemberApi
     }
 
     internal sealed record ProbeRow(Guid Device, DateTimeOffset Received, int State, double Duration);
+    internal sealed record ReviewRow(Guid Installation, Guid Device, Guid Operation, string Code, string WallTime);
     internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported);
     internal static Task<DeviceCount[]> Inventory(IdentityWork w) => w.Db.Database.SqlQueryRaw<DeviceCount>("""
         SELECT installation AS "Installation", configuration->>'vendor' AS "Vendor", configuration->>'model' AS "Model",
@@ -103,7 +104,18 @@ internal static partial class MemberApi
                             (body->>'durationMs')::float8 AS "Duration" FROM public.simulation_log
                             WHERE branch={branch} AND kind='result' ORDER BY revision DESC LIMIT 25
                             """).ToArrayAsync(ct) : [];
-                    return new { summary, simulated, probes, total = await rows.CountAsync(ct), items = items.Select(x => x.Decode()) };
+                    var review = devices && p.Permissions.Contains("devices.configure") ?
+                        await w.Db.Database.SqlQuery<ReviewRow>($"""
+                            SELECT s.installation AS "Installation", s.device AS "Device", s.operation AS "Operation",
+                                   s.body->'original'->>'user' AS "Code", s.body->'original'->>'wallTime' AS "WallTime"
+                            FROM public.simulation_log s
+                            WHERE s.tenant={w.Scope} AND s.branch={branch} AND s.kind='scan' AND s.body->>'status'='1'
+                              AND NOT EXISTS (SELECT FROM public.device_activity m WHERE m.tenant=s.tenant
+                                AND m.branch=s.branch AND m.installation=s.installation AND m.device=s.device
+                                AND m.kind='map' AND m.code=s.body->'original'->>'user')
+                            ORDER BY s.revision DESC LIMIT 25
+                            """).ToArrayAsync(ct) : [];
+                    return new { summary, simulated, probes, review, total = await rows.CountAsync(ct), items = items.Select(x => x.Decode()) };
                 }, ct, feature));
 
             group.MapPost("", (ActivityInput input, IdentityStore store, RequestIdentity user, TimeProvider clock, CancellationToken ct) =>

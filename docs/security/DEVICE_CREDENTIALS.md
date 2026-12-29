@@ -1,0 +1,7 @@
+# Local device credentials
+
+The existing internal DeviceExchange.Rotate function requires a valid local service binding and enabled registered device. A data protection purpose separates installation scope, generation and device. Each append records protected bytes, generation, revision and time. Current reads use the latest revision. Secret rows do not participate in upload or configuration replication. The development Windows pump uses a DPAPI-protected key ring. Integration tests use ephemeral keys.
+
+No browser secret submission, password defaults or cloud recovery. A password field would be unsafe until local operator authorization and a trusted worker delivery path are available. Do not put credentials in fixture configuration, URLs or command arguments. A lost key or generation change requires trusted local reprovisioning.
+
+Production gates include dedicated OS and database accounts, protected persistent key ACLs, approved replacement authority and actor audit, revocation and retention policy, key rotation, restart and restoration tests. Append history is not tamper-proof against a database administrator. The installation role is still shared.

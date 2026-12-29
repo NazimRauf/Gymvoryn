@@ -80,16 +80,31 @@ public sealed partial class PostgresTests
         await Assert.ThrowsAsync<LicenseDenied>(() => devices.Capture(Guid.NewGuid(), scan, default));
         Assert.Equal(id, (await devices.Capture(reader.Operation, scan, default)).Member);
         await devices.Capture(reader.Operation, scan, default);
+        var interrupted = scan with { EventId = "rollback" };
+        await Assert.ThrowsAsync<InvalidDataException>(() => devices.Commit(reader.Operation, 0,
+            [interrupted, scan with { User = "conflict" }], true, default));
+        Assert.Equal(0, await devices.Position(reader.Operation, default));
+        Assert.Single((await devices.Pending(default)).Upload);
+        await Assert.ThrowsAsync<InvalidDataException>(() => devices.Commit(reader.Operation, 0, [scan], false, default));
+        await devices.Commit(reader.Operation, 0, [scan], true, default);
         Assert.Equal(Gymvoryn.Devices.Core.Review.UnknownUser, (await devices.Capture(reader.Operation, scan with { EventId = "2", User = "99" }, default)).Status);
         await Assert.ThrowsAsync<HttpRequestException>(() => devices.Tick(async (req, ct) => { await deviceTransport.Send(req, ct); throw new HttpRequestException(); }, default));
         var restarted = new DeviceExchange(runtime, lease, key, admin.Clock);
+        Assert.Equal(1, await restarted.Position(reader.Operation, default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => restarted.Commit(reader.Operation, 0, [scan], true, default));
         Assert.Equal(2, (await restarted.Pending(default)).Upload.Length);
         await restarted.Tick(deviceTransport.Send, default);
         Assert.Empty((await restarted.Pending(default)).Upload);
+        var review = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(Gym + "/gym/devices?branch=" + b);
+        Assert.Equal("99", review.GetProperty("review")[0].GetProperty("code").GetString());
         var vault = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
         var secret = RandomNumberGenerator.GetBytes(32);
         await devices.Rotate(vault, reader.Operation, secret, default);
         Assert.Equal(secret, await restarted.ReadSecret(vault, reader.Operation, default));
+        var rotated = RandomNumberGenerator.GetBytes(32);
+        await restarted.Rotate(vault, reader.Operation, rotated, default);
+        Assert.Equal(rotated, await devices.ReadSecret(vault, reader.Operation, default));
+        await Assert.ThrowsAsync<LicenseDenied>(() => devices.Rotate(vault, Guid.NewGuid(), rotated, default));
         await Assert.ThrowsAsync<CryptographicException>(() => devices.ReadSecret(
             new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), reader.Operation, default));
         var port = new Gymvoryn.Devices.Core.DeviceSimulator();
@@ -98,6 +113,12 @@ public sealed partial class PostgresTests
             admin.Clock.Value, admin.Clock.Value.AddMinutes(2));
         await devices.Schedule(probe, default);
         Assert.Equal(CommandState.Completed, (await restarted.Process(reader.Operation, port, default))!.State);
+        Assert.False(await devices.CancelPending(reader.Operation, probe.Id, default));
+        var cancelled = probe with { Id = Guid.NewGuid() };
+        await devices.Schedule(cancelled, default);
+        Assert.True(await restarted.CancelPending(reader.Operation, cancelled.Id, default));
+        Assert.False(await devices.CancelPending(reader.Operation, cancelled.Id, default));
+        Assert.Null(await restarted.Process(reader.Operation, port, default));
         await devices.Schedule(probe, default);
         Assert.Null(await restarted.Process(reader.Operation, port, default));
         await devices.Schedule(probe with { Id = Guid.NewGuid(), Created = admin.Clock.Value.AddMinutes(-3), Expires = admin.Clock.Value.AddMinutes(-1) }, default);
@@ -131,6 +152,17 @@ public sealed partial class PostgresTests
         Assert.Equal("SAFE",importedFees[1].Decode().Entry!.Code);
         Assert.Equal(110m, importedFees[0].Decode().Command.Amount);
         Assert.Equal(100m, importedFees[2].Decode().Command.Amount);
+        var matched = new MemberEdit(Guid.NewGuid(), Guid.NewGuid(), b, 0, "create",
+            new("Review Fixture", new("03100000000", null, null, null), AdultConfirmed: true), Status: MemberStatus.Active);
+        await h.Post<object>(Gym + "/gym/members", matched);
+        await h.Post<ActivityResult>(Gym + "/gym/devices",
+            new ActivityInput(Guid.NewGuid(), b, "map", matched.Id, desk.Id, reader.Operation, "99"));
+        var resolved = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(Gym + "/gym/devices?branch=" + b);
+        Assert.Equal(0, resolved.GetProperty("review").GetArrayLength());
+        await restarted.Tick(deviceTransport.Send, default);
+        var original = scan with { EventId = "2", User = "99" };
+        Assert.Null((await restarted.Capture(reader.Operation, original, default)).Member);
+        Assert.Equal(matched.Id, (await restarted.Capture(reader.Operation, original with { EventId = "3" }, default)).Member);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await h.Client.GetAsync(url + "hips?branch=" + Guid.NewGuid())).StatusCode);
         await using var unrelated = Create(await NewGym());
         await unrelated.ExecuteAsync(async ct => Assert.Empty(await unrelated.Database.SqlQueryRaw<Guid>("SELECT operation FROM public.membership_events").ToArrayAsync(ct)));

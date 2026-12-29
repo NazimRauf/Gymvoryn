@@ -5,6 +5,7 @@ import { Button, Card, Skeleton } from './ui'
 import profiles from './Catalog.json'
 
 type Config = { name:string; model:string; vendor:string; address:string; port:number; zone:string; serial?:string; firmware?:string; variant?:string; protocol:string }
+type Review = { installation:string; device:string; operation:string; code:string; wallTime:string }
 type Summary = {selectedDay:string;checkIns:number;unique:number;checkOuts:number;visits:number;last?:string;hours:{hour:number;count:number}[]}
 type Entry = {
   input: { operation: string; kind: string; code?: string; installation?: string; device?:string; enabled:boolean; configuration?: Config }
@@ -24,17 +25,19 @@ export default function Activity({ session, branch, devices, permissions, profil
   const [action, select] = useState(devices ? 'register' : 'in')
   const [member, lookup] = useState('')
   const [editing, edit] = useState<Entry['input']>()
+  const [reviewId, review] = useState('')
   const cfg = editing?.configuration
   const path = devices ? 'gym/devices' : 'gym/attendance'
   const params = new URLSearchParams({ branch, page: String(page), ...(profile && { member:profile }), ...(day && { day }) })
   const history = useQuery({
     queryKey: [path, branch, day, page, profile],
-    queryFn: ({ signal }) => session.organization<{items: Entry[]; total: number; summary?:Summary; simulated?:number; probes?:{device:string;received:string;state:number;duration:number}[]}>(path + '?' + params, undefined, signal),
+    queryFn: ({ signal }) => session.organization<{items: Entry[]; total: number; summary?:Summary; simulated?:number; review?:Review[]; probes?:{device:string;received:string;state:number;duration:number}[]}>(path + '?' + params, undefined, signal),
     enabled: !!branch,
     refetchInterval: devices ? false : 30000,
     retry: false,
   })
   const canWrite = permissions.includes(devices ? 'devices.configure' : 'attendance.create')
+  const selected = action === 'map' ? history.data?.review?.find(x => x.operation === reviewId) : undefined
   const members = useQuery({
     queryKey: ['attendanceLookup', branch, member],
     queryFn: ({ signal }) => session.organization<{items: {id:string;name:string;number:string}[]}>(
@@ -55,6 +58,7 @@ export default function Activity({ session, branch, devices, permissions, profil
       announce([result.status, result.decision].filter(Boolean).join(' · '))
       if (editing) { edit(undefined); select('register') }
       form.reset()
+      review('')
       lookup('')
       change(1)
       await history.refetch()
@@ -77,15 +81,25 @@ export default function Activity({ session, branch, devices, permissions, profil
       {!history.data.probes.length && <p>No simulator results reported</p>}
       {history.data.probes.map((p,i) => <p key={i}>{p.device} · {['Pending','Processing','Completed','Failed','Expired','Cancelled','Unsupported','Unknown outcome'][p.state]} · {p.duration.toFixed(2)} ms · Received {new Date(p.received).toLocaleString()}</p>)}
     </details>}
-    {devices && history.data?.simulated != null && <p>Simulator diagnostics · {history.data.simulated} unresolved users · Physical monitoring unavailable</p>}
-    {!profile && canWrite && <form key={editing?.operation ?? 'new'} onSubmit={submit}>
+    {devices && canWrite && history.data?.review && <details>
+      <summary>Unknown user review</summary>
+      <p>Simulator diagnostics · {history.data.simulated} scans originally unmatched. Mapping affects future events only.</p>
+      {!history.data.review.length && <p>No pending simulator mappings</p>}
+      {history.data.review.map(x => <p key={x.operation}>
+        {x.code} · {x.wallTime} · Device {x.device} · Event {x.operation}
+        <button type="button" disabled={pending} onClick={() => {
+          edit(undefined); lookup(''); select('map'); review(x.operation)
+        }}>Review mapping for {x.code}</button>
+      </p>)}
+    </details>}
+    {!profile && canWrite && <form key={selected?.operation ?? editing?.operation ?? 'new'} onSubmit={submit}>
       <fieldset disabled={pending} className="org-fields">
         <legend>{devices ? 'Device management' : 'Manual attendance'}</legend>
-        <label>Operation<select value={action} onChange={e => { select(e.target.value); edit(undefined) }}>
+        <label>Operation<select value={action} onChange={e => { select(e.target.value); edit(undefined); review('') }}>
           {(devices ? (editing ? ['edit','register'] : ['register','map','diagnose']) : ['in','out', ...(permissions.includes('attendance.update') ? ['correct'] : [])]).map(x => <option key={x}>{x}</option>)}
         </select></label>
-        {devices && <label>Installation ID<input name="installation" defaultValue={editing?.installation} readOnly={!!editing} required /></label>}
-        {devices && action !== 'register' && <label>Registered device ID<input name="device" defaultValue={editing?.device ?? editing?.operation} readOnly={!!editing} required /></label>}
+        {devices && <label>Installation ID<input name="installation" defaultValue={selected?.installation ?? editing?.installation} readOnly={!!editing || !!selected} required /></label>}
+        {devices && action !== 'register' && <label>Registered device ID<input name="device" defaultValue={selected?.device ?? editing?.device ?? editing?.operation} readOnly={!!editing || !!selected} required /></label>}
         {(action === 'register' || action === 'edit') && <>
           <label>Device name<input name="name" defaultValue={cfg?.name} required /></label>
           {editing ? <label>Enabled<select name="enabled" defaultValue={String(editing.enabled)}><option value="true">Enabled</option><option value="false">Disabled</option></select></label> : <label>Device code<input name="code" pattern="[A-Z0-9_\-]+" required /></label>}
@@ -97,7 +111,8 @@ export default function Activity({ session, branch, devices, permissions, profil
           {['variant','serial','firmware','address','port','zone'].map(x => <label key={x}>{x}<input name={x} type={x === 'port' ? 'number' : 'text'} defaultValue={cfg?.[x as keyof Config] ?? (x === 'zone' ? 'Asia/Karachi' : '')} required={['address','port','zone'].includes(x)} /></label>)}
           <p>Inventory only. No physical connections, credentials or enrollment.</p>
         </>}
-        {action === 'map' && <label>Device user ID<input name="code" required /></label>}
+        {action === 'map' && <label>Device user ID<input name="code" defaultValue={selected?.code} readOnly={!!selected} required /></label>}
+        {selected && <label><input type="checkbox" required />Confirm this identity for future scans only</label>}
         {(!devices || action === 'map') && <>
           <label>Search name or number<input value={member} onChange={e => lookup(e.target.value)} /></label>
           <label>Member<select name="member" required><option value="">Select member</option>

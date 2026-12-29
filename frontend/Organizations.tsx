@@ -755,6 +755,8 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
       <Card>
         <span className="eyebrow">Installation center</span>
         <h3>Device inventory</h3>
+        <p>ZKTeco Pull · SDK unavailable in this release · Last contact unknown</p>
+        <p>Configuration reports may be stale. No live hardware telemetry.</p>
         {inventory.data ? <>
           <p>{inventory.data.reduce((sum, row) => sum + row.count, 0)} registered · Physical health and sync freshness unavailable</p>
           {inventory.data.map(row => <p key={row.installation + row.vendor + row.model}>

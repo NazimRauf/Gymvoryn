@@ -5,10 +5,24 @@ import '@testing-library/jest-dom/vitest'
 import axios from 'axios'
 import { formatAmount, formatDate } from './region'
 import Portal from './Portal'
+import DeviceCenter from './DeviceCenter'
 import { Session, type PortalPath } from './client'
 
 export function portalTests(path: PortalPath) {
   const platform = path.includes('platform')
+  if (!platform) it('keeps all terminal candidates offline regardless of SDK listing', () => {
+    render(<DeviceCenter />)
+    fireEvent.click(screen.getByText('ZKTeco Pull configuration'))
+    const model = screen.getByLabelText('Terminal candidate') as HTMLSelectElement
+    expect(model.options).toHaveLength(20)
+    expect(screen.getByText(/SDK unavailable/)).toBeVisible()
+    expect(screen.getByRole('button', {name:'Retrieve attendance'})).toBeDisabled()
+    fireEvent.change(model, {target:{value:'K40'}})
+    expect(screen.getByText(/SDK documentation pending/)).toBeVisible()
+    fireEvent.change(model, {target:{value:'F22'}})
+    expect(screen.getByText(/Standalone SDK \(model listing only\)/)).toBeVisible()
+    expect(screen.getByRole('button', {name:'Test connection'})).toBeDisabled()
+  })
   const tenantId = platform ? null : crypto.randomUUID()
   const user = {
     userId: crypto.randomUUID(),

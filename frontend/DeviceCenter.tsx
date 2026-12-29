@@ -7,11 +7,34 @@ export default function DeviceCenter() {
   const [vendor, setVendor] = useState('')
   const [family, setFamily] = useState('')
   const [query, setQuery] = useState('')
+  const [model, setModel] = useState('F18')
+  const terminals = profiles.filter(p => p.vendor === 'ZKTeco' &&
+    ['K','F','SpeedFace','SenseFace','MB','uFace'].includes(p.family))
+  const selected = terminals.find(p => p.model === model)
   const reduce = useReducedMotion()
   const candidates = profiles.filter(p => !vendor || vendor === p.vendor)
   const results = candidates.filter(p => (!family || family === p.family) &&
     p.model.toLowerCase().includes(query.trim().toLowerCase()))
   return <motion.section initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }}>
+    <Card>
+      <details>
+        <summary>ZKTeco Pull configuration</summary>
+        <p role="status">SDK unavailable · No physical session</p>
+        <div className="org-fields">
+          <label>Terminal candidate<select value={model} onChange={e => setModel(e.target.value)}>
+            {terminals.map(p => <option key={p.model}>{p.model}</option>)}
+          </select></label>
+          <label>Protocol<select disabled><option>Standalone</option></select></label>
+        </div>
+        <p>{selected?.sdk ?? 'SDK documentation pending'} · Firmware unverified</p>
+        {selected?.source && <a href={selected.source} target="_blank" rel="noopener noreferrer">View terminal evidence</a>}
+        <p>Save the private address, approved port, firmware and branch time zone in Device management. Credentials and automatic polling are unavailable.</p>
+        <h3>Communication diagnostics</h3>
+        <p>Last contact, clock drift and last download unavailable</p>
+        <button type="button" disabled>Test connection</button>
+        <button type="button" disabled>Retrieve attendance</button>
+      </details>
+    </Card>
     <Card>
       <div className="eyebrow">Universal Device Center</div>
       <h2>Model catalog</h2>
