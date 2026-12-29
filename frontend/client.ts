@@ -205,7 +205,7 @@ export class Session {
     return this.send<T>(this.path.slice(0, -4) + resource, undefined, this.ticket.accessToken, signal)
   }
   async organization<T>(resource: string, data?: unknown, signal?: AbortSignal) {
-    if (!/^(gym|tenants)([/?]|$)/.test(resource) || resource.includes('..')) throw new ApiError(400)
+    if (!/^(gym|tenants|billing)([/?]|$)/.test(resource) || resource.includes('..')) throw new ApiError(400)
     await this.renew
     if (!this.ticket) throw new ApiError(401)
     return this.send<T>(this.path.slice(0, -4) + resource, data, this.ticket.accessToken, signal)

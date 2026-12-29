@@ -79,6 +79,7 @@ internal sealed partial class IdentityService
         if (input != null)
         {
             await RequireLiveSite(w, tenant, input.BranchId);
+            if (existing == null) await CommercialApi.RequireCapacity(w, tenant, true, Now);
             var name = Credentials.Text(input.Name);
             await db.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO public."Installations" ("Id","TenantId","BranchId","Name","Status","Version","CreatedAtUtc")

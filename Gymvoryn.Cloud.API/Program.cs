@@ -14,6 +14,8 @@ namespace Gymvoryn.Cloud.API
 
             builder.Services.AddGymIdentity(false, builder.Configuration.GetConnectionString("CloudDatabase"),
                 builder.Configuration.GetConnectionString("PlatformIdentity"));
+            if (builder.Configuration.GetValue<bool>("Billing:SchedulerEnabled"))
+                builder.Services.AddHostedService<BillingScheduler>();
             builder.Services.AddControllers();
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();

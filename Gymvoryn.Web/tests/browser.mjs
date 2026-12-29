@@ -191,6 +191,77 @@ try {
     await page.getByText('Worker request pending').waitFor()
   }
   await inspect('sync')
+  await desktop()
+  const visit = async (id) => {
+    await desktop()
+    phase = id
+    await page.locator('a[href="#/' + id + '"]').click()
+  }
+  if (platform) {
+    await visit('plans')
+    await click('Create plan')
+    const enter = async (fields) => {
+      for (const [k, v] of Object.entries(fields))
+        await page.locator('main [name="' + k + '"]').fill(String(v))
+    }
+    await enter({
+      code: 'BROWSER',
+      name: 'Test Studio',
+      description: 'Synthetic annual agreement',
+      monthly: 100,
+      yearly: 1000,
+      trialDays: 7,
+      branches: 3,
+      devices: 4,
+      staff: 10,
+      installations: 2,
+      members: 500,
+      features: 'reports',
+    })
+    await click('Review plan')
+    await click('Confirm entry')
+    await page.getByText('Test Studio', { exact: true }).waitFor()
+    await inspect('plans')
+    await visit('subscriptions')
+    await page.getByLabel('Gym or invoice').fill('Summit Training')
+    await page.getByText('Assign subscription', { exact: true }).click()
+    await page.locator('select[name="code"]').selectOption('BROWSER')
+    await page.locator('select[name="period"]').selectOption('Yearly')
+    await enter({ grace: 3, lead: 5 })
+    await click('Review subscription')
+    await click('Confirm entry')
+    await page.getByText(/Test Studio · Yearly/).waitFor()
+    await inspect('subscriptions')
+    await visit('payments')
+    await page.getByRole('heading', { name: 'Billing center' }).waitFor()
+    await page.getByLabel('Gym or invoice').fill('Summit Training')
+    phase = 'invoice amount'
+    await page.getByText(/Test Studio · Yearly/).waitFor()
+    await page.getByLabel('Gym or invoice').evaluate((el) => {
+      if (!el.value) throw Error('Empty filter')
+    })
+    const amount = await page.locator('article.bill strong').filter({ hasText: 'Outstanding' }).innerText()
+    assert.equal(amount.replaceAll(',', ''), 'Outstanding PKR 1000.00')
+    await inspect('billing')
+    await desktop()
+    phase = 'manual payment'
+    await page.getByText('Record payment or correction').click()
+    const issued = (await page.locator('article.bill').innerText()).match(/Issued (\d{4}-\d\d-\d\d)/)[1]
+    await enter({ amount: 1000, reference: 'TEST-COLLECTION', method: 'Bank transfer', date: issued })
+    await click('Review transaction')
+    await click('Confirm entry')
+    await click('verify')
+    await click('Confirm entry')
+    await page.getByText(/Receipt · TEST-COLLECTION/).waitFor()
+    await visit('dashboard')
+    await page.getByText('Commercial dashboard').waitFor()
+    await inspect('commercial')
+  } else {
+    await visit('subscription')
+    await page.getByText(/Owner test plan · Monthly/).waitFor()
+    await inspect('subscription')
+  }
+  await desktop()
   phase = 'logout'
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
   await click('Profile menu')

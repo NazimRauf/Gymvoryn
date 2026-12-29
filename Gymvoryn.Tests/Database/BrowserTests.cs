@@ -80,6 +80,12 @@ public sealed partial class PostgresTests
         if(tenant is Guid gym)
         {
             await reporting.LoginAs(fixture.ConsoleRoot??=await reporting.Owner(null));
+            var commercial=IdentityTestHost.Platform+"/billing/";
+            await reporting.Post<Gymvoryn.Billing.Plan>(commercial+"plans",ExamplePlan() with {Code="OWNER",Name="Owner test plan"});
+            await reporting.Post<Gymvoryn.Billing.Statement>(commercial+"accounts/"+gym,
+                new Gymvoryn.Billing.Command("trial",Guid.NewGuid(),0,Monthly() with {Code="OWNER"}));
+            await reporting.Post<Gymvoryn.Billing.Statement>(commercial+"accounts/"+gym,
+                new Gymvoryn.Billing.Command("renew",Guid.NewGuid(),1));
             var path=IdentityTestHost.Platform+"/tenants/"+gym;
             var branch=Assert.Single((await reporting.Client.GetFromJsonAsync<SiteRow[]>(path+"/branches"))!);
             var desk=await reporting.Post<Handoff>(path+"/installations",new NewMachine(branch.Id,"Reception PC"));

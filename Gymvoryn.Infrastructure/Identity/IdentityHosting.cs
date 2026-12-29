@@ -124,7 +124,7 @@ public static class IdentityHosting
                 }
                 var status = ex switch
                 {
-                    Domain.Common.BusinessRuleException or InvalidInput or BadHttpRequestException or System.Text.Json.JsonException => 400,
+                    Gymvoryn.Billing.BillingRule or Domain.Common.BusinessRuleException or InvalidInput or BadHttpRequestException or System.Text.Json.JsonException => 400,
                     MissingGym => 404,
                     AuthDenied => 401,
                     AccessDenied or Application.Exceptions.ForbiddenException or Application.Exceptions.MissingTenantException => 403,
@@ -140,7 +140,7 @@ public static class IdentityHosting
         app.UseAuthentication();
         app.UseAuthorization();
         MapRealm(app, false, local);
-        if (!local) { MapRealm(app, true, false); app.MapProofs(); }
+        if (!local) { MapRealm(app, true, false); app.MapBilling(); app.MapProofs(); }
     }
 
     private static Task Problem(HttpContext http, int status) =>

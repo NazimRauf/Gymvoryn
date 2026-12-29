@@ -175,6 +175,7 @@ internal sealed partial class IdentityService
                     // Its separate context has no business unit-of-work query scope.
                     var parent = await w.Db.Tenants.IgnoreQueryFilters().AsNoTracking()
                         .SingleAsync(x => x.Id == id && x.Status == TenantStatus.Active, ct);
+                    await CommercialApi.RequireCapacity(w, id, false, Now);
                     var branch = parent.OpenBranch(input.Name, input.Address, input.Code);
                     await InsertBranch(w, branch, input.Phone);
                     site = branch.Id;

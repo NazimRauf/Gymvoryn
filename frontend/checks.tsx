@@ -75,6 +75,7 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/permissions')) data = user.permissions
       else if (url.endsWith('/history')) data = []
       else if (url.includes('/tenants?')) data = { items: [], total: 0 }
+      else if (url.endsWith('/billing/plans')) data = []
       else if (url.endsWith('/gym/branches') || url.endsWith('/gym/sync')) data = []
       else if (url.endsWith('/users')) return reject(403)
       else if (!url.endsWith('/logout')) throw Error('Unexpected route')
@@ -240,6 +241,15 @@ export function portalTests(path: PortalPath) {
       expect(await screen.findByText('No registered installations')).toBeVisible()
       expect(screen.queryByText('Sync now')).toBeNull()
     })
+  it('restricts commercial plan administration', async () => {
+    if (platform) user.permissions.push('billing.view')
+    location.hash = platform ? '#/plans' : '#/subscription'
+    ui()
+    await signIn()
+    if (platform) expect(await screen.findByText('No plans published')).toBeVisible()
+    else expect(document.querySelector('a[href="#/subscription"]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Create plan' })).toBeNull()
+  })
   it('never offers offline production authentication', async () => {
     render(<Portal path="/api/v1/auth" local />)
     await waitFor(() => expect(screen.getByText(/Offline sign-in is disabled/)).toBeVisible())

@@ -176,8 +176,77 @@ button.org-row:hover {
     grid-template-columns: 1fr;
   }
 }
-.sync-center .org-fields b {display:block;font-size:.93rem;margin-top:5px;color:var(--text)}
-.sync-center .org-fields {color:var(--muted);font-size:.86rem}
-.sync-center .org-stats {background:var(--raised);border-radius:var(--radius);padding:20px}
-.sync-center .card {gap:10px}
-.sync-center h2,.sync-center .card p {margin:6px 0}
+.sync-center .org-fields b {
+  display: block;
+  font-size: 0.93rem;
+  margin-top: 5px;
+  color: var(--text);
+}
+.sync-center .org-fields {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.sync-center .org-stats {
+  background: var(--raised);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+.sync-center .card {
+  gap: 10px;
+}
+.sync-center h2,
+.sync-center .card p {
+  margin: 6px 0;
+}
+.commercial label,
+.bill {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.commercial summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 12px 0;
+}
+.commercial input:not([type='checkbox']),
+.commercial select {
+  font: inherit;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  min-height: 46px;
+  width: 100%;
+  min-width: 0;
+}
+.bill {
+  border-top: 1px solid currentColor;
+  padding-block: 18px;
+}
+.bill-review {
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media print {
+  body:has(.printing) * {
+    visibility: hidden;
+  }
+  body .printing,
+  body .printing * {
+    visibility: visible;
+  }
+  body .printing {
+    position: absolute;
+    inset: 0;
+    color: black;
+    background: white;
+  }
+  body .printing button,
+  body .printing details {
+    display: none;
+  }
+}
