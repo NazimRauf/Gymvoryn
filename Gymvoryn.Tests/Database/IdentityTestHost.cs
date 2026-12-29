@@ -43,7 +43,7 @@ internal sealed class IdentityTestHost : IAsyncDisposable
         Client.BaseAddress = new Uri("https://localhost");
     }
 
-    internal static async Task<IdentityTestHost> Start(bool local = false, IInstallationVerifier? verifier = null, PostgresFixture? platformFixture = null, ILicenseKey? signer = null)
+    internal static async Task<IdentityTestHost> Start(bool local = false, IInstallationVerifier? verifier = null, PostgresFixture? platformFixture = null, ILicenseKey? signer = null, IOfflineStaffVerifier? staffVerifier = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
@@ -65,6 +65,7 @@ internal sealed class IdentityTestHost : IAsyncDisposable
         var clock = platformFixture?.ConsoleTime ?? new ManualTime();
         builder.Services.AddSingleton<TimeProvider>(clock);
         if (verifier != null) builder.Services.AddSingleton(verifier);
+        if (staffVerifier != null) builder.Services.AddSingleton(staffVerifier);
         var app = builder.Build();
         app.MapOpenApi();
         app.UseGymIdentity(local);

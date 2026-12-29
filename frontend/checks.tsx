@@ -77,6 +77,17 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/history')) data = []
       else if (url.includes('/tenants?')) data = { items: [], total: 0 }
       else if (url.endsWith('/billing/plans')) data = []
+      else if (url.includes('/gym/finance/operations?'))
+        data = {
+          today: '2026-12-29',
+          version: 0,
+          accounts: [],
+          categories: [],
+          registers: [],
+          missing: [],
+          items: [],
+          total: 0,
+        }
       else if (url.includes('/gym/finance?'))
         data = { people: [], invoices: [], payments: [], history: [], metrics: [], more: false, version: 0 }
       else if (url.includes('/gym/memberships?'))
@@ -290,6 +301,17 @@ export function portalTests(path: PortalPath) {
       expect(await screen.findByText('No financial entries')).toBeVisible()
       expect(screen.queryByText('Export finance page')).toBeNull()
       expect(calls.some((c) => c.includes('finance?branch=' + user.branches[0]))).toBe(true)
+    })
+  if (!platform)
+    it('limits expense readers to the assigned activity without posting or exports', async () => {
+      user.permissions.push('expenses.view')
+      user.branches = [crypto.randomUUID()]
+      location.hash = '#/expenses'
+      ui()
+      await signIn()
+      expect(await screen.findByText('No matching activity on this page', {}, { timeout: 4000 })).toBeVisible()
+      expect(screen.queryByText('Save expense draft')).toBeNull()
+      expect(screen.queryByText('Export ledger CSV')).toBeNull()
     })
   it('restricts license management to authorized roles', async () => {
     location.hash = '#/licenses'

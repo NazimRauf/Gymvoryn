@@ -74,6 +74,8 @@ public sealed partial class PostgresTests
         await replica.Tick(cloud.Members, default);
         Assert.Null((await replica.Read(default)).Term);
         Assert.True((await replica.Read(default)).TermPosition > 0);
+        var account=new BranchCommand(Guid.NewGuid(),b,0,"account",Code:"SAFE",Name:"Safe",Kind:"Cash");
+        await h.Post<FinancialEvent>(Gym+"/gym/finance/operations",account);
         var renewal = term with { Operation = Guid.NewGuid(), Expected = 1, Action = "renew", Start = start.AddMonths(1) };
         var responses = await Task.WhenAll(h.Client.PostAsJsonAsync(url + "hips", renewal), h.Client.PostAsJsonAsync(url + "hips", renewal with { Operation = Guid.NewGuid() }));
         Assert.Single(responses, x => x.IsSuccessStatusCode);
@@ -86,9 +88,10 @@ public sealed partial class PostgresTests
         var imported = await Protocol.Run(runtime, binding, true, async (db, ct) => await MemberApi.Events(new IdentityWork(db, t, Guid.NewGuid(), ct), b).CountAsync(ct), default);
         Assert.Equal(3, imported);
         var importedFees = await Protocol.Run(runtime, binding, true, async (db, ct) => await MemberApi.Fees(new IdentityWork(db, t, Guid.NewGuid(), ct), b).ToArrayAsync(ct), default);
-        Assert.Equal(2, importedFees.Length);
+        Assert.Equal(3, importedFees.Length);
+        Assert.Equal("SAFE",importedFees[1].Decode().Entry!.Code);
         Assert.Equal(110m, importedFees[0].Decode().Command.Amount);
-        Assert.Equal(100m, importedFees[1].Decode().Command.Amount);
+        Assert.Equal(100m, importedFees[2].Decode().Command.Amount);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await h.Client.GetAsync(url + "hips?branch=" + Guid.NewGuid())).StatusCode);
         await using var unrelated = Create(await NewGym());
         await unrelated.ExecuteAsync(async ct => Assert.Empty(await unrelated.Database.SqlQueryRaw<Guid>("SELECT operation FROM public.membership_events").ToArrayAsync(ct)));

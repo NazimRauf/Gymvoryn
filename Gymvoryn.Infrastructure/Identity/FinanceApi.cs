@@ -20,14 +20,15 @@ internal static partial class MemberApi
     internal static async Task InsertFee(IdentityWork w, FinancialEvent e, long? revision = null)
     {
         var c = e.Command;
+        Guid? owner = e.Entry == null ? c.Member : null;
         var json = JsonSerializer.Serialize(e, Json);
         if (revision == null) await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
  INSERT INTO public.member_finance(tenant,branch,operation,member,version,period,source,reference,business_day,currency,amount,data)
- VALUES({w.Scope},{c.Branch},{c.Operation},{c.Member},{e.Version},{e.Period},{c.Source},{c.Reference},{e.Day},{c.Currency},{c.Amount},{json}::jsonb)
+ VALUES({w.Scope},{c.Branch},{c.Operation},{owner},{e.Version},{e.Period},{c.Source},{c.Reference},{e.Day},{c.Currency},{c.Amount},{json}::jsonb)
  """, w.Ct);
         else await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
  INSERT INTO public.member_finance(tenant,branch,operation,member,version,period,source,reference,business_day,currency,amount,data,revision)
- VALUES({w.Scope},{c.Branch},{c.Operation},{c.Member},{e.Version},{e.Period},{c.Source},{c.Reference},{e.Day},{c.Currency},{c.Amount},{json}::jsonb,{revision})
+ VALUES({w.Scope},{c.Branch},{c.Operation},{owner},{e.Version},{e.Period},{c.Source},{c.Reference},{e.Day},{c.Currency},{c.Amount},{json}::jsonb,{revision})
  """, w.Ct);
     }
     internal static async Task<Dictionary<Guid, InvoiceBalance>> Settled(IdentityWork w, Guid branch, Guid member, DateOnly today)
@@ -36,23 +37,26 @@ internal static partial class MemberApi
         return book.Invoices(today).Where(i => i.Document.Period.HasValue).ToDictionary(i => i.Document.Period!.Value);
     }
     private static Task LockFees(IdentityWork w) => w.Db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({w.Scope.ToString()},913))", w.Ct);
-    private static async Task BillTerm(IdentityWork w, TermEvent assignment, DateOnly day)
+    private static async Task BillTerm(IdentityWork w, TermEvent assignment, DateOnly day, string? recoveryDigest = null)
     {
         await LockFees(w);
         var term = assignment.Term!;
         var member = assignment.Member!.Value;
-        var history = (await History(w, assignment.Branch)).Where(x => x.Command.Member == member).ToArray();
+        var branchRows = await History(w, assignment.Branch);
+        if (new BranchBook(branchRows).Locked(day)) throw new PeriodClosed();
+        var history = branchRows.Where(x => x.Command.Member == member).ToArray();
         var input = new FeeCommand(term.Id, assignment.Branch, member, history.Length, "invoice", term.Plan.Currency,
-        Lines: [new(term.Plan.Name, term.Plan.Price), new("Admission", term.Joining)], Discount: term.Discount, Due: term.Start.AddDays(term.Plan.Settlement?.DueDays ?? 0),
+        Lines: [new(term.Plan.Name, term.Plan.Price), new("Admission", term.Joining)], Discount: term.Discount, Due: recoveryDigest == null ? term.Start.AddDays(term.Plan.Settlement?.DueDays ?? 0) : day,
         Reason: "Approved membership terms");
         FinancialEvent result;
-        try { result = new MemberLedger(history).Post(w.Scope, assignment.Actor, assignment.At, day, input, Hash(input), term); }
+        try { result = new MemberLedger(history).Post(w.Scope, assignment.Actor, assignment.At, day, input, recoveryDigest ?? Hash(input), term); }
         catch (Gymvoryn.Domain.Common.BusinessRuleException ex) { throw new InvalidOperationException("Billing transaction aborted", ex); }
         await InsertFee(w, result);
         w.Record("finance.invoice", term.Id);
     }
     private static void MapFinance(WebApplication app)
     {
+        MapBook(app);
         var root = app.MapGroup("/api/v1/gym/finance").WithMetadata(new Realm(false)).RequireAuthorization("finance.view");
         root.MapPost("", (FeeCommand input, IdentityStore store, RequestIdentity identity, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         Run(store, identity, clock, true, async (w, p, branches) =>
@@ -73,6 +77,7 @@ internal static partial class MemberApi
             var day = DateOnly.FromDateTime(await LocalTime(w, now));
             var result = new MemberLedger(history).Post(w.Scope, p.UserId, now, day, input, digest, postCash: config.GetValue<bool>("GymFinance:CashPosting") && p.Permissions.Contains("finance.approve"));
             if (input.Action == "invoice" && result.Command.Discount > config.GetValue<decimal>("GymFinance:DiscountApprovalThreshold", 0) && !p.Permissions.Contains("finance.approve")) throw new AccessDenied();
+            result = new BranchBook(await History(w, input.Branch)).LinkMember(result);
             await InsertFee(w, result);
             w.Record("finance." + input.Action, input.Operation);
             return result;
@@ -85,7 +90,7 @@ internal static partial class MemberApi
             var index = page ?? 1;
             if (index is < 1 or > 50000 || search?.Length > 80 || method?.Length > 20 || from > to) throw new InvalidInput();
             var today = DateOnly.FromDateTime(await LocalTime(w, clock.GetUtcNow()));
-            var all = await History(w, branch);
+            var all = (await History(w, branch)).Where(x => x.Entry == null).ToArray();
             var rows = await Rows(w).Where(x => x.Branch == branch).ToArrayAsync(ct);
             var names = rows.Select(x => x.Decode()).Where(x => member == null || x.Id == member).Where(x => string.IsNullOrWhiteSpace(search) ||
      x.Number.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Profile.Name.Contains(search, StringComparison.OrdinalIgnoreCase))

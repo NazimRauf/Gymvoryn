@@ -154,7 +154,18 @@ internal sealed partial class IdentityService(IdentityStore store, Credentials c
             if (session is null || session.Revoked || session.Expires <= Now || session.Deadline <= Now)
                 throw new AuthDenied();
             var user = await w.Accounts.SingleAsync(x => x.Id == session.UserId, ct);
-            if (user.Stamp != session.Stamp || !await Eligible(w, user)) throw new AuthDenied();
+            if (user.Stamp != session.Stamp || !await Eligible(w, user))
+            {
+                if (store.Local)
+                {
+                    // AuthDenied clears tracked changes. Persist revocation in the same denial transaction.
+                    await w.Db.Set<AccessSession>().Where(x => x.ScopeId == w.Scope &&
+                        x.UserId == user.Id && x.Stamp == session.Stamp && !x.Revoked)
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.Revoked, true), ct);
+                    w.Actor = user.Id;
+                }
+                throw new AuthDenied();
+            }
             w.Actor = user.Id;
             return await action(w, user, session);
         }, ct);

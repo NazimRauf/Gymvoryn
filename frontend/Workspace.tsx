@@ -69,6 +69,8 @@ import {
 } from './ui'
 
 import Billing, { Commercial } from './Billing'
+import { lazy, Suspense } from 'react'
+const Operations = lazy(() => import('./Operations'))
 import Finance from './Finance'
 import Memberships from './Memberships'
 import Members, { MemberStats } from './Members'
@@ -543,14 +545,40 @@ export default function Workspace({
       )}
       {overview}
     </>
+  ) : page === 'expenses' && !session.platform && !session.local ? (
+    <Suspense fallback={<p>Loading operations…</p>}>
+      <Operations
+        key={selected}
+        session={session}
+        actor={user.userId}
+        expenses
+        branch={selected ?? ''}
+        name={activeBranch?.name ?? selected ?? ''}
+        permissions={user.permissions}
+      />
+    </Suspense>
   ) : page === 'finance' && !session.platform && !session.local ? (
-    <Finance
-      key={selected}
-      session={session}
-      branch={selected ?? ''}
-      branchName={activeBranch?.name ?? selected ?? ''}
-      permissions={user.permissions}
-    />
+    <>
+      <Finance
+        key={selected}
+        session={session}
+        branch={selected ?? ''}
+        branchName={activeBranch?.name ?? selected ?? ''}
+        permissions={user.permissions}
+      />
+      {user.permissions.some((x) => ['finance.open', 'finance.accounts', 'finance.reports'].includes(x)) && (
+        <Suspense fallback={<p>Loading operations…</p>}>
+          <Operations
+            key={selected}
+            session={session}
+            actor={user.userId}
+            branch={selected ?? ''}
+            name={activeBranch?.name ?? selected ?? ''}
+            permissions={user.permissions}
+          />
+        </Suspense>
+      )}
+    </>
   ) : page === 'memberships' && !session.platform && !session.local ? (
     <Memberships
       key={selected}
@@ -628,6 +656,7 @@ export default function Workspace({
                 'subscriptions',
                 'payments',
                 'subscription',
+                'expenses',
                 'finance',
                 'memberships',
                 'members',

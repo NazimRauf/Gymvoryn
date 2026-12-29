@@ -168,7 +168,9 @@ export default function Finance({
     wait(true)
     try {
       await session.organization(base, review.body)
-      await Promise.all(['finance', 'terms'].map((key) => client.invalidateQueries({ queryKey: [key] })))
+      await Promise.all(
+        ['finance', 'operations', 'terms'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+      )
       ask(undefined)
       change('Statement')
       note('Entry recorded. Check verification status before issuing a receipt.')

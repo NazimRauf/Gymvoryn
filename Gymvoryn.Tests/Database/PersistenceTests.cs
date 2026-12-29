@@ -26,16 +26,17 @@ public sealed class PersistenceTests
     {
         using GymContext db = local ? new LocalFactory().CreateDbContext([]) : new CloudFactory().CreateDbContext([]);
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(local ? 8 : 10, db.Database.GetMigrations().Count());
+        Assert.Equal(local ? 9 : 11, db.Database.GetMigrations().Count());
         Assert.EndsWith(local ? "_IdentityLocal" : "_IdentityCloud", db.Database.GetMigrations().ElementAt(1));
         if (!local) Assert.EndsWith("_Onboarding", db.Database.GetMigrations().ElementAt(2));
-        Assert.EndsWith(local ? "_LocalActivation" : "_Activation", db.Database.GetMigrations().SkipLast(local ? 5 : 6).Last());
+        Assert.EndsWith(local ? "_LocalActivation" : "_Activation", db.Database.GetMigrations().SkipLast(local ? 6 : 7).Last());
         Assert.EndsWith(local ? "_LocalSync" : "_CloudSync", db.Database.GetMigrations().ElementAt(local ? 3 : 4));
         if (!local) Assert.EndsWith("_Billing", db.Database.GetMigrations().ElementAt(5));
-        Assert.EndsWith(local ? "_LocalLicenses" : "_CloudLicenses", db.Database.GetMigrations().SkipLast(3).Last());
-        Assert.EndsWith(local ? "_LocalMembers" : "_CloudMembers",db.Database.GetMigrations().SkipLast(2).Last());
-        Assert.EndsWith(local ? "_LocalMemberships" : "_CloudMemberships",db.Database.GetMigrations().SkipLast(1).Last());
-        Assert.EndsWith(local ? "_LocalMemberFinance" : "_CloudMemberFinance",db.Database.GetMigrations().Last());
+        Assert.EndsWith(local ? "_LocalLicenses" : "_CloudLicenses", db.Database.GetMigrations().SkipLast(4).Last());
+        Assert.EndsWith(local ? "_LocalMembers" : "_CloudMembers",db.Database.GetMigrations().SkipLast(3).Last());
+        Assert.EndsWith(local ? "_LocalMemberships" : "_CloudMemberships",db.Database.GetMigrations().SkipLast(2).Last());
+        Assert.EndsWith(local ? "_LocalMemberFinance" : "_CloudMemberFinance",db.Database.GetMigrations().SkipLast(1).Last());
+        Assert.EndsWith(local ? "_LocalBranchFinance" : "_CloudBranchFinance",db.Database.GetMigrations().Last());
         var sql = db.GetService<IMigrator>().GenerateScript();
         Assert.Contains(local ? "__LocalHistory" : "__CloudHistory", sql);
         Assert.Equal(local, sql.Contains("CREATE TABLE public.local_binding"));

@@ -407,6 +407,82 @@ try {
     await desktop()
     await feeClick('Payments')
     assert.equal(await fees.getByRole('button', { name: /Receipt / }).count(), 1)
+    await visit('expenses')
+    const op = page.locator('.operations')
+    const choose = async (title) => {
+      phase = 'branch ' + title
+      await op.getByRole('button', { name: title, exact: true }).click()
+    }
+    const fill = async (label, value) => op.getByLabel(label, { exact: true }).first().fill(value)
+    const commit = async (label) => {
+      await choose(label)
+      await click('Confirm transaction')
+      await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    }
+    const capture = async (label) => {
+      await inspect('operations-' + label)
+      await desktop()
+    }
+    await choose('Accounts')
+    await fill('Account code', 'DESK')
+    await fill('Account name', 'Reception cash')
+    await commit('Create account')
+    await fill('Opening balance', '500')
+    await fill('Reason or details', 'Initial count')
+    await commit('Post opening')
+    await fill('Account code', 'BANK')
+    await fill('Account name', 'Branch bank')
+    await op.getByLabel('Account type').selectOption('Bank')
+    await commit('Create account')
+    await capture('accounts')
+    await choose('Registers')
+    await fill('Register code', 'FRONT')
+    await fill('Register name', 'Front desk')
+    await commit('Create register')
+    await fill('Opening count', '500')
+    await capture('opening')
+    await commit('Open register')
+    await choose('Expenses')
+    await op.locator('input[name=code]').first().fill('RENT')
+    await fill('Category name', 'Rent')
+    await commit('Create category')
+    await fill('Direct posting ceiling', '100')
+    await fill('Reason or details', 'Approved petty cash limit')
+    await commit('Set approval policy')
+    const expense = async (kind, n) => {
+      const f = op.locator('[data-action=' + kind + ']')
+      await f.locator('[name=amount]').fill(n)
+      await f.locator('[name=description]').fill('Room hire')
+      await f.locator('[name=payee]').fill('Example venue')
+    }
+    await expense('draft', '200')
+    await commit('Save expense draft')
+    await capture('expenses')
+    await commit('Submit expense')
+    await op.getByText(/Pending approval ·/).waitFor()
+    await capture('approval')
+    await op.getByText('Direct posting', { exact: true }).click()
+    await expense('direct', '50')
+    await commit('Record direct')
+    await choose('Transfers')
+    await op.locator('select[name=destination]').selectOption('BANK')
+    await fill('Amount', '100')
+    await fill('Transfer reference', 'TX-ONE')
+    await capture('transfer')
+    await commit('Transfer funds')
+    await choose('Registers')
+    await op.getByText(/Expected 350.00/).waitFor()
+    await fill('Closing count', '345')
+    await fill('Count notes', 'Counted twice')
+    await capture('closing')
+    await commit('Close register')
+    await choose('Reconciliation')
+    await op.getByText('Unresolved discrepancy').waitFor()
+    await capture('reconciliation')
+    await choose('Reports')
+    await capture('reports')
+    await choose('Overview')
+    await capture('dashboard')
     await desktop()
   }
   phase = 'logout'
@@ -434,7 +510,7 @@ try {
       failures,
       reason: error.name,
       control:
-        phase.includes('sign out') || phase === 'organization'
+        phase.includes('sign out') || phase === 'organization' || phase.startsWith('branch ')
           ? error.message.split('\n')[0].slice(0, 120)
           : undefined,
     }),

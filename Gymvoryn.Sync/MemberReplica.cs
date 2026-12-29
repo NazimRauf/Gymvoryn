@@ -164,7 +164,7 @@ internal sealed class MemberReplica(string connection, Lease lease, IReadOnlyDic
                     var e = row.Decode();
                     var c = e.Command;
                     if (e.Tenant != scope.Tenant || c.Branch != scope.Branch || row.Revision <= cursor || e.Journal.Sum(j => j.Debit) != e.Journal.Sum(j => j.Credit)) throw new LicenseDenied();
-                    if (!await MemberApi.Rows(w).AnyAsync(x => x.Id == c.Member && x.Branch == scope.Branch, ct)) break;
+                    if (e.Entry==null&&!await MemberApi.Rows(w).AnyAsync(x => x.Id == c.Member && x.Branch == scope.Branch, ct)) break;
                     if (e.Period is { } period && !await w.Db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT FROM public.membership_events WHERE operation={period} AND member={c.Member}) AS \"Value\"").SingleAsync(ct)) break;
                     var prior = await w.Db.Database.SqlQuery<string>($"SELECT data::text AS \"Value\" FROM public.member_finance WHERE operation={c.Operation} AND revision={row.Revision}").SingleOrDefaultAsync(ct);
                     if (prior == null) await MemberApi.InsertFee(w, e, row.Revision);

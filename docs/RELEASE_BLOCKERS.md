@@ -1,6 +1,9 @@
 ﻿# Release blockers
 
-## Open after Phase 9A
+## Open after Phase 9B
+
+- Mandatory financial conflict recovery remains open. Keep disconnected spending, transfers, refunds and cash intake disabled pending signed staff authority, per-register reservations, protected pending queues, late-period quarantine and tested reconnect reconciliation. Branch replication does not confer write authority.
+- Qualify drawer assignment, late verification, discrepancy review, closed-period recovery and historical obligation imports with operators. Test larger ledgers, outage recovery and physical voucher printers. No cross-branch transfer clearing or external bank reconciliation.
 
 - Production offline human authentication stays disabled. A trusted runtime enrollment host, approved local identity lifecycle and end-to-end session tests through disconnect, re-enrollment, changed permissions and revocation remain required. Signed receptionist provisioning checks installation and lease bounds. Session validation checks the current verified grant, branch, account stamp and generation. A denied exchange clears the cached grant. Disconnected sites cannot learn immediate remote changes. The local schema excludes managers and the legacy trainer test path must never be exposed as a production workaround.
 - Membership replication needs an authorized operator conflict interface, recovery for stuck requests after staff changes and extended multi-page outage tests. No current signed role may upload renewal or freeze commands. Keep the opt-in worker under controlled testing.

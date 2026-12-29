@@ -130,7 +130,7 @@ public static class IdentityHosting
                     MissingGym => 404,
                     AuthDenied => 401,
                     Gymvoryn.Licensing.LicenseDenied or AccessDenied or Application.Exceptions.ForbiddenException or Application.Exceptions.MissingTenantException => 403,
-                    PostgresException { SqlState: "23505" } or DbUpdateConcurrencyException or DbUpdateException { InnerException: PostgresException { SqlState: "23505" } } => 409,
+                    PostgresException { SqlState: "23505" } or PeriodClosed or DbUpdateConcurrencyException or DbUpdateException { InnerException: PostgresException { SqlState: "23505" } } => 409,
                     NpgsqlException or DbUpdateException => 503,
                     _ => 500
                 };

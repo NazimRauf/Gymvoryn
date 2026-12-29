@@ -9,7 +9,9 @@ public sealed record FeeCommand(Guid Operation, Guid Branch, Guid Member, int Ex
  DateOnly? Due = null, string? Reason = null);
 public sealed record JournalEntry(string Account, decimal Debit, decimal Credit);
 public sealed record FinancialEvent(Guid Tenant, Guid Actor, DateTimeOffset At, DateOnly Day, int Version,
- FeeCommand Command, string Digest, JournalEntry[] Journal, Guid? Period = null, DateOnly? Start = null, DateOnly? End = null)
+ FeeCommand Command, string Digest, JournalEntry[] Journal, Guid? Period = null, DateOnly? Start = null, DateOnly? End = null,
+ [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] BranchEntry? Entry=null,
+ [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Guid? CashSession=null)
 {
     public string Number => (Command.Action == "invoice" ? "INV-" : Command.Action == "payment" ? "RCT-" : "TX-") + Command.Operation.ToString("N").ToUpperInvariant();
 }

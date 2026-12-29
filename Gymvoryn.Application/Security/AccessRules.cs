@@ -14,8 +14,8 @@ public static class AccessRules
         ["attendance"] = "view create update export",
         ["installations"] = "view configure",
         ["devices"] = "view configure",
-        ["finance"] = "view create approve export collect verify discount refund reverse statement reconcile",
-        ["expenses"] = "view create update approve export",
+        ["finance"] = "view create approve export collect verify discount refund reverse statement reconcile accounts configure income transfer open close variance period reopen reports",
+        ["expenses"] = "view create update approve export post reverse",
         ["reports"] = "view export",
         ["billing"] = "view configure approve",
         ["licensing"] = "view configure",
@@ -49,9 +49,9 @@ public static class AccessRules
         "GymOwner" => Permissions.Where(p => p.Split('.')[0] is not ("tenants" or "installations" or "billing" or "licensing")).ToArray(),
         "Manager" => ["dashboard.view","branches.view","members.view","members.create","members.update",
             "memberships.view","memberships.create","attendance.view","attendance.create","reports.view","expenses.view"],
-        "Receptionist" => ["finance.view","finance.collect","dashboard.view","branches.view","members.view","members.create","attendance.view","attendance.create"],
+        "Receptionist" => ["finance.open","finance.close","finance.view","finance.collect","dashboard.view","branches.view","members.view","members.create","attendance.view","attendance.create"],
         "Trainer" => ["dashboard.view","branches.view","attendance.view","members.view"],
-        "Accountant" => ["dashboard.view","branches.view","finance.view","finance.verify","finance.statement","finance.reconcile","finance.export","expenses.view","expenses.create","reports.view"],
+        "Accountant" => ["finance.accounts","finance.reports","finance.variance","expenses.approve","expenses.post","dashboard.view","branches.view","finance.view","finance.verify","finance.statement","finance.reconcile","finance.export","expenses.view","expenses.create","reports.view"],
         _ => []
     };
 }
