@@ -33,6 +33,7 @@ internal sealed class Transport(HttpClient client, Binding scope, ECDsa key)
         return reply;
     }
 
+    internal Task<MemberPage> Members(MemberRequest input,CancellationToken ct)=>Exchange<MemberPage>("members",JsonSerializer.SerializeToUtf8Bytes(input,Protocol.Json),ct);
     internal Task<SignedResponse> Refresh(CancellationToken ct) => Exchange<SignedResponse>("license", "{}"u8.ToArray(), ct);
 
     private async Task<T> Exchange<T>(string purpose, byte[] bytes, CancellationToken ct) where T : class

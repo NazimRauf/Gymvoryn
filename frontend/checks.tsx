@@ -76,6 +76,7 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/history')) data = []
       else if (url.includes('/tenants?')) data = { items: [], total: 0 }
       else if (url.endsWith('/billing/plans')) data = []
+      else if (url.includes('/gym/members?')) data = { items: [], total: 0 }
       else if (url.endsWith('/gym/branches') || url.endsWith('/gym/sync')) data = []
       else if (url.endsWith('/users')) return reject(403)
       else if (!url.endsWith('/logout')) throw Error('Unexpected route')
@@ -240,6 +241,15 @@ export function portalTests(path: PortalPath) {
       await signIn()
       expect(await screen.findByText('No registered installations')).toBeVisible()
       expect(screen.queryByText('Sync now')).toBeNull()
+    })
+  if (!platform)
+    it('limits the member directory to assigned permissions', async () => {
+      user.permissions.push('members.view')
+      location.hash = '#/members'
+      ui()
+      await signIn()
+      expect(await screen.findByText('No matching members')).toBeVisible()
+      expect(screen.queryByText('Add member')).toBeNull()
     })
   it('restricts license management to authorized roles', async () => {
     location.hash = '#/licenses'

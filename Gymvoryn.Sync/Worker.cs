@@ -82,11 +82,15 @@ internal sealed class SyncWorker(IConfiguration config, OfflineLicenses licensin
         var identity = new Gymvoryn.Licensing.LicenseScope(scope.Tenant, scope.Installation, scope.Branch, scope.Generation,
             Gymvoryn.Licensing.CommercialSignature.Thumbprint(pub));
         if (licensing != null) await licensing.Poll(connection, identity, transport, ct);
-        try { return await new Cycle(connection, scope, transport.Send).Tick(ct); }
+        var complete=false;
+        try { complete=await new Cycle(connection, scope, transport.Send).Tick(ct); }
         catch (HttpRequestException ex) when (licensing != null && ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized)
         {
             await licensing.Deny(connection, identity, ct);
             throw;
         }
+        if(licensing?.MembersEnabled==true&&await licensing.Check(connection,identity,ct) is {} leaseGrant&&leaseGrant.Features.Contains("members"))
+            await new MemberReplica(connection,leaseGrant,licensing.Pins(),TimeProvider.System).Tick(transport.Members,ct);
+        return complete;
     }
 }

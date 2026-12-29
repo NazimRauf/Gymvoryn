@@ -289,6 +289,36 @@ try {
       .screenshot({ path: dir + '/license-warning.png' })
   }
   await desktop()
+  if (!platform) {
+    await visit('members')
+    await page.getByText('No matching members').waitFor()
+    await inspect('member-directory')
+    await desktop()
+    await click('Add member')
+    phase = 'registration'
+    await page.locator('main input[name=name]').fill('Alex Example')
+    await page.locator('main input[name=phone]').fill('+923001234567')
+    await page.locator('main input[name=adult]').check()
+    await inspect('member-registration')
+    await desktop()
+    await click('Review changes')
+    await click('Confirm member change')
+    phase = 'profile'
+    await page.getByText('Activity and status history').waitFor()
+    await inspect('member-profile')
+    await desktop()
+    await click('Identification card')
+    await page.locator('.printing').waitFor()
+    assert.ok(!(await page.locator('.printing').innerText()).includes('3001234567'))
+    await inspect('member-card')
+    await visit('dashboard')
+    await page
+      .getByText(/Alex Example/)
+      .first()
+      .waitFor()
+    await inspect('member-dashboard')
+    await desktop()
+  }
   phase = 'logout'
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
   await click('Profile menu')

@@ -1,4 +1,5 @@
 ﻿using Gymvoryn.Application.Security;
+using Gymvoryn.Licensing;
 using Gymvoryn.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,13 +9,26 @@ namespace Gymvoryn.Infrastructure.Identity;
 internal sealed class OfflineProvisioning(IdentityStore setup, Credentials passwords, TimeProvider clock,
     IInstallationVerifier verifier)
 {
+    // Input lease must come from the protected installation license verifier.
+    internal async Task ProvisionAuthorized(SignedStaffGrant authorization, Lease verifiedLease,
+        IReadOnlyDictionary<string, string> trustedPins, string login, string name, string localPassword, CancellationToken ct)
+    {
+        var grant = authorization.Verify(verifiedLease, trustedPins, clock.GetUtcNow());
+        await Provision(grant.User, login, name, grant.Role, localPassword, grant.Until, ct, grant.Scope);
+    }
+
     internal async Task Provision(Guid userId, string login, string name, string role, string localPassword,
-        DateTimeOffset until, CancellationToken ct)
+        DateTimeOffset until, CancellationToken ct) => await Provision(userId, login, name, role, localPassword, until, ct, null);
+
+    private async Task Provision(Guid userId, string login, string name, string role, string localPassword,
+        DateTimeOffset until, CancellationToken ct, LicenseScope? scope)
     {
         var proof = await verifier.VerifyAsync(ct);
         var now = clock.GetUtcNow();
         if (!setup.Local || proof is null || proof.TenantId == Guid.Empty || userId == Guid.Empty ||
-            role is not ("Receptionist" or "Trainer") || until <= now || until > now.AddHours(24) ||
+            (scope == null ? role is not ("Receptionist" or "Trainer") :
+                scope.Tenant != proof.TenantId || scope.Installation != proof.InstallationId ||
+                scope.Branch != proof.BranchId || scope.Generation != proof.CredentialVersion) || until <= now || until > now.AddHours(24) ||
             until > proof.ExpiresUtc) throw new AccessDenied();
         await setup.Run(proof.TenantId, Guid.NewGuid(), async w =>
         {

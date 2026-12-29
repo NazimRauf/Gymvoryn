@@ -84,7 +84,7 @@ internal sealed partial class IdentityService
                         AND invitation={Credentials.Digest(input.Code)}) AS "Value"
                     """).SingleAsync(ct)) throw new InstallationError("invalid-code");
         }
-        else if (input.Purpose is not ("health" or "snapshot" or "sync" or "license") || row.Status != InstallationStatus.Active ||
+        else if (input.Purpose is not ("health" or "snapshot" or "sync" or "license" or "members") || row.Status != InstallationStatus.Active ||
             row.PublicKey != input.PublicKey || row.ValidUntil is null || row.ValidUntil <= Now) throw new AuthDenied();
         var nonce = Credentials.Random();
         await w.Db.Database.ExecuteSqlInterpolatedAsync($"""

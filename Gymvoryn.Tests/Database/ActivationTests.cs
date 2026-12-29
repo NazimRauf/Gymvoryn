@@ -18,9 +18,9 @@ public sealed partial class PostgresTests
 {
     private const string MachineRoot = "/api/v1/installation/";
 
-    private static async Task<string> SetupTarget(bool browser, bool sync=false,bool report=false)
+    private static async Task<string> SetupTarget(bool browser, bool sync=false,bool report=false,bool members=false)
     {
-        var name = report ? "gymvoryn_report_test" : sync ? "gymvoryn_sync_test" : browser ? "gymvoryn_wizard_test" : "gymvoryn_setup_test";
+        var name = members ? "gymvoryn_members_test" : report ? "gymvoryn_report_test" : sync ? "gymvoryn_sync_test" : browser ? "gymvoryn_wizard_test" : "gymvoryn_setup_test";
         string Select(string purpose) => new NpgsqlConnectionStringBuilder(Connection(true, purpose)) { Database = name }.ConnectionString;
         var options = new DbContextOptionsBuilder<LocalDbContext>();
         StoreOptions.Configure(options, Select("MIGRATOR"), true);

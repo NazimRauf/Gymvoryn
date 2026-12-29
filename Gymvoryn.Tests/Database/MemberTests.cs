@@ -1,0 +1,140 @@
+﻿using Gymvoryn.Infrastructure.Identity;
+using Gymvoryn.Domain.Members;
+using Gymvoryn.Sync;
+using Gymvoryn.Licensing;
+using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using System.Net.Http.Json;
+using static Gymvoryn.Tests.Database.PostgresFixture;
+using static Gymvoryn.Tests.Database.IdentityTestHost;
+namespace Gymvoryn.Tests.Database;
+
+public sealed partial class PostgresTests
+{
+    private static MemberEdit MemberRegistration(Guid branch) => new(Guid.NewGuid(), Guid.NewGuid(), branch, 0, "create",
+    new("Synthetic Athlete", new("03000000000", null, null, null), AdultConfirmed: true), Status: MemberStatus.Active);
+    [PostgresFact]
+    public async Task MemberOfflineRoundtrip()
+    {
+        using var signer = new TemporarySigner();
+        await using var admin = await Start(platformFixture: fixture, signer: signer);
+        var (path, t, b) = await ActivationAdmin(admin);
+        var desk = await admin.Post<Handoff>(path, new NewMachine(b, "Members desk"));
+        admin.Bearer(null);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var proof = await admin.Post<Challenge>(MachineRoot + "challenge", new ChallengeRequest(t, desk.Id, CommercialSignature.Public(key), "activate", desk.Code!.Split('.')[2]));
+        var snapshot = await admin.Post<Snapshot>(MachineRoot + "activate", Sign(proof, key));
+        await LocalActivation.Bind(await SetupTarget(false, members: true), snapshot, "Synthetic", default);
+        await admin.LoginAs(fixture.ConsoleRoot!);
+        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff"], Members = 2 });
+        await admin.Post<Gymvoryn.Billing.Statement>(Platform + "/billing/accounts/" + t, new Gymvoryn.Billing.Command("trial", Guid.NewGuid(), 0, Monthly() with { Code = "OFFLINE" }));
+        var route = Platform + "/licenses/" + t;
+        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff"])));
+        await admin.Post<object>(route, new LicenseControl(1, "approve", desk.Id));
+        admin.Bearer(null);
+        var binding = new Binding(t, desk.Id, b, snapshot.Version);
+        var cloud = new Transport(admin.Client, binding, key);
+        var signed = await cloud.Refresh(default);
+        using var pubKey = signer.Open();
+        var pub = CommercialSignature.Public(pubKey);
+        var pins = new Dictionary<string, string> { { CommercialSignature.Thumbprint(pub), pub } };
+        var lease = CommercialSignature.Verify(signed.Token, pins, new(t, desk.Id, b, snapshot.Version, CommercialSignature.Thumbprint(snapshot.PublicKey)), admin.Clock.Value, 0, DateTimeOffset.MinValue);
+        await using var h = await Start();
+        var owner = await h.Owner(t);
+        var session = await h.LoginAs(owner);
+        var login = Credentials.Random();
+        var invite = await h.Post<Invitation>(Gym + "/users", new Invite(login, "Test staff", "Manager"));
+        var staff = await h.Activate(t, login, invite);
+        h.Bearer(session.AccessToken);
+        (await h.Client.PutAsync(Gym + "/users/" + staff.Id + "/branches/" + b + "?enabled=true", null)).EnsureSuccessStatusCode();
+        const string url = Gym + "/gym/members";
+        var enrollment = new MemberEnrollment(desk.Id, staff.Id, 45, true);
+        await h.Post<object>(url + "/offline", enrollment);
+        var runtime = new Npgsql.NpgsqlConnectionStringBuilder(Connection(true)) { Database = "gymvoryn_members_test" }.ConnectionString;
+        var replica = new MemberReplica(runtime, lease, pins, admin.Clock);
+        var first = await cloud.Members(new(lease.Id, 0), default);
+        await replica.Tick((_, _) => Task.FromResult(first), default);
+        Assert.Throws<LicenseDenied>(() => (first.Grant with { Signature = Convert.ToBase64String(new byte[64]) }).Verify(lease, pins, admin.Clock.Value));
+        Assert.Throws<LicenseDenied>(() => first.Grant.Verify(lease with { Scope = lease.Scope with { Branch = Guid.NewGuid() } }, pins, admin.Clock.Value));
+        await Assert.ThrowsAsync<LicenseDenied>(() => replica.Queue(Guid.NewGuid(), MemberRegistration(b), default));
+        var id = Assert.Single(first.Slots);
+        var create = MemberRegistration(b) with { Id = id };
+        var local = await replica.Queue(staff.Id, create, default);
+        Assert.Throws<LicenseDenied>(() => first.Grant.Verify(lease, pins, admin.Clock.Value.AddHours(1)));
+        await Assert.ThrowsAsync<HttpRequestException>(() => replica.Tick(async (req, ct) => { await cloud.Members(req, ct); throw new HttpRequestException(); }, default));
+        Assert.Single((await replica.Read(default)).Outbox);
+        await replica.Tick(cloud.Members, default);
+        Assert.Empty((await replica.Read(default)).Outbox);
+        var edit = create with { Operation = Guid.NewGuid(), Expected = 1, Action = "edit", Profile = local.Profile with { Name = "Offline" } };
+        await replica.Queue(staff.Id, edit, default);
+        await h.Post<object>(url, edit with { Operation = Guid.NewGuid(), Profile = local.Profile with { Name = "Cloud" } });
+        await replica.Tick(cloud.Members, default);
+        var pending = Assert.Single((await replica.Read(default)).Outbox);
+        Assert.Equal("Cloud", pending.Conflict!.Profile.Name);
+        Assert.True(await replica.AcceptCloud(staff.Id, edit.Operation, 2, default));
+        await h.Post<object>(url, edit with { Operation = Guid.NewGuid(), Expected = 2, Action = "status", Status = MemberStatus.Inactive, Reason = "Requested" });
+        await replica.Tick(cloud.Members, default);
+        var stored = await Protocol.Run(runtime, binding, true, async (db, ct) => await MemberApi.Get(new IdentityWork(db, t, Guid.NewGuid(), ct), id, [b]), default);
+        Assert.Equal(local.Number, stored.Number);
+        Assert.Equal(MemberStatus.Inactive, stored.Status);
+        await h.Post<object>(url + "/offline", enrollment with { Reserve = false, Revoke = true });
+        await Assert.ThrowsAsync<HttpRequestException>(() => replica.Tick(cloud.Members, default));
+        Assert.Null((await replica.Read(default)).Grant);
+    }
+    [Fact]
+    public void MemberValidationAndHistory()
+    {
+        var today = new DateOnly(2026, 12, 31);
+        var c = MemberRegistration(Guid.NewGuid());
+        var m = new Member(Guid.NewGuid(), c.Id, c.Branch, today, MemberStatus.Active, 1, c.Profile!);
+        m.Validate(today);
+        Assert.NotEqual(m.Number, (m with { Id = Guid.NewGuid() }).Number);
+        var minor = m.Profile with { Birth = today.AddYears(-15) };
+        Assert.Throws<Domain.Common.BusinessRuleException>(() => minor.Validate(today, today));
+        (minor with { Guardian = new("Guardian", "03001112222", today, "Consent-1") }).Validate(today, today);
+        Assert.Throws<Domain.Common.BusinessRuleException>(() => (m.Profile with { Name = " " }).Validate(today, today));
+        var archived = m.Change(MemberStatus.Archived, "Requested");
+        Assert.Equal(m.Number, archived.Number);
+        Assert.Throws<Domain.Common.BusinessRuleException>(() => archived.Change(MemberStatus.Active, "Retry"));
+    }
+    [PostgresFact]
+    public async Task MemberDirectoryAndLimit()
+    {
+        await using var admin = await Start(platformFixture: fixture);
+        var (_, t, b) = await ActivationAdmin(admin);
+        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "PEOPLE", Features = ["members"], Members = 1 });
+        await admin.Post<Gymvoryn.Billing.Statement>(Platform + "/billing/accounts/" + t, new Gymvoryn.Billing.Command("trial", Guid.NewGuid(), 0, Monthly() with { Code = "PEOPLE" }));
+        await admin.Post<object>(Platform + "/licenses/" + t, new LicenseControl(0, "policy", Policy: new(2, 20, 0, true, true, 2, ["members"])));
+        await using var h = await Start();
+        await h.LoginAs(await h.Owner(t));
+        const string url = Gym + "/gym/members";
+        var first = MemberRegistration(b);
+        var second = MemberRegistration(b) with { Reviewed = true };
+        var calls = await Task.WhenAll(h.Client.PostAsJsonAsync(url, first), h.Client.PostAsJsonAsync(url, second));
+        Assert.Single(calls, x => x.IsSuccessStatusCode);
+        Assert.Single(calls, x => x.StatusCode == System.Net.HttpStatusCode.Forbidden);
+        var chosen = calls[0].IsSuccessStatusCode ? first : second;
+        await h.Post<object>(url, chosen);
+        var page = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(url + "?search=03000");
+        Assert.Equal(1, page.GetProperty("total").GetInt32());
+        var item = url + "/" + chosen.Id;
+        Assert.True((await h.Client.GetAsync(item)).IsSuccessStatusCode);
+        Assert.False((await admin.Client.GetAsync(item)).IsSuccessStatusCode);
+        await using var other = Create(await NewGym());
+        await other.ExecuteAsync(async ct => Assert.Empty(await other.Database.SqlQueryRaw<Guid>("SELECT id FROM public.members").ToArrayAsync(ct)));
+        var files = item + "/files";
+        var file = new MemberUpload(Guid.NewGuid(), "consent", Convert.ToBase64String("Synthetic consent"u8));
+        await h.Post<object>(files, file);
+        var downloaded = await h.Client.GetFromJsonAsync<StoredMemberFile>(files + "/" + file.Id);
+        Assert.Equal("Synthetic consent"u8.ToArray(), downloaded!.Content);
+        Assert.False((await admin.Client.GetAsync(files + "/" + file.Id)).IsSuccessStatusCode);
+        Assert.False((await h.Client.PostAsJsonAsync(files, file with { Data = Convert.ToBase64String("MZ executable"u8) })).IsSuccessStatusCode);
+        await h.Post<object>(files, new MemberUpload(Guid.NewGuid(), "photo", Convert.ToBase64String(new byte[256 * 256 * 3])));
+        var edit = chosen with { Operation = Guid.NewGuid(), Expected = 1, Action = "edit", Profile = chosen.Profile! with { Name = "Updated" } };
+        await h.Post<object>(url, edit);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await h.Client.PostAsJsonAsync(url, edit with { Operation = Guid.NewGuid() })).StatusCode);
+        await h.Post<object>(url, edit with { Operation = Guid.NewGuid(), Expected = 2, Action = "status", Status = MemberStatus.Archived, Reason = "Requested" });
+        var details = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(item);
+        Assert.Equal(3, details.GetProperty("history").GetArrayLength());
+    }
+}

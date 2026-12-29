@@ -18,6 +18,7 @@ public sealed class OfflineLicenses(IDataProtectionProvider protection, IConfigu
     private readonly long started = clock.GetTimestamp();
     private readonly DateTimeOffset origin = clock.GetUtcNow();
     private LeaseHealth health = new("Restricted", null, null);
+    internal bool MembersEnabled=>configuration.GetValue<bool>("Sync:MembersEnabled");
     public LeaseHealth Status()
     {
         var last = Volatile.Read(ref health);
@@ -31,7 +32,7 @@ public sealed class OfflineLicenses(IDataProtectionProvider protection, IConfigu
         if (wall.AddSeconds(2) < origin + clock.GetElapsedTime(started)) throw new LicenseDenied();
         return wall;
     }
-    private Dictionary<string, string> Pins() => configuration.GetSection("Licensing:PublicKeys").GetChildren()
+    internal Dictionary<string, string> Pins() => configuration.GetSection("Licensing:PublicKeys").GetChildren()
     .Select(x => x.Value ?? throw new LicenseDenied()).ToDictionary(CommercialSignature.Thumbprint);
 
     private async Task<Lease?> Store(string connection, LicenseScope scope, string? replacement, bool revoke, CancellationToken ct)

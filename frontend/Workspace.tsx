@@ -69,6 +69,7 @@ import {
 } from './ui'
 
 import Billing, { Commercial } from './Billing'
+import Members, { MemberStats } from './Members'
 import Licenses from './Licenses'
 import SyncCenter from './SyncCenter'
 import { Organizations, Totals } from './Organizations'
@@ -355,6 +356,7 @@ export default function Workspace({
     const id = setTimeout(() => notify(''), 3500)
     return () => clearTimeout(id)
   }, [toast])
+  const memberBranches = branchIds.map((id, k) => ({ id, name: branches[k]?.data?.name ?? id.slice(0, 8) }))
   const overview = (
     <>
       <section className="banner">
@@ -534,8 +536,18 @@ export default function Workspace({
   ) : page === 'dashboard' ? (
     <>
       {session.platform && user.permissions.includes('billing.view') && <Commercial session={session} />}
+      {!session.platform && !session.local && user.permissions.includes('members.view') && (
+        <MemberStats session={session} branches={memberBranches} />
+      )}
       {overview}
     </>
+  ) : page === 'members' && !session.platform && !session.local ? (
+    <Members
+      session={session}
+      permissions={user.permissions}
+      selected={selected ?? ''}
+      branches={memberBranches}
+    />
   ) : page === 'licenses' ? (
     session.platform ? (
       <Organizations key={page} session={session} user={user} branches={false} licensing />
@@ -598,6 +610,7 @@ export default function Workspace({
                 'subscriptions',
                 'payments',
                 'subscription',
+                'members',
                 'licenses',
                 ...(!session.local ? ['sync'] : []),
                 ...(session.platform ? ['installations'] : ['settings']),

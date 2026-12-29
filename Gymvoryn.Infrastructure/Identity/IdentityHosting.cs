@@ -65,7 +65,7 @@ public static class IdentityHosting
         services.AddAuthorization(options =>
         {
             if (!local)
-                foreach (var scope in new[] { "snapshot", "health", "sync", "license" })
+                foreach (var scope in new[] { "snapshot", "health", "sync", "license", "members" })
                     options.AddPolicy("installation." + scope, p => p.AddAuthenticationSchemes("Installation")
                         .RequireAuthenticatedUser().RequireClaim("scope", scope));
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
@@ -103,8 +103,9 @@ public static class IdentityHosting
                     return;
                 }
                 var limit = http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
-                if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = 16384;
-                if (http.Request.ContentLength > 16384) throw new InvalidInput();
+                var maxBody=http.GetEndpoint()?.Metadata.GetMetadata<FileLimit>()==null?16384:352000;
+                if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = maxBody;
+                if (http.Request.ContentLength > maxBody) throw new InvalidInput();
                 await next();
                 if (!http.Response.HasStarted && http.Response.StatusCode >= 400)
                 {
@@ -141,7 +142,7 @@ public static class IdentityHosting
         app.UseAuthentication();
         app.UseAuthorization();
         MapRealm(app, false, local);
-        if (!local) { MapRealm(app, true, false); app.MapBilling(); app.MapLicenses(); app.MapProofs(); }
+        if (!local) { MapRealm(app, true, false); app.MapBilling(); app.MapLicenses(); app.MapMemberApi(); app.MapMemberTransfer(); app.MapProofs(); }
     }
 
     private static Task Problem(HttpContext http, int status) =>
