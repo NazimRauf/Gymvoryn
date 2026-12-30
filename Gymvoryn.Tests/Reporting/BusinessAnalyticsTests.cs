@@ -55,4 +55,51 @@ public sealed class BusinessAnalyticsTests
         Assert.Equal(1,summary.Renewals);
         Assert.Equal(1,summary.ActiveByPlan["BASIC"]);
     }
+
+    [Fact]
+    public void SeparatesInvoiceBasisCollectionsIncomeExpensesAndExternalCashMovement()
+    {
+        var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));
+        var events=new[]
+        {
+            Event("verify",Guid.NewGuid(),[new("Collections",100,0),new("Receivable",0,100)],new(2026,12,1)),
+            Event("refund",Guid.NewGuid(),[new("Receivable",10,0),new("Collections",0,10)],new(2026,12,2)),
+            Event("invoice",Guid.NewGuid(),[new("Receivable",200,0),new("Contract charges",0,200)],new(2026,12,3)),
+            Event("income",Guid.Empty,[new("GL/BANK",20,0),new("Income/OTHER",0,20)],new(2026,12,4)),
+            Event("direct",Guid.Empty,[new("Expense/RENT",5,0),new("GL/BANK",0,5)],new(2026,12,5)),
+            Event("transfer",Guid.Empty,[new("GL/CASH",7,0),new("GL/BANK",0,7)],new(2026,12,6)),
+            Event("opening",Guid.Empty,[new("GL/CASH",500,0),new("Opening equity",0,500)],new(2026,12,7))
+        };
+        var summary=FinancialAnalyticsBuilder.Build(range,events,"PKR");
+
+        Assert.Equal(100,summary.CashReceived);
+        Assert.Equal(10,summary.Refunds);
+        Assert.Equal(90,summary.NetCollections);
+        Assert.Equal(200,summary.InvoicedCharges);
+        Assert.Equal(20,summary.OtherIncome);
+        Assert.Equal(5,summary.OperatingExpenses);
+        Assert.Equal(215,summary.ManagementOperatingResult);
+        Assert.Equal(120,summary.CashInflow);
+        Assert.Equal(15,summary.CashOutflow);
+        Assert.Equal(105,summary.NetCashMovement);
+    }
+
+    [Fact]
+    public void RejectsDuplicateAndUnbalancedFinancialJournalEvents()
+    {
+        var row=Event("income",Guid.Empty,[new("GL/BANK",10,0),new("Income/OTHER",0,10)],new(2026,12,1));
+        var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));
+        Assert.Throws<InvalidDataException>(()=>FinancialAnalyticsBuilder.Build(range,[row,row],"PKR"));
+        Assert.Throws<InvalidDataException>(()=>FinancialAnalyticsBuilder.Build(range,
+            [row with { Journal=[new("GL/BANK",10,0)] }],"PKR"));
+    }
+
+    private static Gymvoryn.Domain.Members.FinancialEvent Event(string action,Guid member,
+        Gymvoryn.Domain.Members.JournalEntry[] journal,DateOnly day)
+    {
+        var operation=Guid.NewGuid();
+        var command=new Gymvoryn.Domain.Members.FeeCommand(operation,Guid.NewGuid(),member,0,action,"PKR");
+        return new(Guid.NewGuid(),Guid.NewGuid(),new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue),TimeSpan.Zero),
+            day,1,command,"digest",journal);
+    }
 }

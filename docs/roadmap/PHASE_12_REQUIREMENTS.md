@@ -1,0 +1,191 @@
+# Phase 12 requirements and continuation checklist
+
+Project: Gymvoryn — Power Your Fitness Business.
+
+Acceptance baseline: Prompt #50, supplied 2026-12-31. This file is the durable continuation source; it does not depend on the chat transcript.
+
+## Status vocabulary
+
+- **Implemented** — source behavior exists.
+- **Unit verified** — meaningful automated tests passed for that software behavior.
+- **Database verified** — execution passed against an approved isolated PostgreSQL environment.
+- **Partially implemented** — some listed behavior exists; details and omissions are recorded.
+- **Deferred** — known but not currently qualified or available.
+- **Unavailable** — no implementation/provider/evidence exists.
+
+Use `[x]` only for status supported by current source or actual verification. Skipped PostgreSQL tests are never passed tests. Update this checklist after each checkpoint.
+
+## Verified starting state
+
+- Start HEAD `6d9764a`, branch `main`; existing Phase 12 tranche is `a95ab64` plus report checkpoint `6d9764a`.
+- Existing test baseline: backend 286 discovered / 244 passed / 42 PostgreSQL skipped; Gym Web 31 passed; SuperAdmin 18 passed; 335 discovered / 293 passed / 42 skipped / 0 failures. Release build 0 warnings/errors.
+- Existing implementation: `Gymvoryn.Application/Reporting/BusinessAnalytics.cs`, `Gymvoryn.Infrastructure/Identity/ReportsApi.cs`, Gym Web `BusinessReports.tsx`, unit tests and initial docs. Only basic branch aggregates, memberships, recorded entry counts, permission-gated finance, daily table/chart and CSV export exist.
+- Current checkout preserves modified `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md`; private untracked `docs/GYMVORYN_HANDOVER.md`, `docs/GYMVORYN_USER_LOGINS.md`, and `.pdf` remain unread and untracked.
+- Approved isolated PostgreSQL 17 has not been verified available. Do not provision repeatedly or use production.
+- Preserve 17 solution projects and 74 device candidates (ZKTeco 36, Hikvision 21, Dahua 17).
+
+## Progress checklist
+
+### 7. Reporting architecture
+
+- [ ] Report definitions and parameters: **Partially implemented** (fixed summary contract only).
+- [ ] Metric definitions: **Partially implemented** (basic metrics documented).
+- [ ] Date, tenant, branch scopes and authorization: **Partially implemented**; date range and branch auth exist; no comparison API.
+- [ ] Aggregation, pagination, sorting and filtering: **Partially implemented**; server aggregation and date filter exist, no report pagination/sort/search.
+- [ ] Export requests and audit history: **Partially implemented** (aggregate CSV/audit only).
+- [ ] Saved report preferences: **Unavailable**.
+- [ ] Scheduled report planning: **Unavailable**.
+- [ ] Separate gym analytics from SaaS analytics: **Partially implemented** (gym only; platform analytics unavailable).
+
+### 8. Date/time filters
+
+- [ ] Today, yesterday, this/last week, this/last month, this quarter, this/last year, custom range: **Partially implemented** (custom inclusive dates only).
+- [ ] Previous equivalent period/month/year comparisons: **Unavailable**.
+- [ ] Authorized branch timezone, Asia/Karachi default, inclusive-start/exclusive-end rules: **Partially implemented** (tenant day and inclusive DateOnly endpoints; no preset boundary API).
+- [ ] Midnight, overnight, month/leap-year/timezone changes and incomplete-period semantics: **Partially implemented** (daily dates only; no session attribution).
+- [ ] Never compare unequal period lengths as equivalent: **Deferred** until comparison periods are implemented.
+
+### 9–11. Financial, P&L and cash flow
+
+- [ ] Revenue/expense/collection/other income/refund/receivable/advance/account/opening/transfer/register/period reports and daily/month/year summaries: **Partially implemented**; the API now reports range collections/refunds, invoice charges, other income, operating expense, management result and aggregate cash movement; receivable aging, balances by account, payment method and period rollups remain unavailable.
+- [ ] Exact decimals, append-only ledger, transfers excluded, opening balances excluded from period income, advances/refunds/reversals handled: **Partially implemented**; unit cases were added for exact decimal journal totals, refund netting, transfer exclusion and opening balance exclusion; these tests are not yet verified because the focused test host did not return a result.
+- [ ] P&L distinguishes cash, invoiced/recognized revenue, receivables, advances/deferred payments, refunds, operating costs and net operating result: **Partially implemented**; management result is invoice charges plus other income less operating expenses, with collections and refunds separate; statutory recognition and receivables/advances reconciliation are not implemented.
+- [ ] Recognition rules and non-statutory/accounting-review limitation: **Partially implemented** in existing finance docs; Phase 12 definition needed.
+- [ ] Cash inflows/outflows, opening/closing, net movement, account/branch movement and methods; internal transfers separate: **Partially implemented**; aggregate external cash movement excludes opening balances and internal transfers; opening/closing balances, account/branch detail and payment-method breakdown are not implemented.
+
+### 12. Payments and receivables
+
+- [ ] Paid/partial/unpaid/overdue invoice, refund, advance, balances, collections, payment method and cashier reports: **Unavailable** in Report Center (source Finance UI exists).
+- [ ] Aging current / 1–30 / 31–60 / 61–90 / over 90 using actual due date or documented rule: **Unavailable**.
+- [ ] No fabricated overdue status: **Implemented** as a constraint; aging not implemented.
+
+### 13–16. Membership, retention, growth and packages
+
+- [ ] Registered, active, expired, frozen, suspended, cancelled, archived members; new registrations/memberships, renewals, expiries, duration, package distribution: **Partially implemented** (basic current account and membership statuses, assignments, renewals, active package counts; no archived-member or upcoming expiry metrics).
+- [ ] Member-vs-membership counts and unique identity rules: **Partially implemented** (accounts and periods are separate; broader analysis incomplete).
+- [ ] Expiry 7/15/30 days, renewal/retention/churn, returning/reactivated members and cohorts: **Unavailable**. Denominators, zero denominator, observation windows and non-equivalence of expiry/churn must be defined.
+- [ ] Growth by period/branch/package and net growth: **Partially implemented** (new registrations by day only; no branch comparison/net growth).
+- [ ] Registration source only if data exists; no invented demographics: **Implemented** as a constraint; source metrics unavailable.
+- [ ] Package popularity/sales/renewal/invoice/collection/outstanding/history using historical versions: **Partially implemented** (active membership count by package code only).
+- [ ] No invented package cost/profitability: **Implemented** as a constraint.
+
+### 17–19. Attendance, time slots and capacity
+
+- [ ] Daily/weekly/monthly, unique visitors, confirmed visits, entry/exit, manual/device, unknowns, duplicates, denied decisions, corrections: **Partially implemented** (eligible entry observations and unique members only).
+- [ ] Separate observations from physical visits; scans/policy previews do not count as visits; synthetic excluded from production metrics: **Partially implemented** (entry rows with denied/reentry/corrections excluded, but synthetic provenance exclusion and full observation classes remain incomplete).
+- [ ] Hour/weekday/slot heatmap/peak/quiet, assigned/eligible/visiting members, confirmed visits, package schedules, utilization, overnight: **Unavailable**.
+- [ ] Multiple slots, overlaps and attribution without double counting: **Deferred**; document attribution policy before implementation.
+- [ ] Assigned/eligible/visiting/confirmed/current occupancy distinct: **Unavailable** beyond basic wording; no occupancy inference from daily visits.
+- [ ] Optional facility/session capacity, utilization and historical peak: **Unavailable**; no safety-certified occupancy claim.
+
+### 20–21. Access and device analytics
+
+- [ ] Authorization allow/deny and safe reason summaries, expiry/payment/slot/branch/door/visit-limit denials, pending deployment/revocation/stale revisions: **Unavailable** in reports.
+- [ ] Synthetic provenance: **Partially implemented** in device foundation; no analytics integration.
+- [ ] Device vendor/model, evidence-based availability/contact, processing/sync, unknown user, gaps, clock drift, enrollment, pending revisions, qualification and standalone capability: **Unavailable** as a report module.
+- [ ] Never invent online or physical qualification: **Implemented** as a constraint.
+
+### 22–24. Branch, staff and backup
+
+- [ ] Authorized comparisons for revenue, expenses, collections, receivables, members, new/renewals, attendance/peak, device and backup health: **Unavailable** (current report is one branch only).
+- [ ] Authorized branch filtering and multi-branch member attribution (home vs visit): **Partially implemented** only for one selected branch; no cross-branch person aggregation.
+- [ ] Staff registration/renewal/collection/expense/correction activity: **Unavailable** as aggregate report.
+- [ ] Trainer reporting only when real assignment/session data exists; no invented payroll: **Unavailable**; preserve constraint.
+- [ ] Backup last success/verification/failures/overdue/destination/history/restore test/readiness: **Unavailable** in the Business Report Center; Phase 11 Backup Center remains separate.
+- [ ] Do not label synthetic restore or planning RPO/RTO as actual: **Implemented** as a constraint.
+
+### 25–27. Dashboard, visualizations and Report Center
+
+- [ ] Owner KPIs (collections, defined revenue, expense, management result, receivables, members, expiry, renewal, today's confirmed visits, peak, sync and backup): **Partially implemented** (basic counts and income/expenses/collections only).
+- [ ] Date/branch/comparison/drill-down, explanations, loading/empty/error/unavailable, refresh timestamp: **Partially implemented** (custom date, current branch, basic states; no comparison/drill-down/refresh timestamp).
+- [ ] Revenue/expense/collection/member/package/branch/attendance/heatmap/payment/aging charts with accessible table alternatives, responsive/theme/locale and local assets: **Partially implemented** (entry bar chart plus table only).
+- [ ] Report Center categories financial/membership/attendance/access/devices/branches/staff/backup, search/categories/filters/pagination/sort/drill-down/descriptions/export/print/saved preferences: **Partially implemented** (basic Reports page only).
+- [ ] No sensitive report content in browser storage: **Implemented** (query cache only in-memory; verify any additions).
+
+### 28–30. Export and print
+
+- [ ] Genuine multipage branded PDF, metadata, pages, local fonts and Unicode: **Unavailable**.
+- [ ] Urdu shaping only if verified: **Implemented** as a constraint; no verified PDF Urdu shaping.
+- [ ] Genuine XLSX with typed cells, headings, totals, metadata, widths, freeze panes; licensing and formula safety: **Unavailable**.
+- [ ] CSV escaping, UTF-8, Unicode, stable columns, formula protection, scope; print and long report tests: **Partially implemented** (numeric/date aggregate CSV only; print/long Unicode export not available).
+
+### 31–34. Performance, saved/scheduled, forecasting and platform analytics
+
+- [ ] Bounded ranges/exports, server aggregation, pagination, sorting/filtering, cancellation, timeouts, concurrency and justified indexes: **Partially implemented** (366-day limit and server aggregation; no export row cap/timeout/pagination; performance unmeasured).
+- [ ] Saved preferences, scheduled daily/weekly/monthly/expiry/overdue/backup reports and authorized delivery: **Unavailable**. No provider delivery claim.
+- [ ] Transparent expiry, potential renewal, scheduled collections, receivables/trends forecasts: **Unavailable**.
+- [ ] Separate actuals and estimates; no AI or guaranteed revenue claims: **Implemented** as a constraint.
+- [ ] SuperAdmin tenant/installation/plan/SaaS revenue/MRR/ARR/cancellations/growth/device/license/sync/backup KPIs with privacy: **Unavailable** in Phase 12; SaaS revenue must exclude one-time fees and gym finance.
+
+### 35–37. Security, offline and database
+
+- [ ] Tenant/branch/RLS/runtime-role/MFA/role/licensing/audit protections: **Partially implemented** in existing foundations; report endpoint has branch checks but database qualification is deferred.
+- [ ] Authorization at query/export boundaries; sensitive data exclusions; export audit: **Partially implemented** (existing API checks and aggregate CSV audit; DB verification deferred).
+- [ ] Offline freshness, last sync, pending/incomplete/cloud-only and stale financial states: **Unavailable** in reports. Do not enable offline staff auth or disconnected financial posting.
+- [ ] Reuse schemas; migrations/indexes only when necessary; cloud/local migration independence and forced RLS: **Deferred** (no Phase 12 migrations currently).
+
+### 38. Device sync future requirement
+
+- [ ] Persist `docs/architecture/BIDIRECTIONAL_DEVICE_SYNC.md` as mandatory future commercial release scope: **Deferred**.
+- [ ] Document member ID/name/RFID/protected PIN, validity, multiple slots, weekdays, branch/door permission provisioning; renew/expiry/freeze/suspension/payment/schedule/revocation reconciliation; offline queue/retry/idempotency/readback; on-device biometric enrollment; no cross-vendor template assumptions/raw biometric sync; no unqualified writes: **Deferred documentation requirement**. Do not begin hardware integration in Phase 12.
+
+### 39. Preserve Phase 11 blockers
+
+- [ ] Real PostgreSQL backup/restore, branch importer/cutover, independent recovery custody/new-PC, category completeness, media, network/offsite, immutability, incremental/WAL/PITR and measured RPO/RTO: **Deferred**; preserve in release blockers.
+
+### 40. Automated tests
+
+- [ ] Decimal/refund/transfer/opening/advance/aging/zero denominator: **Partially implemented**; new financial ledger unit cases added, pending a test runner result; advance/aging/zero denominator tests remain absent.
+- [ ] Unique counts, package historical versions, renewals/retention: **Partially implemented** (basic unique/renewal aggregation only).
+- [ ] Date/leap/timezone, slot overlap/overnight/peak: **Partially implemented** (range and daily unit tests; no timezone/slot analytics).
+- [ ] Duplicate/synthetic attendance, branch attribution, authorization/isolation: **Partially implemented** (no DB report auth run).
+- [ ] PDF/XLSX/CSV/large limits/cancel/dashboard empty/unavailable/SuperAdmin/MRR/ARR: **Partially implemented** (CSV permission UI and empty/unavailable checks; no PDF/XLSX/platform reports).
+
+### 41. Verification
+
+- [ ] Full Release build and backend/Gym Web/SuperAdmin suites after each source tranche: **Partially implemented**; record new actual results below per checkpoint.
+- [ ] Focused report/finance/member/attendance/access/device/backup suites: **Partially implemented**; backend full suite contains existing tests, DB tests skipped.
+- [ ] Both front production builds, both app lint, shared lint, disconnected bundle, Chrome workflows, export inspection, NuGet/npm advisories and Git whitespace: **Partially implemented**; only actual executed checks may be marked verified. PDF/XLSX inspection is blocked until those exports exist.
+- [ ] Report discovered/executed/passed/failed/skipped without overlap; skips are not passes: **Implemented** as reporting requirement.
+
+### 42. Checkpoints
+
+- [x] Existing Phase 12 checkpoint `a95ab64` reporting foundation.
+- [x] Existing verification record `6d9764a`.
+- [ ] 12.2 finance; 12.3 membership/package; 12.4 attendance/time slots/devices/branches; 12.5 dashboard/Report Center; 12.6 exports/saved/scheduled/SuperAdmin; 12.7 full regression/docs.
+- [ ] Stage explicit intended files, inspect staged names, no private files, no push.
+
+### 43. Required documentation
+
+- [ ] `docs/roadmap/PHASE_12_REQUIREMENTS.md` — **Implemented** (this checklist; update every checkpoint).
+- [ ] `docs/PHASE_12_COMPLETION_REPORT.md` — **Partially implemented**; update actual state/results.
+- [ ] `docs/architecture/REPORTING_ARCHITECTURE.md` — **Unavailable**.
+- [ ] `docs/architecture/METRIC_DEFINITIONS.md` — **Unavailable**.
+- [ ] `docs/architecture/FINANCIAL_REPORTING.md` — **Partially implemented**; existing foundational financial report doc, update for Phase 12.
+- [ ] `docs/architecture/MEMBERSHIP_ANALYTICS.md` — **Unavailable**.
+- [ ] `docs/architecture/ATTENDANCE_ANALYTICS.md` — **Unavailable**.
+- [ ] `docs/architecture/TIME_SLOT_ANALYTICS.md` — **Unavailable**.
+- [ ] `docs/architecture/REPORT_EXPORTS.md` — **Unavailable**.
+- [ ] `docs/architecture/PLATFORM_ANALYTICS.md` — **Unavailable**.
+- [ ] `docs/architecture/BIDIRECTIONAL_DEVICE_SYNC.md` — **Unavailable**.
+- [ ] `docs/security/REPORT_SECURITY.md` — **Unavailable**.
+- [ ] `docs/frontend/REPORT_CENTER_GUIDE.md` — **Unavailable**.
+- [ ] `docs/frontend/BUSINESS_DASHBOARD_GUIDE.md` — **Partially implemented**; existing `BUSINESS_REPORTS_GUIDE.md` is an earlier equivalent, still create/update requested path.
+- [ ] `docs/operations/REPORTING_GUIDE.md` — **Unavailable**.
+- [ ] `docs/RELEASE_BLOCKERS.md` — **Partially implemented**; preserve previous blockers and add remaining reporting gates.
+
+### 44–46. Release and handover
+
+- [ ] Preserve PostgreSQL/migration/RLS/report query/performance/authenticated workflow/accounting/backup/recovery/device/vendor/offline/financial blockers: **Deferred** until actual evidence.
+- [ ] Final report must contain HEAD, modules, definitions, all analytics categories, Gym Web/SuperAdmin, export verification, saved/scheduled status, security, results, checkpoint hashes, requirement-by-requirement state, gaps, deferred verification, blockers and Phase 13 start point: **Deferred** until final handover.
+- [ ] No production-readiness claim; no Phase 13 implementation without authorization: **Implemented** as a constraint.
+
+## Checkpoint progress log
+
+| Checkpoint | Hash | Result | Requirement updates |
+|---|---|---|---|
+| 12.1 recovered reporting foundation | `a95ab64` | Branch-scoped accounts/memberships/attendance/finance summaries, CSV, daily chart; tests and build passed; PostgreSQL skipped | Initial implementation only |
+| 12.1 verification note | `6d9764a` | Baseline verification documented | Prompt #50 supersedes prior partial checklist |
+| 12.2 financial aggregation (pending local checkpoint) | pending | Journal-based management P&L and cash movement service added to API/UI with refund, invoice, expense, transfer and opening-balance cases | Financial reporting status narrowed to implemented parts; aging/account/method and accounting qualification remain open |
+
+Update this table and corresponding status bullets at every subsequent local checkpoint.

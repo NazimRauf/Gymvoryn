@@ -2,7 +2,7 @@
 
 ## Recovered continuation
 
-The checkout was at `9707a26` on `main`. No Phase 12 source, tests or completion report existed at that point; the only Phase 12 text was the starting-point note in the Phase 11 report. The full text of Prompt #48 was not present in the conversation or searchable non-private workspace files. This report records the software foundation implemented from the authorized phase title and existing contracts. The exact Prompt #48 acceptance checklist remains needed before declaring Phase 12 complete.
+The initial implementation checkpoint was `6d9764a` on `main`. Prompt #50 now provides the complete Phase 12 acceptance baseline, persisted at `docs/roadmap/PHASE_12_REQUIREMENTS.md`. This report must be updated as source work proceeds; Phase 12 is not complete.
 
 ## Implemented in this tranche
 
@@ -13,13 +13,19 @@ The checkout was at `9707a26` on `main`. No Phase 12 source, tests or completion
 
 ## Verification to complete
 
-Focused analytics tests: 3 passed. Full backend: 286 discovered, 244 passed, 42 PostgreSQL-dependent skipped, 0 failed. Gym Web: 31 passed. SuperAdmin: 18 passed. Combined: 335 discovered, 293 passed, 42 skipped, 0 executed failures. Full `.slnx` Release build passed with 0 warnings and 0 errors. Both frontend production builds, both application ESLint checks and shared frontend ESLint passed. Disconnected bundle verification passed; local Chrome API-outage/theme workflows passed for both apps. Final NuGet scan found no vulnerable packages across all 15 C# projects. Both npm audits reported 0 vulnerabilities. Git whitespace check passed.
+At the `6d9764a` baseline, focused analytics tests: 3 passed. Full backend: 286 discovered, 244 passed, 42 PostgreSQL-dependent skipped, 0 failed. Gym Web: 31 passed. SuperAdmin: 18 passed. Combined: 335 discovered, 293 passed, 42 skipped, 0 executed failures. Full `.slnx` Release build passed with 0 warnings and 0 errors. Both frontend production builds, both application ESLint checks and shared frontend ESLint passed. Disconnected bundle verification passed; local Chrome API-outage/theme workflows passed for both apps. Final NuGet scan found no vulnerable packages across all 15 C# projects. Both npm audits reported 0 vulnerabilities. Git whitespace check passed. These baseline results predate the current uncommitted financial changes.
 
 PostgreSQL-dependent tests remain deferred under the Phase 11 environment blocker; no real report query, report export endpoint against a database, or authenticated report browser workflow has been executed.
 
 ## Remaining work and blockers
 
-Prompt #48 acceptance criteria are unavailable. The current implementation does not include cross-branch comparisons, saved/custom report definitions, scheduled delivery, PDF export, plan churn/retention cohorts, forecasts, a reporting warehouse, platform SuperAdmin analytics, or measured large-dataset query performance. Those features should not be claimed as implemented without the missing specification and source verification.
+Prompt #50's remaining work includes cross-branch comparisons, saved/custom report definitions, scheduled delivery, PDF/XLSX export, receivable aging, plan churn/retention cohorts, forecasts, a reporting warehouse, platform SuperAdmin analytics, and measured large-dataset query performance. Those features are not implemented in the current tranche and must not be claimed as available.
+
+## Phase 12.2 financial reporting in progress
+
+`FinancialAnalyticsBuilder` aggregates the existing balanced journal events for an authorized branch and bounded currency/date window. It returns cash received, refunds, net collections, invoice charges, other income, operating expenses, a management invoice-basis result, and aggregate cash inflow/outflow/net movement. Opening and transfer operations are excluded from period income/cash movement. The report API and Gym Web financial summary are connected to these values. No member-level finance facts are returned.
+
+New unit cases cover invoices, collections, refunds, income, expenses, internal transfers, opening balances, duplicate identities and unbalanced journal rejection. The focused test host built the test assembly but did not return a test result during this work; these cases are therefore **not yet unit verified**. The last verified results above remain the pre-change baseline. PostgreSQL SQL/RLS execution remains unverified. This is a management report proxy, not statutory accounting; receivables aging, advance balances, account/method breakdown, and recognition review remain open.
 
 Database-backed API behavior, RLS and tenant/branch isolation still require an approved isolated PostgreSQL environment. Preserve all Phase 11 backup/recovery, vendor and hardware, physical access, production worker, offline authentication and disconnected financial posting blockers in `docs/RELEASE_BLOCKERS.md`.
 

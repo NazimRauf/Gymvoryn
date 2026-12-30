@@ -17,6 +17,9 @@ public sealed record AnalyticsMember(Guid Id,DateOnly Registered,bool Active);
 public sealed record AnalyticsVisit(Guid Operation,Guid Member,DateOnly Day,bool ConfirmedEntry);
 public sealed record AnalyticsLedger(Guid Operation,DateOnly Day,string Currency,decimal Collections,
     decimal Income,decimal Expenses);
+public sealed record FinancialAnalytics(decimal CashReceived,decimal Refunds,decimal NetCollections,
+    decimal InvoicedCharges,decimal OtherIncome,decimal OperatingExpenses,decimal ManagementOperatingResult,
+    decimal CashInflow,decimal CashOutflow,decimal NetCashMovement);
 public sealed record AnalyticsDay(DateOnly Day,int NewMembers,int ConfirmedEntries,int UniqueMembers,
     decimal Collections,decimal Income,decimal Expenses);
 public sealed record BusinessAnalytics(int Registered,int Active,int NewMembers,int ConfirmedEntries,
@@ -85,5 +88,44 @@ public static class MembershipAnalyticsBuilder
             periods.Count(x=>x.Status=="Suspended"),periods.Count(x=>x.Status=="Expired"),
             periods.Count(x=>x.Status=="Scheduled"),periods.Count(x=>x.Status=="Cancelled"),
             actions.Count(x=>x.Action=="assign"),actions.Count(x=>x.Action=="renew"),planCounts);
+    }
+}
+
+/// <summary>
+/// Produces management reporting values from balanced, already-authorized journal events.
+/// Collections, billed charges, other income and expenses remain separate measures.
+/// </summary>
+public static class FinancialAnalyticsBuilder
+{
+    public static FinancialAnalytics Build(AnalyticsRange range,IEnumerable<Gymvoryn.Domain.Members.FinancialEvent> source,string currency)
+    {
+        _=range.Days;
+        if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper))
+            throw new ArgumentException("Currency must be an uppercase ISO code.",nameof(currency));
+        var rows=source.Where(x=>x.Command.Currency==currency && x.Day>=range.From && x.Day<=range.To).ToArray();
+        if(rows.Any(x=>x.Command.Operation==Guid.Empty || x.Journal==null ||
+            x.Journal.Any(j=>j.Debit<0 || j.Credit<0) || x.Journal.Sum(j=>j.Debit)!=x.Journal.Sum(j=>j.Credit)) ||
+            rows.Select(x=>x.Command.Operation).Distinct().Count()!=rows.Length)
+            throw new InvalidDataException("Duplicate or unbalanced financial report event.");
+
+        decimal cashReceived=0,refunds=0;
+        foreach(var row in rows)
+        {
+            var assetDelta=row.Journal.Where(j=>j.Account=="Collections" || j.Account.StartsWith("GL/",StringComparison.Ordinal))
+                .Sum(j=>j.Debit-j.Credit);
+            if(row.Command.Action is "verify" or "verifyAdvance") cashReceived+=assetDelta;
+            else if(row.Command.Member!=Guid.Empty && (row.Command.Action is "refund" or "reverse")) refunds+=-assetDelta;
+        }
+        var billed=rows.SelectMany(x=>x.Journal).Where(x=>x.Account=="Contract charges").Sum(x=>x.Credit-x.Debit);
+        var income=rows.SelectMany(x=>x.Journal).Where(x=>x.Account.StartsWith("Income/",StringComparison.Ordinal)).Sum(x=>x.Credit-x.Debit);
+        var expenses=rows.SelectMany(x=>x.Journal).Where(x=>x.Account.StartsWith("Expense/",StringComparison.Ordinal)).Sum(x=>x.Debit-x.Credit);
+        var cashIn=rows.Where(x=>x.Command.Action is not ("opening" or "transfer"))
+            .SelectMany(x=>x.Journal).Where(x=>x.Account=="Collections" || x.Account.StartsWith("GL/",StringComparison.Ordinal))
+            .Sum(x=>x.Debit);
+        var cashOut=rows.Where(x=>x.Command.Action is not ("opening" or "transfer"))
+            .SelectMany(x=>x.Journal).Where(x=>x.Account=="Collections" || x.Account.StartsWith("GL/",StringComparison.Ordinal))
+            .Sum(x=>x.Credit);
+        return new(cashReceived,refunds,cashReceived-refunds,billed,income,expenses,billed+income-expenses,
+            cashIn,cashOut,cashIn-cashOut);
     }
 }

@@ -60,12 +60,14 @@ internal static partial class MemberApi
                     WHERE tenant={w.Scope} AND branch={branch} AND currency={currency}
                       AND business_day>={start} AND business_day<={end} ORDER BY revision
                     """).ToArrayAsync(ct):[];
-                var ledger=hasFinance?ledgerRows.Select(x=>x.Decode())
-                    .Select(x=>new AnalyticsLedger(x.Command.Operation,x.Day,currency,
-                        x.Command.Action is "payment" or "verify" or "verifyAdvance"?x.Journal.Sum(j=>j.Debit):0,
-                        -x.Journal.Where(j=>j.Account.StartsWith("Income/",StringComparison.Ordinal)).Sum(j=>j.Debit-j.Credit),
-                        x.Journal.Where(j=>j.Account.StartsWith("Expense/",StringComparison.Ordinal)).Sum(j=>j.Debit-j.Credit)))
-                    .ToArray():[];
+                var financialEvents=hasFinance?ledgerRows.Select(x=>x.Decode()).ToArray():[];
+                var financial=hasFinance?FinancialAnalyticsBuilder.Build(window,financialEvents,currency):null;
+                var ledger=hasFinance?financialEvents.Select(x=>
+                    {
+                        var daily=FinancialAnalyticsBuilder.Build(new(x.Day,x.Day),[x],currency);
+                        return new AnalyticsLedger(x.Command.Operation,x.Day,currency,daily.NetCollections,
+                            daily.OtherIncome,daily.OperatingExpenses);
+                    }).ToArray():[];
                 var summary=AnalyticsBuilder.Build(window,members,visits,ledger,currency);
                 var response=new
                 {
@@ -73,7 +75,12 @@ internal static partial class MemberApi
                     members=hasMembers?new {summary.Registered,summary.Active,summary.NewMembers}:null,
                     memberships=membershipReport,
                     attendance=hasAttendance?new {summary.ConfirmedEntries,summary.UniqueVisitors}:null,
-                    finance=hasFinance?new {summary.Collections,summary.Income,summary.Expenses}:null,
+                    finance=hasFinance?new {cashReceived=financial!.CashReceived,refunds=financial.Refunds,
+                        collections=financial.NetCollections,invoicedCharges=financial.InvoicedCharges,
+                        otherIncome=financial.OtherIncome,expenses=financial.OperatingExpenses,
+                        managementOperatingResult=financial.ManagementOperatingResult,
+                        cashInflow=financial.CashInflow,cashOutflow=financial.CashOutflow,
+                        netCashMovement=financial.NetCashMovement}:null,
                     daily=summary.Daily.Select(x=>new {x.Day,
                         newMembers=hasMembers?(int?)x.NewMembers:null,
                         confirmedEntries=hasAttendance?(int?)x.ConfirmedEntries:null,
@@ -87,7 +94,7 @@ internal static partial class MemberApi
                 static string M(decimal? n)=>n?.ToString("0.00",CultureInfo.InvariantCulture)??"";
                 w.Record("reports.export");
                 var csv=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");
-                if(hasFinance) csv.Append(",Collections,Income,Expenses");
+                if(hasFinance) csv.Append(",Net collections,Other income,Operating expenses");
                 csv.Append("\r\n");
                 foreach(var day in summary.Daily)
                 {

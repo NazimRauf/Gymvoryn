@@ -10,7 +10,8 @@ type Report={from:string;to:string;currency:string;
   memberships:{active:number;frozen:number;suspended:number;expired:number;scheduled:number;cancelled:number;
     assignments:number;renewals:number;activeByPlan:Record<string,number>}|null;
   attendance:{confirmedEntries:number;uniqueVisitors:number}|null;
-  finance:{collections:number;income:number;expenses:number}|null;
+  finance:{cashReceived:number;refunds:number;collections:number;invoicedCharges:number;otherIncome:number;
+    expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number}|null;
   daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
     collections:number|null;income:number|null;expenses:number|null}[]}
 type Range={from:string;to:string}
@@ -72,11 +73,16 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
     </Card>
     {canFinance&&data.finance&&<Card>
       <h3>Financial activity</h3>
-      <p>Cash collections, recognized income and expenses are separate journal measures.</p>
+      <p>Collections, invoice charges, other income and expenses are separate journal measures. The management result uses invoice charges plus other income less operating expenses; it is not statutory accounting advice.</p>
       <div className="org-stats">
         <div>Collections<strong>{amount(data.finance.collections,data.currency,locale)}</strong></div>
-        <div>Income<strong>{amount(data.finance.income,data.currency,locale)}</strong></div>
+        <div>Cash received<strong>{amount(data.finance.cashReceived,data.currency,locale)}</strong></div>
+        <div>Refunds and reversals<strong>{amount(data.finance.refunds,data.currency,locale)}</strong></div>
+        <div>Invoiced charges<strong>{amount(data.finance.invoicedCharges,data.currency,locale)}</strong></div>
+        <div>Other income<strong>{amount(data.finance.otherIncome,data.currency,locale)}</strong></div>
         <div>Expenses<strong>{amount(data.finance.expenses,data.currency,locale)}</strong></div>
+        <div>Management operating result<strong>{amount(data.finance.managementOperatingResult,data.currency,locale)}</strong></div>
+        <div>Net cash movement<strong>{amount(data.finance.netCashMovement,data.currency,locale)}</strong></div>
       </div>
     </Card>}
     {data.memberships&&<Card><h3>Membership activity</h3>
