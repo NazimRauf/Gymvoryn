@@ -163,6 +163,14 @@ public sealed partial class PostgresTests
         var original = scan with { EventId = "2", User = "99" };
         Assert.Null((await restarted.Capture(reader.Operation, original, default)).Member);
         Assert.Equal(matched.Id, (await restarted.Capture(reader.Operation, original with { EventId = "3" }, default)).Member);
+        await h.Post<ActivityResult>(Gym + "/gym/devices", new ActivityInput(Guid.NewGuid(), b, "edit",
+            Installation: desk.Id, Device: reader.Operation, Expected: reader.Operation,
+            Configuration: new("ZKTeco", "F22", "Synthetic Push", "192.168.1.20", 443, "TA Push", "Asia/Karachi", "FIX01", "test.1")));
+        await restarted.Tick(deviceTransport.Send, default);
+        await ExercisePush(restarted, () => new DeviceExchange(runtime, lease, key, admin.Clock),
+            reader.Operation, vault, rotated, admin.Clock.Value);
+        await restarted.Tick(deviceTransport.Send, default);
+        Assert.Empty((await restarted.Pending(default)).Upload);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await h.Client.GetAsync(url + "hips?branch=" + Guid.NewGuid())).StatusCode);
         await using var unrelated = Create(await NewGym());
         await unrelated.ExecuteAsync(async ct => Assert.Empty(await unrelated.Database.SqlQueryRaw<Guid>("SELECT operation FROM public.membership_events").ToArrayAsync(ct)));

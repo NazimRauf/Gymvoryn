@@ -69,9 +69,13 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
     private async Task<long> Position(GymContext db, Guid device, CancellationToken token)
     {
         await RequireDevice(db, device, token);
-        var latest = await Rows(db, scope).Where(x => x.Device == device && x.Kind == "health")
-            .OrderByDescending(x => x.Revision).FirstOrDefaultAsync(token);
-        return latest == null ? 0 : Decode<ReadPosition>(latest.Body).Offset;
+        var latest = await db.Database.SqlQuery<string>($"""
+            SELECT body::text AS "Value" FROM public.simulation_log
+            WHERE tenant={scope.Tenant} AND branch={scope.Branch} AND installation={scope.Installation}
+            AND device={device} AND kind='health' AND body->>'offset' IS NOT NULL
+            ORDER BY revision DESC LIMIT 1
+            """).FirstOrDefaultAsync(token);
+        return latest == null ? 0 : Decode<ReadPosition>(latest).Offset;
     }
 
     public Task<long> Position(Guid device, CancellationToken token) =>

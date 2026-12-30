@@ -29,6 +29,12 @@ internal static partial class MemberApi
 
     internal static void ValidateTerminal(Terminal c)
     {
+        if (c.Protocol == "TA Push" &&
+            (string.IsNullOrWhiteSpace(c.Serial) || string.IsNullOrWhiteSpace(c.Firmware) ||
+             !c.Serial.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_') ||
+             !DeviceCatalog.Profiles.Any(x => x.Vendor == "ZKTeco" && x.Model == c.Model &&
+                x.Family is "K" or "F" or "uFace" or "SpeedFace" or "SenseFace" or "MB")))
+            throw new InvalidInput();
         foreach (var field in new[] { c.Serial, c.Variant, c.Firmware }) MemberProfile.Field(field, 80);
         MemberProfile.Field(c.Name, 80, true);
         if (!DeviceCatalog.Profiles.Any(x => x.Model == c.Model && x.Vendor == c.Vendor) ||
@@ -47,10 +53,11 @@ internal static partial class MemberApi
 
     internal sealed record ProbeRow(Guid Device, DateTimeOffset Received, int State, double Duration);
     internal sealed record ReviewRow(Guid Installation, Guid Device, Guid Operation, string Code, string WallTime);
-    internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported);
+    internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported, int Push);
     internal static Task<DeviceCount[]> Inventory(IdentityWork w) => w.Db.Database.SqlQueryRaw<DeviceCount>("""
         SELECT installation AS "Installation", configuration->>'vendor' AS "Vendor", configuration->>'model' AS "Model",
-        count(*)::int AS "Count",max(at_utc) AS "Reported" FROM (
+        count(*)::int AS "Count",max(at_utc) AS "Reported",
+        (count(*) FILTER (WHERE configuration->>'protocol'='TA Push'))::int AS "Push" FROM (
           SELECT DISTINCT ON (coalesce(device,operation)) installation,at_utc,payload->'input'->'configuration' AS configuration
           FROM public.device_activity WHERE kind IN ('register','edit') ORDER BY coalesce(device,operation),revision DESC
         ) current_devices GROUP BY 1,2,3
@@ -62,12 +69,15 @@ internal static partial class MemberApi
         {
             var feature = devices ? "devices" : "attendance";
             var group = app.MapGroup("/api/v1/gym/" + feature).WithMetadata(new Realm(false)).RequireAuthorization(feature + ".view");
-            group.MapGet("", (Guid branch, Guid? member, DateOnly? day, int? page, IdentityStore store,
+            group.MapGet("", (Guid branch, Guid? member, DateOnly? day, int? page, int? reviewPage,
+                Guid? reviewDevice, DateOnly? reviewDay, IdentityStore store,
                 RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
                 Run(store, user, clock, false, async (w, p, allowed) =>
                 {
                     if (!allowed.Contains(branch) || p.Role == "Trainer") throw new AccessDenied();
-                    if (page is < 1 or > 100000) throw new InvalidInput();
+                    if (page is < 1 or > 100000 || reviewPage is < 1 or > 100000) throw new InvalidInput();
+                    var filterDevice = reviewDevice ?? Guid.Empty;
+                    var filterDay = reviewDay?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
                     var rows = Activities(w).Where(x => x.Branch == branch);
                     rows = devices ? rows.Where(x => x.Kind == "register" || x.Kind == "edit" || x.Kind == "map" || x.Kind == "diagnose")
                         : rows.Where(x => x.Kind == "in" || x.Kind == "out" || x.Kind == "correct");
@@ -110,12 +120,15 @@ internal static partial class MemberApi
                                    s.body->'original'->>'user' AS "Code", s.body->'original'->>'wallTime' AS "WallTime"
                             FROM public.simulation_log s
                             WHERE s.tenant={w.Scope} AND s.branch={branch} AND s.kind='scan' AND s.body->>'status'='1'
+                              AND ({!reviewDevice.HasValue} OR s.device={filterDevice})
+                              AND ({!reviewDay.HasValue} OR left(s.body->'original'->>'wallTime',10)={filterDay})
                               AND NOT EXISTS (SELECT FROM public.device_activity m WHERE m.tenant=s.tenant
                                 AND m.branch=s.branch AND m.installation=s.installation AND m.device=s.device
                                 AND m.kind='map' AND m.code=s.body->'original'->>'user')
-                            ORDER BY s.revision DESC LIMIT 25
+                            ORDER BY s.revision DESC LIMIT 26 OFFSET {((reviewPage ?? 1)-1)*25}
                             """).ToArrayAsync(ct) : [];
-                    return new { summary, simulated, probes, review, total = await rows.CountAsync(ct), items = items.Select(x => x.Decode()) };
+                    return new { summary, simulated, probes, review = review.Take(25), moreReview = review.Length > 25,
+                        total = await rows.CountAsync(ct), items = items.Select(x => x.Decode()) };
                 }, ct, feature));
 
             group.MapPost("", (ActivityInput input, IdentityStore store, RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
@@ -151,6 +164,17 @@ internal static partial class MemberApi
                             AND i."Status"=1 AND k.valid_until>{now}
                             """).ToArrayAsync(ct);
                         if (active.Length != 1) throw new AccessDenied();
+                        if (input.Configuration is { Protocol: "TA Push" } push)
+                        {
+                            ValidateTerminal(push);
+                            var identity = input.Device ?? input.Operation;
+                            if (await w.Db.Database.SqlQuery<bool>($"""
+                                SELECT EXISTS(SELECT FROM public.device_activity WHERE tenant={w.Scope}
+                                  AND kind IN ('register','edit') AND coalesce(device,operation)<>{identity}
+                                  AND upper(payload->'input'->'configuration'->>'serial')=upper({push.Serial!}))
+                                  AS "Value"
+                                """).SingleAsync(ct)) throw new DbUpdateConcurrencyException();
+                        }
                         if (input.Kind is not ("diagnose" or "edit") && (input.Code is not { Length: > 0 and <= 32 } code ||
                             !code.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_'))) throw new InvalidInput();
                         if (input.Kind == "register")

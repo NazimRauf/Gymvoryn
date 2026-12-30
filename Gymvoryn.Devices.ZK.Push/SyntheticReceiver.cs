@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Hosting;
 using System.Globalization;
 using System.Text.Json;
+using System.Text;
 using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 
@@ -48,7 +49,7 @@ public static class SyntheticReceiver
                 var receipt = await inbox.Receive(packet, secret, deadline.Token);
                 return Results.Json(receipt);
             }
-            catch (Exception ex) when (ex is JsonException or FormatException or EndOfStreamException)
+            catch (Exception ex) when (ex is JsonException or FormatException or EndOfStreamException or DecoderFallbackException)
             { return Results.BadRequest(); }
             catch (UnauthorizedAccessException) { return Results.StatusCode(403); }
             catch (InvalidDataException) { return Results.Conflict(); }
@@ -60,6 +61,7 @@ public static class SyntheticReceiver
     public static FixturePush Parse(byte[] bytes)
     {
         if (bytes.Length > Maximum) throw new FormatException();
+        _ = new UTF8Encoding(false, true).GetCharCount(bytes);
         using var doc = JsonDocument.Parse(bytes, new() { MaxDepth = 5 });
         var root = doc.RootElement;
         Fields(root, "device", "serial", "firmware", "kind", "records", "command");
