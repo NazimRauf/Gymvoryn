@@ -52,3 +52,11 @@ Hikvision is planning and fixture only. Require exact firmware contracts, licens
 - Complete legacy package-rule migration, reusable schedules across controllers, branch-specific timezone overrides, enrollment failure and revocation processing, approved operator credential rotation and physical reconciliation telemetry. Review device identity replacement and stream epochs for rollover and erased history.
 - Require official vendor protocols, native SDK acquisition and commercial licensing, isolated production workers, independent on-device enrollment, verified permission deployment and readback, device-side schedule and expiry enforcement, local clock and storage qualification, physical attendance recovery, multi-device visit coordination and physical access safety.
 - Production offline staff authentication and disconnected financial posting remain disabled. No synthetic or manufacturer evidence closes a physical release gate.
+
+## Phase 11 backup and recovery gates
+
+- PostgreSQL provisioning, independent cloud/local migration execution, real `pg_dump` backup and real isolated `pg_restore` remain unverified. Qualify forced RLS, restricted roles, data invariants and interruption recovery against an approved isolated database before release.
+- The cloud branch API implements encrypted branch exports and integrity/record inspection only. There is no restore importer, production cutover endpoint, platform-wide disaster recovery API, WAL/PITR, or full sync-journal export. Keep restore synchronization reconciliation, duplicate financial prevention and stale/revoked device permission reconciliation as release gates.
+- Local/removable storage is available; authorized network, off-site object storage, immutability and external notification providers are not configured. Local backup is not ransomware-proof. Recovery key custody, rotation and new-computer recovery after total PC loss are not qualified.
+- Restore compatibility, Windows filesystem/reparse behavior, catalog crash durability, authenticated browser workflows and measured RPO/RTO remain open. The current planning values are not service guarantees.
+- Preserve all previous blockers: vendor protocol and SDK licensing, physical device/access safety and standalone enforcement, production worker isolation, production offline staff authentication and disconnected financial posting.
