@@ -13,5 +13,6 @@
 - **Operating expenses**: debit less credit for `Expense/` journal accounts.
 - **Management operating result**: invoice charges plus other income less operating expenses. It is an invoice-basis management proxy; it does not reconcile receivables, advance balances, taxes or statutory recognition.
 - **Cash movement**: aggregate debit and credit activity on `Collections` and `GL/` accounts. Opening-balance and transfer events are excluded. Opening/closing balances and payment-method allocation are not currently reported.
+- **Receivable aging**: outstanding invoice amount after verified allocation/credit history as of the selected report end date; actual invoice `Due` date determines Current (due date on or after as-of date), 1–30, 31–60, 61–90 and over-90-day overdue buckets. Missing due dates are reported separately. Aging is unavailable when more than 2,000 scoped source events are needed; no partial total is returned.
 
 Undefined ratios, aging buckets, renewal/retention denominators and slot attribution are not emitted as fabricated zeros; those metrics are not yet implemented.

@@ -55,8 +55,8 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 
 ### 12. Payments and receivables
 
-- [ ] Paid/partial/unpaid/overdue invoice, refund, advance, balances, collections, payment method and cashier reports: **Unavailable** in Report Center (source Finance UI exists).
-- [ ] Aging current / 1–30 / 31–60 / 61–90 / over 90 using actual due date or documented rule: **Unavailable**.
+- [ ] Paid/partial/unpaid/overdue invoice, refund, advance, balances, collections, payment method and cashier reports: **Partially implemented**; report now includes outstanding aging buckets only. Invoice status detail, advances, method and cashier report remain unavailable.
+- [ ] Aging current / 1–30 / 31–60 / 61–90 / over 90 using actual due date or documented rule: **Implemented** from actual due dates and verified `MemberLedger` allocations, under a 2,000 source-event cap; over-cap data is explicitly unavailable. Unit verification remains pending.
 - [ ] No fabricated overdue status: **Implemented** as a constraint; aging not implemented.
 
 ### 13–16. Membership, retention, growth and packages
@@ -135,7 +135,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 
 ### 40. Automated tests
 
-- [ ] Decimal/refund/transfer/opening/advance/aging/zero denominator: **Partially implemented**; new financial ledger unit cases added, pending a test runner result; advance/aging/zero denominator tests remain absent.
+- [ ] Decimal/refund/transfer/opening/advance/aging/zero denominator: **Partially implemented**; aging builder and tests are added, but xUnit did not connect to testhost so they are not executed; advance and zero-denominator tests remain absent.
 - [ ] Unique counts, package historical versions, renewals/retention: **Partially implemented** (basic unique/renewal aggregation only).
 - [ ] Date/leap/timezone, slot overlap/overnight/peak: **Partially implemented** (range and daily unit tests; no timezone/slot analytics).
 - [ ] Duplicate/synthetic attendance, branch attribution, authorization/isolation: **Partially implemented** (no DB report auth run).
@@ -189,6 +189,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 | 12.2 financial aggregation | `7dd447b` | Backend Release test-project build passed (0 warnings/errors); Gym Web 31/31 tests and lint passed; SuperAdmin 18/18 tests and lint passed. Full solution wrapper build failed because `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` is unavailable; focused xUnit host did not return a result. | Journal-based management P&L/cash movement service and API/UI, unit tests added but not executed; finance scope and documentation updated. Aging/account/method and accounting qualification remain open. |
 | 12.3 membership expiry metrics | `35e6d80` | Backend Release test-project build passed (0 warnings/errors); Gym Web production build, 31/31 tests and lint passed; xUnit execution did not return a result | Added versioned active-term expiry counts to the branch response and owner view. Expiry unit case is present but unexecuted; renewal/retention denominators remain deferred. |
 | 12.4 attendance time aggregates | `cdb03d7` | Backend Release test-project build passed (0 warnings/errors); Gym Web and SuperAdmin production builds, 31/31 and 18/18 tests, and both app ESLint checks passed; focused xUnit remains without a result | Aggregate eligible observations by tenant-local hour and ISO weekday with accessible tables; no slot attribution or occupancy inference. |
+| 12.5 receivable aging | pending | Backend Release test-project build passed (0 warnings/errors); Gym Web/SuperAdmin builds, 31/31 and 18/18 frontend tests, and app lint passed; aging xUnit case not executed | Actual due-date aging through `MemberLedger`, with a strict 2,000 source-event bound and explicit unavailable response above it. Database/RLS and totals remain unverified. |
 
 ## Additional owner requirement preserved for Phase 13
 

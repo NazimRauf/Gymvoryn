@@ -41,6 +41,14 @@ Added cumulative upcoming expiry counts (7/15/30 days) from the latest versioned
 
 Eligible in-entry observations are now grouped by tenant-local hour and ISO weekday. The report shows per-bucket recorded entries and unique members, plus the hour with the greatest recorded observation count (earliest hour wins ties). The UI has accessible tables for both groupings and labels them as observations, not occupancy. Logical slot attribution, peak/quiet slot policy, and physical visit confirmation are not inferred. A unit test covers hour/weekday grouping and unique-member aggregation, but backend xUnit execution remains stalled. The Release test-project build passed with 0 warnings and errors; Gym Web and SuperAdmin builds, all 31 and 18 frontend tests, and both application ESLint checks passed. Checkpoint `cdb03d7` preserves this increment.
 
+## Phase 12.5 receivable aging in progress
+
+The report now computes current and overdue buckets from actual invoice due dates and verified payment allocations through the existing `MemberLedger`. It uses 1–30, 31–60, 61–90 and over-90-day intervals plus explicit missing-due-date counts. The branch/currency/end-date history read is capped at 2,000 source events; above that, the API returns aging unavailable, never partial totals. Backend project build passed with 0 warnings/errors. Both React applications built; Gym Web 31/31 and SuperAdmin 18/18 tests and app ESLint checks passed. Aging regression tests compile but were not executed.
+
+### xUnit/testhost diagnosis
+
+`dotnet test --list-tests --diag` reached VSTest discovery, which launched the testhost, then waited for its connection. It ended after the SDK's 90-second connection timeout with `TestPlatformException: vstest.console process failed to connect to testhost process`; no test list or counts were emitted. A focused `BusinessAnalyticsTests` run with process-scoped `VSTEST_CONNECTION_TIMEOUT=10` logged `WaitForRequestHandlerConnection` result `258` (failure), printed `Test Run Aborted`, and the `dotnet test` process exit code was **1**. The log reported the launched testhost PID still running at timeout; follow-up `Get-Process` found that PID absent. No unrelated process was stopped. No test case was discovered or executed in these attempts. The cause of the failed host-to-runner connection remains unresolved; this evidence does not prove a test failure or a test pass.
+
 Database-backed API behavior, RLS and tenant/branch isolation still require an approved isolated PostgreSQL environment. Preserve all Phase 11 backup/recovery, vendor and hardware, physical access, production worker, offline authentication and disconnected financial posting blockers in `docs/RELEASE_BLOCKERS.md`.
 
 ## Local checkpoint

@@ -106,7 +106,10 @@ export function portalTests(path: PortalPath) {
       memberships:{active:10,frozen:1,suspended:1,expired:2,scheduled:1,cancelled:1,assignments:2,renewals:1,
         expiringWithin7Days:1,expiringWithin15Days:2,expiringWithin30Days:4,activeByPlan:{BASIC:8,PLUS:2}},
       finance:{cashReceived:1000,refunds:0,collections:1000,invoicedCharges:900,otherIncome:850,expenses:200,
-        managementOperatingResult:1550,cashInflow:1000,cashOutflow:200,netCashMovement:800},daily:[{day:'2026-12-01',newMembers:2,
+        managementOperatingResult:1550,cashInflow:1000,cashOutflow:200,netCashMovement:800,
+        receivables:{available:true,current:{invoiceCount:1,outstanding:100},days1To30:{invoiceCount:1,outstanding:50},
+          days31To60:{invoiceCount:0,outstanding:0},days61To90:{invoiceCount:0,outstanding:0},
+          over90:{invoiceCount:0,outstanding:0},missingDueDate:{invoiceCount:0,outstanding:0}}},daily:[{day:'2026-12-01',newMembers:2,
         confirmedEntries:8,uniqueMembers:6,collections:1000,income:850,expenses:200}]}))
     render(<QueryClientProvider client={new QueryClient()}><BusinessReports
       session={{organization} as unknown as Session} branch="branch" locale="en-PK"
@@ -115,6 +118,7 @@ export function portalTests(path: PortalPath) {
     expect(screen.getAllByText('Income')).toHaveLength(1)
     expect(screen.getByText('Other income')).toBeVisible()
     expect(screen.getByText('Invoiced charges')).toBeVisible()
+    expect(screen.getByRole('table',{name:/Receivable aging/})).toBeVisible()
     expect(screen.getByText('Membership activity')).toBeVisible()
     expect(screen.getByText('Expiring within 30 days')).toBeVisible()
     expect(screen.getByText('Attendance observations by local hour and weekday')).toBeVisible()

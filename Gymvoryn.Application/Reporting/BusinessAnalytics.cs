@@ -24,6 +24,10 @@ public sealed record AnalyticsLedger(Guid Operation,DateOnly Day,string Currency
 public sealed record FinancialAnalytics(decimal CashReceived,decimal Refunds,decimal NetCollections,
     decimal InvoicedCharges,decimal OtherIncome,decimal OperatingExpenses,decimal ManagementOperatingResult,
     decimal CashInflow,decimal CashOutflow,decimal NetCashMovement);
+public sealed record ReceivableAgingBucket(int InvoiceCount,decimal Outstanding);
+public sealed record ReceivableAging(ReceivableAgingBucket Current,ReceivableAgingBucket Days1To30,
+    ReceivableAgingBucket Days31To60,ReceivableAgingBucket Days61To90,ReceivableAgingBucket Over90,
+    ReceivableAgingBucket MissingDueDate);
 public sealed record AnalyticsDay(DateOnly Day,int NewMembers,int ConfirmedEntries,int UniqueMembers,
     decimal Collections,decimal Income,decimal Expenses);
 public sealed record BusinessAnalytics(int Registered,int Active,int NewMembers,int ConfirmedEntries,
@@ -156,5 +160,35 @@ public static class FinancialAnalyticsBuilder
             .Sum(x=>x.Credit);
         return new(cashReceived,refunds,cashReceived-refunds,billed,income,expenses,billed+income-expenses,
             cashIn,cashOut,cashIn-cashOut);
+    }
+}
+
+public static class ReceivableAgingBuilder
+{
+    public static ReceivableAging Build(DateOnly asOf,IEnumerable<Gymvoryn.Domain.Members.FinancialEvent> source,string currency)
+    {
+        if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper))
+            throw new ArgumentException("Currency must be an uppercase ISO code.",nameof(currency));
+        var events=source.Where(x=>x.Command.Member!=Guid.Empty && x.Command.Currency==currency && x.Day<=asOf).ToArray();
+        if(events.Any(x=>x.Command.Operation==Guid.Empty) || events.Select(x=>x.Command.Operation).Distinct().Count()!=events.Length)
+            throw new InvalidDataException("Duplicate or invalid receivable source identity.");
+        var classified=new List<(int? Age,decimal Amount)>();
+        foreach(var group in events.GroupBy(x=>(x.Tenant,x.Command.Branch,x.Command.Member)))
+        {
+            var invoices=new Gymvoryn.Domain.Members.MemberLedger(group).Invoices(asOf);
+            foreach(var invoice in invoices.Where(x=>x.Outstanding>0))
+            {
+                var due=invoice.Document.Command.Due;
+                classified.Add((due is null?null:asOf.DayNumber-due.Value.DayNumber,invoice.Outstanding));
+            }
+        }
+        ReceivableAgingBucket Bucket(Func<int?,bool> test)
+        {
+            var rows=classified.Where(x=>test(x.Age)).ToArray();
+            return new(rows.Length,rows.Sum(x=>x.Amount));
+        }
+        return new(Bucket(x=>x is <=0),Bucket(x=>x is >=1 and <=30),
+            Bucket(x=>x is >=31 and <=60),Bucket(x=>x is >=61 and <=90),
+            Bucket(x=>x is >90),Bucket(x=>x is null));
     }
 }

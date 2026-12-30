@@ -95,6 +95,51 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void AgesOutstandingInvoicesByActualDueDateAndVerifiedAllocations()
+    {
+        var asOf=new DateOnly(2026,12,31);
+        var tenant=Guid.NewGuid();
+        var branch=Guid.NewGuid();
+        var member=Guid.NewGuid();
+        var events=new List<Gymvoryn.Domain.Members.FinancialEvent>();
+        Guid Invoice(DateOnly? due,decimal amount)
+        {
+            var id=Guid.NewGuid();
+            var command=new Gymvoryn.Domain.Members.FeeCommand(id,branch,member,0,"invoice","PKR",amount,Due:due);
+            Gymvoryn.Domain.Members.JournalEntry[] journal=due is null?[]:
+                [new("Receivable",amount,0),new("Contract charges",0,amount)];
+            events.Add(new(tenant,Guid.NewGuid(),new DateTimeOffset(asOf.ToDateTime(TimeOnly.MinValue),TimeSpan.Zero),
+                asOf,events.Count+1,command,"invoice",journal));
+            return id;
+        }
+        Invoice(new(2027,1,1),40);
+        var partial=Invoice(new(2026,12,30),100);
+        Invoice(new(2026,11,30),60);
+        Invoice(new(2026,10,31),70);
+        Invoice(new(2026,10,1),80);
+        Invoice(null,25);
+        var paymentId=Guid.NewGuid();
+        var allocation=new Gymvoryn.Domain.Members.FeeAllocation(partial,25);
+        var payment=new Gymvoryn.Domain.Members.FeeCommand(paymentId,branch,member,0,"payment","PKR",25,
+            Method:"Cash",Allocations:[allocation]);
+        events.Add(new(tenant,Guid.NewGuid(),DateTimeOffset.UtcNow,asOf,events.Count+1,payment,"payment",[]));
+        var verifyId=Guid.NewGuid();
+        var verify=new Gymvoryn.Domain.Members.FeeCommand(verifyId,branch,member,0,"verify","PKR",25,
+            Source:paymentId,Allocations:[allocation]);
+        events.Add(new(tenant,Guid.NewGuid(),DateTimeOffset.UtcNow,asOf,events.Count+1,verify,"verify",
+            [new("Collections",25,0),new("Receivable",0,25)]));
+
+        var report=ReceivableAgingBuilder.Build(asOf,events,"PKR");
+
+        Assert.Equal(new ReceivableAgingBucket(1,40),report.Current);
+        Assert.Equal(new ReceivableAgingBucket(1,75),report.Days1To30);
+        Assert.Equal(new ReceivableAgingBucket(1,60),report.Days31To60);
+        Assert.Equal(new ReceivableAgingBucket(1,70),report.Days61To90);
+        Assert.Equal(new ReceivableAgingBucket(1,80),report.Over90);
+        Assert.Equal(new ReceivableAgingBucket(1,25),report.MissingDueDate);
+    }
+
+    [Fact]
     public void SeparatesInvoiceBasisCollectionsIncomeExpensesAndExternalCashMovement()
     {
         var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));

@@ -62,6 +62,14 @@ internal static partial class MemberApi
                     WHERE tenant={w.Scope} AND branch={branch} AND currency={currency}
                       AND business_day>={start} AND business_day<={end} ORDER BY revision
                     """).ToArrayAsync(ct):[];
+                const int agingHistoryLimit=2000;
+                var agingRows=hasFinance?await w.Db.Database.SqlQuery<FeeRow>($"""
+                    SELECT revision AS "Revision",data::text AS "Data" FROM public.member_finance
+                    WHERE tenant={w.Scope} AND branch={branch} AND currency={currency} AND business_day<={end}
+                    ORDER BY revision LIMIT {agingHistoryLimit+1}
+                    """).ToArrayAsync(ct):[];
+                var receivableAging=hasFinance && agingRows.Length<=agingHistoryLimit
+                    ?ReceivableAgingBuilder.Build(end,agingRows.Select(x=>x.Decode()),currency):null;
                 var financialEvents=hasFinance?ledgerRows.Select(x=>x.Decode()).ToArray():[];
                 var financial=hasFinance?FinancialAnalyticsBuilder.Build(window,financialEvents,currency):null;
                 var ledger=hasFinance?financialEvents.Select(x=>
@@ -83,7 +91,11 @@ internal static partial class MemberApi
                         otherIncome=financial.OtherIncome,expenses=financial.OperatingExpenses,
                         managementOperatingResult=financial.ManagementOperatingResult,
                         cashInflow=financial.CashInflow,cashOutflow=financial.CashOutflow,
-                        netCashMovement=financial.NetCashMovement}:null,
+                        netCashMovement=financial.NetCashMovement,
+                        receivables=new {available=receivableAging is not null,
+                            current=receivableAging?.Current,days1To30=receivableAging?.Days1To30,
+                            days31To60=receivableAging?.Days31To60,days61To90=receivableAging?.Days61To90,
+                            over90=receivableAging?.Over90,missingDueDate=receivableAging?.MissingDueDate}}:null,
                     daily=summary.Daily.Select(x=>new {x.Day,
                         newMembers=hasMembers?(int?)x.NewMembers:null,
                         confirmedEntries=hasAttendance?(int?)x.ConfirmedEntries:null,

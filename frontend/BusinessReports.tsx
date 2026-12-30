@@ -14,10 +14,13 @@ type Report={from:string;to:string;currency:string;
     byHour:{hour:number;recordedEntries:number;uniqueMembers:number}[];
     byWeekday:{isoDay:number;recordedEntries:number;uniqueMembers:number}[]}|null;
   finance:{cashReceived:number;refunds:number;collections:number;invoicedCharges:number;otherIncome:number;
-    expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number}|null;
+    expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number;
+    receivables:{available:boolean;current:AgingBucket|null;days1To30:AgingBucket|null;days31To60:AgingBucket|null;
+      days61To90:AgingBucket|null;over90:AgingBucket|null;missingDueDate:AgingBucket|null}}|null;
   daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
     collections:number|null;income:number|null;expenses:number|null}[]}
 type Range={from:string;to:string}
+type AgingBucket={invoiceCount:number;outstanding:number}
 const date=(value:string)=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'))
 const amount=(value:number,currency:string,locale:Locale)=>formatAmount(value,locale,currency)
 
@@ -102,6 +105,16 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
         <div>Management operating result<strong>{amount(data.finance.managementOperatingResult,data.currency,locale)}</strong></div>
         <div>Net cash movement<strong>{amount(data.finance.netCashMovement,data.currency,locale)}</strong></div>
       </div>
+      <h4>Outstanding receivables by actual invoice due date</h4>
+      {data.finance.receivables.available?<div className="table-scroll"><table><caption>Receivable aging as of {date(data.to)}</caption>
+        <thead><tr><th scope="col">Aging bucket</th><th scope="col">Outstanding invoices</th><th scope="col">Balance</th></tr></thead>
+        <tbody>{([['Current',data.finance.receivables.current],['1–30 days overdue',data.finance.receivables.days1To30],
+          ['31–60 days overdue',data.finance.receivables.days31To60],['61–90 days overdue',data.finance.receivables.days61To90],
+          ['Over 90 days overdue',data.finance.receivables.over90],['Missing due date',data.finance.receivables.missingDueDate]] as const)
+          .map(([label,bucket])=><tr key={label}><th scope="row">{label}</th>
+            <td>{bucket?.invoiceCount.toLocaleString()??'Unavailable'}</td>
+            <td>{bucket?amount(bucket.outstanding,data.currency,locale):'Unavailable'}</td></tr>)}</tbody>
+      </table></div>:<p role="status">Receivable aging is unavailable because the bounded history limit was exceeded.</p>}
     </Card>}
     {data.memberships&&<Card><h3>Membership activity</h3>
       <div className="org-stats">
