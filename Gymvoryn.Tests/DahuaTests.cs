@@ -1,5 +1,5 @@
 using Gymvoryn.Devices.Core;
-using Gymvoryn.Devices.Core.Dahua;
+
 using Gymvoryn.Devices.Core.Hikvision;
 using Gymvoryn.Devices.Core.Dahua;
 
@@ -92,6 +92,72 @@ public class DahuaTests
         journal.FailCommit = false;
         Assert.Equal(1, await feed.CatchUp(journal, default));
         Assert.False(feed.OverflowDetected);
+    }
+
+    [Fact]
+    public async Task ReplayConflictsAndMissingHistoryAreExplicit()
+    {
+        var feed = new SyntheticDahuaFeed(Guid.NewGuid(), SyntheticProfile.DahuaTerminal, 1);
+        var scan = new Scan("one", "unknown", new(2026,1,1), Direction.In);
+        feed.Emit(scan);
+        feed.Emit(scan);
+        Assert.Throws<InvalidDataException>(() => feed.Emit(scan with { User="different" }));
+        Assert.Throws<InvalidOperationException>(() => feed.Emit(scan with { EventId="two" }));
+        await Assert.ThrowsAsync<InvalidDataException>(() => feed.CatchUp(new TestJournal { PositionValue=2 }, default));
+        var journal = new TestJournal();
+        Assert.Equal(1, await feed.CatchUp(journal, default));
+        Assert.Equal(1, feed.RejectedCount);
+        var observation = AttendanceObservation.Normalize(new(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),feed.Identity.Device),
+            Assert.Single(journal.Events), DateTimeOffset.UtcNow, TimeZoneInfo.Utc, TimeZoneInfo.Utc, null, true);
+        Assert.Equal(Review.UnknownUser, observation.Status);
+        Assert.True(observation.Simulated);
+    }
+
+    [Theory]
+    [InlineData("HTTP")]
+    [InlineData("NetSDK")]
+    public void LogicalControllerUsesSharedPolicyAndBoundHistory(string protocol)
+    {
+        var port = new DahuaPort("ASC1202B", protocol);
+        Assert.True(port.Profile.SupportsPlanning(protocol));
+        Assert.False(port.Profile.SupportsPlanning("ISAPI"));
+        Assert.Throws<NotSupportedException>(() => new DahuaPort("ASA1222E",protocol).CreateSyntheticPanel(Guid.NewGuid()));
+        var scope = new DeviceScope(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid());
+        var member = Guid.NewGuid();
+        var wall = new DateTime(2026,1,2,1,0,0);
+        var group = new AccessGroup("Night","", [1], member,null,null,new(2026,1,1),new(2026,2,1),
+            true,false,[new(4,1320,120)],[new(2026,1,9)]);
+        var plan = new AccessPlan(Guid.NewGuid(),scope.Branch,scope.Installation,scope.Device,2,
+            [new(1,"Main","Studio",1,2,true)],[group]);
+        Assert.True(plan.Valid(port.Profile));
+        Assert.False((plan with {Doors=[plan.Doors[0] with {Exit=9}]}).Valid(port.Profile));
+        Assert.True(group.Open(wall));
+        Assert.False(group.Open(wall.AddDays(7)));
+        foreach (var reason in new[]{"eligible","no_membership","payment_unverified"})
+            Assert.Equal(reason,plan.Evaluate(scope.Branch,member,null,1,"Studio",wall,reason));
+        var panel = port.CreateSyntheticPanel(scope.Device,1);
+        var item = new PanelEvent(scope.Device,1,1,"one",wall,AccessSignal.Granted,"42");
+        var now = DateTimeOffset.UtcNow;
+        panel.Emit(item,now);
+        panel.Emit(item,now);
+        Assert.Single(panel.Read(0,100));
+        Assert.Throws<InvalidDataException>(() => panel.Read(2,1));
+        Assert.Throws<InvalidDataException>(() => panel.Emit(item with {Controller=Guid.NewGuid()},now));
+        Assert.Throws<InvalidDataException>(() => panel.Emit(item with {Signal=AccessSignal.Entry},now));
+        Assert.Throws<InvalidOperationException>(() => panel.Emit(item with {EventId="two"},now));
+        PanelObservation Observe(AccessSignal signal,int reader,Guid? mapped) =>
+            PanelObservation.Normalize(scope,plan,item with {Signal=signal, Reader=reader},mapped,TimeZoneInfo.Utc,now);
+        Assert.False(Observe(AccessSignal.Granted,1,member).AttendanceCandidate);
+        Assert.Equal("unmapped",Observe(AccessSignal.Entry,1,null).Review);
+        Assert.True(Observe(AccessSignal.Entry,1,member).AttendanceCandidate);
+        Assert.Equal("reader",Observe(AccessSignal.Exit,1,member).Review);
+        Assert.Equal("recorded",Observe(AccessSignal.Exit,2,member).Review);
+        var progress = new PermissionProgress(plan.Version);
+        Assert.Throws<InvalidDataException>(() => progress.Move(1,PermissionStep.Processing));
+        foreach(var step in new[]{PermissionStep.Processing,PermissionStep.Delivered,PermissionStep.Acknowledged,PermissionStep.Completed})
+            progress = progress.Move(2,step);
+        Assert.Equal(2,progress.Verified);
+        Assert.Empty(port.Capabilities);
     }
 
     private sealed class TestJournal : IPullJournal

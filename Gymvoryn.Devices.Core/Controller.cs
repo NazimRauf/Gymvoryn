@@ -20,9 +20,15 @@ public sealed class SyntheticPanel : IPanel
     public IReadOnlyList<Reader> Readers { get; }
     public IReadOnlyList<PanelQuery> Supported => [PanelQuery.Inventory, PanelQuery.History];
     public PanelStatus Status { get; private set; } = new(true,null,null,null,0,"never");
-    public SyntheticPanel(int doors)
+    private readonly Guid? binding;
+    private readonly Dictionary<string, PanelEvent> events = [];
+    private readonly int capacity;
+    public SyntheticPanel(int doors, Guid? controller = null, int capacity = 10_000)
     {
         if (doors is not (1 or 2 or 4 or 8)) throw new ArgumentOutOfRangeException(nameof(doors));
+        if (controller == Guid.Empty || capacity is < 1 or > 100_000) throw new ArgumentOutOfRangeException();
+        binding = controller;
+        this.capacity = capacity;
         Readers = Enumerable.Range(1,doors).SelectMany(i => new Reader[] {
             new(i,i*2-1,Direction.In), new(i,i*2,Direction.Out) }).ToArray();
     }
@@ -31,6 +37,18 @@ public sealed class SyntheticPanel : IPanel
         if (!Readers.Any(r => r.Door == item.Door && r.ReaderId == item.Reader)) throw new InvalidDataException();
         lock (history)
         {
+            if (binding.HasValue)
+            {
+                if (item.Controller != binding || string.IsNullOrWhiteSpace(item.EventId) || item.EventId.Length > 80 ||
+                    item.User?.Length > 32 || !Enum.IsDefined(item.Signal)) throw new InvalidDataException();
+                if (events.TryGetValue(item.EventId, out var previous))
+                {
+                    if (previous != item) throw new InvalidDataException("Conflicting event identity.");
+                    return;
+                }
+            }
+            if (history.Count >= capacity) throw new InvalidOperationException("Panel history full.");
+            if (binding.HasValue) events.Add(item.EventId, item);
             history.Add(item);
             Status = item.Signal == AccessSignal.ControllerFailure
                 ? Status with { Errors = Status.Errors+1, State="offline", LastEvent=received }
@@ -44,6 +62,7 @@ public sealed class SyntheticPanel : IPanel
         lock (history)
         {
             if (Status.State == "offline") throw new IOException();
+            if (offset > history.Count) throw new InvalidDataException("Panel history gap.");
             return history.Skip((int)offset).Take(limit).ToArray();
         }
     }

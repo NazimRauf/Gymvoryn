@@ -11,8 +11,14 @@ public record DeviceProfile(string Vendor, string Family, string Model, string? 
     string? RelatedVariantEvidence = null, string? HardwareEvidence = null)
 {
     public bool HikvisionPanel => Vendor=="Hikvision" && Family is "Controller" or "Distributed";
+    public bool DahuaPanel => Vendor=="Dahua" && Family is "ASC1" or "ASC2" or "ASC3" or "ASC4";
+    public bool LogicalPanel => Controller || HikvisionPanel || DahuaPanel;
+    // Fixture limits only. Catalog capacity stays unknown.
+    public int PlanningDoors => DahuaPanel ? 4 : Doors ?? 32;
+    public int PlanningReaders => DahuaPanel ? 8 : Readers ?? 64;
     public bool SupportsPlanning(string protocol) => Controller && protocol=="Controller SDK" ||
-        HikvisionPanel && protocol is "ISAPI" or "HCNetSDK";
+        HikvisionPanel && protocol is "ISAPI" or "HCNetSDK" ||
+        DahuaPanel && protocol is "HTTP" or "NetSDK";
     public bool Controller => Vendor == "ZKTeco" && (Family is "C3" or "C3 Plus" or "inBio" or "inBio Pro" ||
         Model is "inBio Pro Plus" or "Atlas Bio" or "C2" or "InBioPC");
     public Compatibility Evidence => Source == null ? Compatibility.Unknown : Compatibility.Documented;

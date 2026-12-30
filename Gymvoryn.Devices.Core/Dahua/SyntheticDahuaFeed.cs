@@ -14,6 +14,9 @@ public sealed class SyntheticDahuaFeed : IDeviceEventSubscriber
     private readonly Channel<bool> wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
     { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = false, SingleWriter = false });
     private readonly int capacity;
+    private readonly Dictionary<string, Scan> events = [];
+    private long rejected;
+    public long RejectedCount { get { lock (sync) return rejected; } }
     private bool overflow;
 
     public DahuaSyntheticIdentity Identity { get; }
@@ -44,7 +47,13 @@ public sealed class SyntheticDahuaFeed : IDeviceEventSubscriber
             throw new InvalidDataException("Invalid synthetic event.");
         lock (sync)
         {
-            if (history.Count >= capacity) { overflow = true; throw new InvalidOperationException("Synthetic event buffer overflow requires catch-up."); }
+            if (events.TryGetValue(observation.EventId, out var previous))
+            {
+                if (previous != observation) throw new InvalidDataException("Conflicting event identity.");
+                return;
+            }
+            if (history.Count >= capacity) { rejected++; overflow = true; throw new InvalidOperationException("Synthetic event buffer overflow requires catch-up."); }
+            events.Add(observation.EventId, observation);
             history.Add(observation);
         }
         wake.Writer.TryWrite(true);
@@ -55,7 +64,8 @@ public sealed class SyntheticDahuaFeed : IDeviceEventSubscriber
     {
         var position = await journal.Position(Identity.Device, token);
         int end;
-        lock (sync) end = history.Count;
+        long failures;
+        lock (sync) { end = history.Count; failures = rejected; }
         if (position < 0 || position > end) throw new InvalidDataException("Invalid synthetic journal position.");
         var start = position;
         while (position < end)
@@ -66,7 +76,7 @@ public sealed class SyntheticDahuaFeed : IDeviceEventSubscriber
             await journal.Commit(Identity.Device, position, page, simulated: true, token);
             position += page.Length;
         }
-        if (position == end) lock (sync) overflow = false;
+        if (position == end) lock (sync) if (failures == rejected) overflow = false;
         return checked((int)(position - start));
     }
 

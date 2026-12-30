@@ -68,7 +68,7 @@ internal static partial class MemberApi
                 var panel=(await Panels(w,input.Branch)).SingleOrDefault(x=>x.Controller==input.Controller);
                 if(panel==null || !panel.Enabled || panel.Installation!=input.Installation) throw new AccessDenied();
                 await ActivePanelInstallation(w,input.Branch,panel.Installation,clock.GetUtcNow());
-                var profile=DeviceCatalog.Profiles.Single(x=>(x.Controller || x.HikvisionPanel) && x.Model==panel.Model);
+                var profile=DeviceCatalog.Profiles.Single(x=>x.LogicalPanel && x.Model==panel.Model);
                 if(!input.Valid(profile)) throw new InvalidInput();
                 var data=JsonSerializer.Serialize(input,Json);
                 if(System.Text.Encoding.UTF8.GetByteCount(data)>32768) throw new InvalidInput();

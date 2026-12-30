@@ -44,6 +44,9 @@ public sealed class DahuaPort : UnavailablePort, IDeviceUserManager, IDeviceEnro
             : DahuaState.DocumentationPending;
     }
 
+    public SyntheticPanel CreateSyntheticPanel(Guid controller, int capacity = 10_000) =>
+        Profile.DahuaPanel ? new(Profile.PlanningDoors, controller, capacity) : throw new NotSupportedException();
+
     public Task<DeviceResult> SetEnabledAsync(string user, bool enabled, CancellationToken cancellation) =>
         Reject(cancellation);
 

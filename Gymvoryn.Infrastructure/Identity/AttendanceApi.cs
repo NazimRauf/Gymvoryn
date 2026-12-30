@@ -44,8 +44,7 @@ internal static partial class MemberApi
         MemberProfile.Field(c.Name, 80, true);
         if (!DeviceCatalog.Profiles.Any(x => x.Model == c.Model && x.Vendor == c.Vendor) ||
             c.Port is < 1 or > 65535 || !IPAddress.TryParse(c.Address, out var ip) ||
-            ip.ToString() != c.Address || ip.GetAddressBytes() is not
-            ([10, _, _, > 0 and < 255] or [172, >= 16 and <= 31, _, > 0 and < 255] or [192, 168, _, > 0 and < 255]) ||
+            ip.ToString() != c.Address || !DeviceNetwork.IsPrivateHost(ip) ||
             string.IsNullOrWhiteSpace(c.Zone) || !TimeZoneInfo.GetSystemTimeZones().Any(z => z.Id == c.Zone) && !TimeZoneInfo.TryConvertIanaIdToWindowsId(c.Zone, out _) ||
             !(c.Vendor switch
             {
@@ -78,7 +77,7 @@ internal static partial class MemberApi
           ORDER BY j.version DESC LIMIT 1
         ) configured ON true GROUP BY 1,2,3
         """).ToArrayAsync(w.Ct);
-        return rows.Select(row=>DeviceCatalog.Profiles.Any(x=>x.HikvisionPanel && x.Vendor==row.Vendor && x.Model==row.Model)
+        return rows.Select(row=>DeviceCatalog.Profiles.Any(x=>(x.HikvisionPanel || x.DahuaPanel) && x.Vendor==row.Vendor && x.Model==row.Model)
             ? row with {Controllers=row.Count}:row).ToArray();
     }
 

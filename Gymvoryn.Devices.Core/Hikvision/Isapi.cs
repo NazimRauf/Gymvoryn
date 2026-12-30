@@ -13,8 +13,7 @@ internal sealed record Reservation(DeviceScope Scope, string Address, int Port, 
     internal Uri Validate(DeviceScope authorized,IPEndPoint endpoint)
     {
         if(!Scope.Valid || Scope!=authorized || Address!=endpoint.Address.ToString() || Port!=endpoint.Port ||
-            Port is <1 or >65535 || endpoint.Address.GetAddressBytes() is not
-            ([10,_,_,>0 and <255] or [172,>=16 and <=31,_,>0 and <255] or [192,168,_,>0 and <255]) ||
+            Port is <1 or >65535 || !DeviceNetwork.IsPrivateHost(endpoint.Address) ||
             ConnectSeconds is <1 or >30 || RequestSeconds is <1 or >60 || Retries is <0 or >3 ||
             new[]{Model,Serial,Firmware}.Any(v=>string.IsNullOrWhiteSpace(v)||v.Length>128||v.Any(char.IsControl)))
             throw new InvalidDataException();
