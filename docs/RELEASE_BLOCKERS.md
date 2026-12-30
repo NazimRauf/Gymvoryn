@@ -45,3 +45,10 @@ Hikvision is planning and fixture only. Require exact firmware contracts, licens
 - Provision verified PostgreSQL binaries and run the isolated real database suite. Correct the shared-offset fixture described in [event processing](devices/DAHUA_EVENT_PROCESSING.md). Verify durable checkpoints, forced RLS and tenant, branch and installation isolation, offline recovery, transactional delivery and lost acknowledgements. Run authenticated Chrome workflows.
 - Obtain official Dahua contracts, acquire NetSDK and commercial licensing, qualify native execution and isolated production workers. Complete request lifecycle controls, device-specific diagnostics, gap recovery and permission readback. Verify interoperability and physical access safety on each intended configuration.
 - Production offline staff authentication and disconnected financial posting remain disabled. All earlier release gates remain in force.
+
+## Phase 10G qualification gates
+
+- Verify the new cloud migration and independent local chain on isolated PostgreSQL. Retain all earlier RLS, branch and installation ownership, concurrency, offline recovery, durable checkpoint, synchronization, lost-ack and authenticated Chrome requirements. The earlier shared-offset fixture has been corrected in source and awaits execution.
+- Complete legacy package-rule migration, reusable schedules across controllers, branch-specific timezone overrides, enrollment failure and revocation processing, approved operator credential rotation and physical reconciliation telemetry. Review device identity replacement and stream epochs for rollover and erased history.
+- Require official vendor protocols, native SDK acquisition and commercial licensing, isolated production workers, independent on-device enrollment, verified permission deployment and readback, device-side schedule and expiry enforcement, local clock and storage qualification, physical attendance recovery, multi-device visit coordination and physical access safety.
+- Production offline staff authentication and disconnected financial posting remain disabled. No synthetic or manufacturer evidence closes a physical release gate.

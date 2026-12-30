@@ -1,0 +1,7 @@
+# Multi-brand interoperability and recovery
+
+Use a dedicated registration per device and a mapping to the same authorized branch member on each. Neither codes nor biometrics are globally interchangeable. No automatic enrollment or historical remapping occurs.
+
+MemberOfflineRoundtrip now uses separate Hikvision and Dahua registrations with matching scan IDs and separate offsets of one. The fixture allowance increased from three to four to retain its later master and module registrations. The prior shared-registration collision was a fixture issue. DeviceExchange already scoped by tenant, branch, installation and device. The two vendor feeds now also validate the current registration vendor on cursor reads and page commits.
+
+Attendance and access history offsets use distinct health stream tags. Legacy untagged pull offsets remain attendance offsets. Push state uses its own protocol marker. CatchUpPanel handles one page of up to 100 observations per transaction. Event identity, normalization, acknowledgements and pending uploads continue through existing journals. No source logs are erased. Repeated delivery with conflicting content fails. Offset beyond retained history fails. Overflow, lost history, equal-length replacement, device storage rollover and event ID reuse after factory resets need explicit device-specific recovery. Physical catch-up and durable restart or lost-ack behavior are unverified.

@@ -1,0 +1,7 @@
+# Universal enrollment
+
+The cloud owner workflow requires devices.configure, a commercial devices entitlement, the authorized branch, an active keyed installation and an existing device-to-member mapping. Select one mapped registration at a time. Cross-brand users share a member ID but keep separate mapping operations. Database indexes enforce one code and one member mapping per device. Unknown observations remain review items.
+
+EnrollmentRequest carries an operation, mapping, branch, expected revision, action, factor mask and optional random synthetic card reference. No user-supplied biometric data or PIN enters this contract. The development fixture allows fingerprint, face, RFID and PIN flags together. Physical capabilities remain independent. Request creates a pending revision. Simulate produces synthetic enrollment. Replacing a synthetic card returns to pending and old references remain reserved. Revocation stays pending until a trustworthy contract exists. A new device identity requires a separate registration after enrollment.
+
+The cloud access_settings journal is append-only with actor, timestamp, operation uniqueness, scope foreign keys, optimistic versions and forced tenant RLS. No enrollment records or visit settings deploy to local machines. The state vocabulary reserves awaiting-device, failure and verified outcomes. No physical executor produces those outcomes. Operators see failed API submissions immediately. A persisted failure queue and completion of physical revocations are outstanding.

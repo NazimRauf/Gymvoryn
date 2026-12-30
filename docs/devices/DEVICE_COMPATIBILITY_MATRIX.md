@@ -149,3 +149,84 @@ Evidence fields are descriptive manufacturer evidence only. HTTP/CGI, attendance
 ## Phase 10F logical planning
 
 The 74 candidates remain 36 ZKTeco, 21 Hikvision and 17 Dahua. Of the Dahua candidates, three ASA attendance and six ASI access terminals have generic fixture scenarios. Eight ASC candidates support shared logical plans only. Ten Dahua entries link manufacturer evidence and seven lack verified exact-model pages. Suffix-specific evidence stays with its cited variant. All 17 await protocol and physical qualification.
+
+## Phase 10G standalone evidence
+
+The table lists exact catalog candidates. All physical enrollment and permission deployment states await hardware verification. Unknown means there is no accepted evidence for that specific standalone behavior in the new matrix. The [capability definitions](STANDALONE_DEVICE_CAPABILITIES.md) explain the separate checks.
+
+| Vendor | Model | Category | Standalone attendance | Local expiry | Local visit limits |
+| --- | --- | --- | --- | --- | --- |
+| ZKTeco | K40 | K | Unknown | Unknown | Unknown |
+| ZKTeco | K50 | K | Unknown | Unknown | Unknown |
+| ZKTeco | K60 | K | Unknown | Unknown | Unknown |
+| ZKTeco | K70 | K | Unknown | Unknown | Unknown |
+| ZKTeco | F18 | F | Unknown | Unknown | Unknown |
+| ZKTeco | F21 | F | Unknown | Unknown | Unknown |
+| ZKTeco | F22 | F | Unknown | Unknown | Unknown |
+| ZKTeco | uFace 302 | uFace | Unknown | Unknown | Unknown |
+| ZKTeco | uFace 800 | uFace | Unknown | Unknown | Unknown |
+| ZKTeco | SpeedFace V5L | SpeedFace | Unknown | Unknown | Unknown |
+| ZKTeco | SpeedFace V4L | SpeedFace | Unknown | Unknown | Unknown |
+| ZKTeco | SpeedFace V3L | SpeedFace | Unknown | Unknown | Unknown |
+| ZKTeco | SenseFace 2A | SenseFace | Unknown | Unknown | Unknown |
+| ZKTeco | SenseFace 3A | SenseFace | Unknown | Unknown | Unknown |
+| ZKTeco | SenseFace 4A | SenseFace | Unknown | Unknown | Unknown |
+| ZKTeco | SenseFace 7A | SenseFace | Unknown | Unknown | Unknown |
+| ZKTeco | MB10 | MB | Unknown | Unknown | Unknown |
+| ZKTeco | MB20 | MB | Unknown | Unknown | Unknown |
+| ZKTeco | MB200 | MB | Unknown | Unknown | Unknown |
+| ZKTeco | MB360 | MB | Unknown | Unknown | Unknown |
+| ZKTeco | C3-100 | C3 | Unknown | Unknown | Unknown |
+| ZKTeco | C3-200 | C3 | Unknown | Unknown | Unknown |
+| ZKTeco | C3-400 | C3 | Unknown | Unknown | Unknown |
+| ZKTeco | C3-100 Plus | C3 Plus | Unknown | Unknown | Unknown |
+| ZKTeco | C3-200 Plus | C3 Plus | Unknown | Unknown | Unknown |
+| ZKTeco | C3-400 Plus | C3 Plus | Unknown | Unknown | Unknown |
+| ZKTeco | inBio160 | inBio | Unknown | Unknown | Unknown |
+| ZKTeco | inBio260 | inBio | Unknown | Unknown | Unknown |
+| ZKTeco | inBio460 | inBio | Unknown | Unknown | Unknown |
+| ZKTeco | inBio160 Pro | inBio Pro | Unknown | Unknown | Unknown |
+| ZKTeco | inBio260 Pro | inBio Pro | Unknown | Unknown | Unknown |
+| ZKTeco | inBio460 Pro | inBio Pro | Unknown | Unknown | Unknown |
+| ZKTeco | inBio Pro Plus | Other | Unknown | Unknown | Unknown |
+| ZKTeco | Atlas Bio | Other | Unknown | Unknown | Unknown |
+| ZKTeco | C2 | Other | Unknown | Unknown | Unknown |
+| ZKTeco | InBioPC | Other | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1A340 | Attendance | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1A850 | Attendance | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1A802 | Attendance | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1T804 | Fingerprint | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1T320 | MinMoe Value | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1T341 | MinMoe Value | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1T342 | MinMoe Value | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1T343 | MinMoe Value | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1T642 | MinMoe Pro | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1T671 | MinMoe Pro | Unknown | Unknown | Unknown |
+| Hikvision | DS-K1T673 | MinMoe Pro | Unknown | Unknown | Unknown |
+| Hikvision | DS-K2601 | Controller | Unknown | Unknown | Unknown |
+| Hikvision | DS-K2602 | Controller | Unknown | Unknown | Unknown |
+| Hikvision | DS-K2604 | Controller | Unknown | Unknown | Unknown |
+| Hikvision | DS-K2801 | Controller | Unknown | Unknown | Unknown |
+| Hikvision | DS-K2802 | Controller | Unknown | Unknown | Unknown |
+| Hikvision | DS-K2804 | Controller | Unknown | Unknown | Unknown |
+| Hikvision | DS-K2700 | Distributed | Unknown | Unknown | Unknown |
+| Hikvision | DS-K27M01 | Distributed | Unknown | Unknown | Unknown |
+| Hikvision | DS-K27M02 | Distributed | Unknown | Unknown | Unknown |
+| Hikvision | DS-K27M04 | Distributed | Unknown | Unknown | Unknown |
+| Dahua | ASA1222E | ASA | Manufacturer documented | Unknown | Unknown |
+| Dahua | ASA1222G | ASA | Unknown | Unknown | Unknown |
+| Dahua | ASA2212A | ASA | Unknown | Unknown | Unknown |
+| Dahua | ASI3213G-MW | ASI3 | Unknown | Unknown | Unknown |
+| Dahua | ASI6213J-MW | ASI6 | Unknown | Unknown | Unknown |
+| Dahua | ASI6214J-MFW | ASI6 | Unknown | Unknown | Unknown |
+| Dahua | ASI7213X | ASI7 | Unknown | Unknown | Unknown |
+| Dahua | ASI7213X-V1 | ASI7 | Unknown | Unknown | Unknown |
+| Dahua | ASI8213Y-V3 | ASI8 | Unknown | Unknown | Unknown |
+| Dahua | ASC1202B | ASC1 | Unknown | Unknown | Unknown |
+| Dahua | ASC1202B-S | ASC1 | Unknown | Unknown | Unknown |
+| Dahua | ASC1204B | ASC1 | Unknown | Unknown | Unknown |
+| Dahua | ASC2202B | ASC2 | Unknown | Unknown | Unknown |
+| Dahua | ASC2204B | ASC2 | Unknown | Unknown | Unknown |
+| Dahua | ASC3202B | ASC3 | Unknown | Unknown | Unknown |
+| Dahua | ASC3204B | ASC3 | Unknown | Unknown | Unknown |
+| Dahua | ASC4204 | ASC4 | Unknown | Unknown | Unknown |
