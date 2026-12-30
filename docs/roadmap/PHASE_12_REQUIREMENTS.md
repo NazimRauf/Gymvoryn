@@ -71,9 +71,9 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 
 ### 17–19. Attendance, time slots and capacity
 
-- [ ] Daily/weekly/monthly, unique visitors, confirmed visits, entry/exit, manual/device, unknowns, duplicates, denied decisions, corrections: **Partially implemented** (eligible entry observations and unique members only).
+- [ ] Daily/weekly/monthly, unique visitors, confirmed visits, entry/exit, manual/device, unknowns, duplicates, denied decisions, corrections: **Partially implemented**; daily eligible observations and unique members plus hour/weekday observation buckets in tenant timezone exist. Confirmed physical visits, source splits, unknown/duplicate/denial categories remain unavailable; the new time aggregate test is not yet executed.
 - [ ] Separate observations from physical visits; scans/policy previews do not count as visits; synthetic excluded from production metrics: **Partially implemented** (entry rows with denied/reentry/corrections excluded, but synthetic provenance exclusion and full observation classes remain incomplete).
-- [ ] Hour/weekday/slot heatmap/peak/quiet, assigned/eligible/visiting members, confirmed visits, package schedules, utilization, overnight: **Unavailable**.
+- [ ] Hour/weekday/slot heatmap/peak/quiet, assigned/eligible/visiting members, confirmed visits, package schedules, utilization, overnight: **Partially implemented** for local-hour and ISO-weekday observation aggregates with earliest-hour tie break; logical time-slot attribution, heatmap, peak/quiet policies, assigned/eligible counts, package utilization and overnight reporting remain unavailable.
 - [ ] Multiple slots, overlaps and attribution without double counting: **Deferred**; document attribution policy before implementation.
 - [ ] Assigned/eligible/visiting/confirmed/current occupancy distinct: **Unavailable** beyond basic wording; no occupancy inference from daily visits.
 - [ ] Optional facility/session capacity, utilization and historical peak: **Unavailable**; no safety-certified occupancy claim.
@@ -188,5 +188,10 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 | 12.1 verification note | `6d9764a` | Baseline verification documented | Prompt #50 supersedes prior partial checklist |
 | 12.2 financial aggregation | `7dd447b` | Backend Release test-project build passed (0 warnings/errors); Gym Web 31/31 tests and lint passed; SuperAdmin 18/18 tests and lint passed. Full solution wrapper build failed because `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` is unavailable; focused xUnit host did not return a result. | Journal-based management P&L/cash movement service and API/UI, unit tests added but not executed; finance scope and documentation updated. Aging/account/method and accounting qualification remain open. |
 | 12.3 membership expiry metrics | `35e6d80` | Backend Release test-project build passed (0 warnings/errors); Gym Web production build, 31/31 tests and lint passed; xUnit execution did not return a result | Added versioned active-term expiry counts to the branch response and owner view. Expiry unit case is present but unexecuted; renewal/retention denominators remain deferred. |
+| 12.4 attendance time aggregates | pending | Backend Release test-project build passed (0 warnings/errors); Gym Web and SuperAdmin production builds, 31/31 and 18/18 tests, and both app ESLint checks passed; focused xUnit remains without a result | Aggregate eligible observations by tenant-local hour and ISO weekday with accessible tables; no slot attribution or occupancy inference. |
+
+## Additional owner requirement preserved for Phase 13
+
+`docs/roadmap/THEME_AND_ANIMATION_REQUIREMENTS.md` contains the additional mandatory acceptance checklist for ten premium themes, tenant/branch/account preference precedence, durable database-backed preferences and offline synchronization, appearance settings, accessible animation modes, SuperAdmin separation and required tests. Status is **Deferred to Phase 13 / not implemented or verified**. It was not included as Phase 12 implementation and Phase 13 has not started.
 
 Update this table and corresponding status bullets at every subsequent local checkpoint.

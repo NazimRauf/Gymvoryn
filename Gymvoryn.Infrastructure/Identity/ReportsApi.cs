@@ -53,7 +53,9 @@ internal static partial class MemberApi
                     """).ToArrayAsync(ct);
                 var correctionIds=corrected.ToHashSet();
                 var visits=activityRows.Select(x=>x.Decode()).Select(x=>new AnalyticsVisit(x.Input.Operation,
-                    x.Input.Member??Guid.Empty,x.Day,x.Status is not ("Denied" or "Reentry") && !correctionIds.Contains(x.Input.Operation))).ToArray();
+                    x.Input.Member??Guid.Empty,x.Day,x.Status is not ("Denied" or "Reentry") && !correctionIds.Contains(x.Input.Operation),
+                    TimeZoneInfo.ConvertTime(x.At,zone).Hour)).ToArray();
+                var attendanceTime=hasAttendance?AttendanceTimeAnalyticsBuilder.Build(window,visits):null;
 
                 var ledgerRows=hasFinance?await w.Db.Database.SqlQuery<FeeRow>($"""
                     SELECT revision AS "Revision",data::text AS "Data" FROM public.member_finance
@@ -74,7 +76,8 @@ internal static partial class MemberApi
                     from=start,to=end,currency,
                     members=hasMembers?new {summary.Registered,summary.Active,summary.NewMembers}:null,
                     memberships=membershipReport,
-                    attendance=hasAttendance?new {summary.ConfirmedEntries,summary.UniqueVisitors}:null,
+                    attendance=hasAttendance?new {summary.ConfirmedEntries,summary.UniqueVisitors,
+                        peakHour=attendanceTime!.PeakHour,byHour=attendanceTime.ByHour,byWeekday=attendanceTime.ByWeekday}:null,
                     finance=hasFinance?new {cashReceived=financial!.CashReceived,refunds=financial.Refunds,
                         collections=financial.NetCollections,invoicedCharges=financial.InvoicedCharges,
                         otherIncome=financial.OtherIncome,expenses=financial.OperatingExpenses,

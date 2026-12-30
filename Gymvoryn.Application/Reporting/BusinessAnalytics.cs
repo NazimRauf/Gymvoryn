@@ -14,7 +14,11 @@ public sealed record AnalyticsRange(DateOnly From,DateOnly To)
 }
 
 public sealed record AnalyticsMember(Guid Id,DateOnly Registered,bool Active);
-public sealed record AnalyticsVisit(Guid Operation,Guid Member,DateOnly Day,bool ConfirmedEntry);
+public sealed record AnalyticsVisit(Guid Operation,Guid Member,DateOnly Day,bool ConfirmedEntry,int? LocalHour=null);
+public sealed record AttendanceHour(int Hour,int RecordedEntries,int UniqueMembers);
+public sealed record AttendanceWeekday(int IsoDay,int RecordedEntries,int UniqueMembers);
+public sealed record AttendanceTimeAnalytics(int RecordedEntries,int UniqueMembers,int? PeakHour,
+    AttendanceHour[] ByHour,AttendanceWeekday[] ByWeekday);
 public sealed record AnalyticsLedger(Guid Operation,DateOnly Day,string Currency,decimal Collections,
     decimal Income,decimal Expenses);
 public sealed record FinancialAnalytics(decimal CashReceived,decimal Refunds,decimal NetCollections,
@@ -70,6 +74,26 @@ public static class AnalyticsBuilder
         return new(memberRows.Length,memberRows.Count(x=>x.Active),windowMembers.Length,entries.Length,
             entries.Select(x=>x.Member).Distinct().Count(),ledgerRows.Sum(x=>x.Collections),ledgerRows.Sum(x=>x.Income),
             ledgerRows.Sum(x=>x.Expenses),daily);
+    }
+}
+
+public static class AttendanceTimeAnalyticsBuilder
+{
+    public static AttendanceTimeAnalytics Build(AnalyticsRange range,IEnumerable<AnalyticsVisit> source)
+    {
+        _=range.Days;
+        var rows=source.Where(x=>x.ConfirmedEntry && x.Day>=range.From && x.Day<=range.To).ToArray();
+        if(rows.Any(x=>x.Operation==Guid.Empty || x.Member==Guid.Empty || x.LocalHour is <0 or >23) ||
+            rows.Select(x=>x.Operation).Distinct().Count()!=rows.Length)
+            throw new InvalidDataException("Duplicate or invalid attendance time fact.");
+        var timed=rows.Where(x=>x.LocalHour.HasValue).ToArray();
+        var byHour=timed.GroupBy(x=>x.LocalHour!.Value).Select(g=>new AttendanceHour(g.Key,g.Count(),g.Select(x=>x.Member).Distinct().Count()))
+            .OrderBy(x=>x.Hour).ToArray();
+        var byWeekday=rows.GroupBy(x=>((int)x.Day.DayOfWeek+6)%7+1)
+            .Select(g=>new AttendanceWeekday(g.Key,g.Count(),g.Select(x=>x.Member).Distinct().Count()))
+            .OrderBy(x=>x.IsoDay).ToArray();
+        int? peak=byHour.Length==0?null:byHour.OrderByDescending(x=>x.RecordedEntries).ThenBy(x=>x.Hour).First().Hour;
+        return new(rows.Length,rows.Select(x=>x.Member).Distinct().Count(),peak,byHour,byWeekday);
     }
 }
 

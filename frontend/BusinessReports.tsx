@@ -10,7 +10,9 @@ type Report={from:string;to:string;currency:string;
   memberships:{active:number;frozen:number;suspended:number;expired:number;scheduled:number;cancelled:number;
     assignments:number;renewals:number;expiringWithin7Days:number;expiringWithin15Days:number;
     expiringWithin30Days:number;activeByPlan:Record<string,number>}|null;
-  attendance:{confirmedEntries:number;uniqueVisitors:number}|null;
+  attendance:{confirmedEntries:number;uniqueVisitors:number;peakHour:number|null;
+    byHour:{hour:number;recordedEntries:number;uniqueMembers:number}[];
+    byWeekday:{isoDay:number;recordedEntries:number;uniqueMembers:number}[]}|null;
   finance:{cashReceived:number;refunds:number;collections:number;invoicedCharges:number;otherIncome:number;
     expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number}|null;
   daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
@@ -71,7 +73,22 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
           <div>Unique members with entries<strong>{data.attendance.uniqueVisitors.toLocaleString()}</strong></div></>}
       </div>}
       {data.attendance&&<p>Recorded entries are software observations. They do not verify physical entry.</p>}
+      {data.attendance&&<p>Peak recorded observation hour: {data.attendance.peakHour==null?'Unavailable':
+        `${String(data.attendance.peakHour).padStart(2,'0')}:00–${String((data.attendance.peakHour+1)%24).padStart(2,'0')}:00`}</p>}
     </Card>
+    {data.attendance&&<Card><h3>Attendance observations by local hour and weekday</h3>
+      <p>Hourly values use tenant timezone. Counts are observations and do not represent occupancy.</p>
+      <div className="table-scroll"><table><caption>Recorded eligible entries by local hour</caption>
+        <thead><tr><th scope="col">Hour</th><th scope="col">Recorded entries</th><th scope="col">Unique members</th></tr></thead>
+        <tbody>{data.attendance.byHour.map(row=><tr key={row.hour}><th scope="row">{String(row.hour).padStart(2,'0')}:00</th>
+          <td>{row.recordedEntries.toLocaleString()}</td><td>{row.uniqueMembers.toLocaleString()}</td></tr>)}</tbody>
+      </table></div>
+      <div className="table-scroll"><table><caption>Recorded eligible entries by ISO weekday</caption>
+        <thead><tr><th scope="col">Weekday number (Monday = 1)</th><th scope="col">Recorded entries</th><th scope="col">Unique members</th></tr></thead>
+        <tbody>{data.attendance.byWeekday.map(row=><tr key={row.isoDay}><th scope="row">{row.isoDay}</th>
+          <td>{row.recordedEntries.toLocaleString()}</td><td>{row.uniqueMembers.toLocaleString()}</td></tr>)}</tbody>
+      </table></div>
+    </Card>}
     {canFinance&&data.finance&&<Card>
       <h3>Financial activity</h3>
       <p>Collections, invoice charges, other income and expenses are separate journal measures. The management result uses invoice charges plus other income less operating expenses; it is not statutory accounting advice.</p>

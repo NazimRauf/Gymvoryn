@@ -76,6 +76,25 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void AggregatesAttendanceByLocalHourAndIsoWeekdayWithoutCountingUniqueMemberTwice()
+    {
+        var range=new AnalyticsRange(new(2026,12,28),new(2027,1,3));
+        var member=Guid.NewGuid();
+        var report=AttendanceTimeAnalyticsBuilder.Build(range,
+            [new(Guid.NewGuid(),member,new(2026,12,31),true,18),
+             new(Guid.NewGuid(),member,new(2026,12,31),true,18),
+             new(Guid.NewGuid(),Guid.NewGuid(),new(2027,1,3),true,9),
+             new(Guid.NewGuid(),Guid.NewGuid(),new(2027,1,3),false,10)]);
+
+        Assert.Equal(3,report.RecordedEntries);
+        Assert.Equal(2,report.UniqueMembers);
+        Assert.Equal(18,report.PeakHour);
+        Assert.Equal(new AttendanceHour(18,2,1),Assert.Single(report.ByHour,x=>x.Hour==18));
+        Assert.Contains(new AttendanceWeekday(4,2,1),report.ByWeekday);
+        Assert.Contains(new AttendanceWeekday(7,1,1),report.ByWeekday);
+    }
+
+    [Fact]
     public void SeparatesInvoiceBasisCollectionsIncomeExpensesAndExternalCashMovement()
     {
         var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));

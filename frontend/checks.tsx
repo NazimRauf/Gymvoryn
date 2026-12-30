@@ -101,7 +101,8 @@ export function portalTests(path: PortalPath) {
   })
   if (!platform) it('shows actual branch analytics and separates collections from income and invoice charges',async()=>{
     const organization=vi.fn(async ()=>({from:'2026-12-01',to:'2026-12-02',currency:'PKR',
-      members:{registered:20,active:17,newMembers:2},attendance:{confirmedEntries:8,uniqueVisitors:6},
+      members:{registered:20,active:17,newMembers:2},attendance:{confirmedEntries:8,uniqueVisitors:6,peakHour:18,
+        byHour:[{hour:18,recordedEntries:5,uniqueMembers:4}],byWeekday:[{isoDay:2,recordedEntries:8,uniqueMembers:6}]},
       memberships:{active:10,frozen:1,suspended:1,expired:2,scheduled:1,cancelled:1,assignments:2,renewals:1,
         expiringWithin7Days:1,expiringWithin15Days:2,expiringWithin30Days:4,activeByPlan:{BASIC:8,PLUS:2}},
       finance:{cashReceived:1000,refunds:0,collections:1000,invoicedCharges:900,otherIncome:850,expenses:200,
@@ -116,6 +117,8 @@ export function portalTests(path: PortalPath) {
     expect(screen.getByText('Invoiced charges')).toBeVisible()
     expect(screen.getByText('Membership activity')).toBeVisible()
     expect(screen.getByText('Expiring within 30 days')).toBeVisible()
+    expect(screen.getByText('Attendance observations by local hour and weekday')).toBeVisible()
+    expect(screen.getByText(/Peak recorded observation hour/)).toBeVisible()
     expect(screen.getByText(/Recorded entries are software observations/)).toBeVisible()
     expect(screen.getByRole('button',{name:'Export CSV'})).toBeVisible()
     expect(organization).toHaveBeenCalledWith(expect.stringContaining('gym/reports?branch=branch&currency=PKR'),undefined,expect.anything())

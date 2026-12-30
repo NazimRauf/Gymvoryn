@@ -37,6 +37,10 @@ Current checkpoint HEAD is `7dd447b`. Earlier Phase 12 baseline test counts (bac
 
 Added cumulative upcoming expiry counts (7/15/30 days) from the latest versioned active membership terms. The API passes actual term start/end dates; the owner view displays the three values. A unit test covers exact day boundaries and excludes frozen/expired periods. The test is added but not executed because the backend test host did not complete. The post-change test project Release build passed with 0 warnings/errors; Gym Web production build and all 31 tests passed, and Gym Web ESLint passed. Checkpoint `35e6d80` preserves the work. Renewal/retention rates, expiry cohorts, returning-member metrics and package sales/collections remain unavailable.
 
+## Phase 12.4 attendance time aggregates in progress
+
+Eligible in-entry observations are now grouped by tenant-local hour and ISO weekday. The report shows per-bucket recorded entries and unique members, plus the hour with the greatest recorded observation count (earliest hour wins ties). The UI has accessible tables for both groupings and labels them as observations, not occupancy. Logical slot attribution, peak/quiet slot policy, and physical visit confirmation are not inferred. A unit test covers hour/weekday grouping and unique-member aggregation, but backend xUnit execution remains stalled. The Release test-project build passed with 0 warnings and errors; Gym Web and SuperAdmin builds, all 31 and 18 frontend tests, and both application ESLint checks passed. Checkpoint pending.
+
 Database-backed API behavior, RLS and tenant/branch isolation still require an approved isolated PostgreSQL environment. Preserve all Phase 11 backup/recovery, vendor and hardware, physical access, production worker, offline authentication and disconnected financial posting blockers in `docs/RELEASE_BLOCKERS.md`.
 
 ## Local checkpoint
