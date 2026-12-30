@@ -1,0 +1,89 @@
+namespace Gymvoryn.Application.Reporting;
+
+public sealed record AnalyticsRange(DateOnly From,DateOnly To)
+{
+    public int Days
+    {
+        get
+        {
+            var days=To.DayNumber-From.DayNumber+1;
+            if(From>To || days>366) throw new ArgumentOutOfRangeException(nameof(To));
+            return days;
+        }
+    }
+}
+
+public sealed record AnalyticsMember(Guid Id,DateOnly Registered,bool Active);
+public sealed record AnalyticsVisit(Guid Operation,Guid Member,DateOnly Day,bool ConfirmedEntry);
+public sealed record AnalyticsLedger(Guid Operation,DateOnly Day,string Currency,decimal Collections,
+    decimal Income,decimal Expenses);
+public sealed record AnalyticsDay(DateOnly Day,int NewMembers,int ConfirmedEntries,int UniqueMembers,
+    decimal Collections,decimal Income,decimal Expenses);
+public sealed record BusinessAnalytics(int Registered,int Active,int NewMembers,int ConfirmedEntries,
+    int UniqueVisitors,decimal Collections,decimal Income,decimal Expenses,AnalyticsDay[] Daily);
+public sealed record AnalyticsMembership(string Status,string Plan);
+public sealed record AnalyticsMembershipChange(DateOnly Day,string Action);
+public sealed record MembershipAnalytics(int Active,int Frozen,int Suspended,int Expired,int Scheduled,int Cancelled,
+    int Assignments,int Renewals,IReadOnlyDictionary<string,int> ActiveByPlan);
+
+/// <summary>Aggregates already-authorized, branch-scoped facts without exposing member identifiers.</summary>
+public static class AnalyticsBuilder
+{
+    public static BusinessAnalytics Build(AnalyticsRange range,IEnumerable<AnalyticsMember> members,
+        IEnumerable<AnalyticsVisit> visits,IEnumerable<AnalyticsLedger> ledger,string currency)
+    {
+        var days=range.Days;
+        if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper))
+            throw new ArgumentException("Currency must be an uppercase ISO code.",nameof(currency));
+        var memberRows=members.ToArray();
+        if(memberRows.Any(x=>x.Id==Guid.Empty) || memberRows.Select(x=>x.Id).Distinct().Count()!=memberRows.Length)
+            throw new InvalidDataException("Duplicate or invalid member identity.");
+        var windowMembers=memberRows.Where(x=>x.Registered>=range.From && x.Registered<=range.To).ToArray();
+
+        var visitRows=visits.ToArray();
+        if(visitRows.Any(x=>x.Operation==Guid.Empty || x.Member==Guid.Empty) ||
+            visitRows.Select(x=>x.Operation).Distinct().Count()!=visitRows.Length)
+            throw new InvalidDataException("Duplicate or invalid attendance identity.");
+        var entries=visitRows.Where(x=>x.ConfirmedEntry && x.Day>=range.From && x.Day<=range.To).ToArray();
+
+        var ledgerRows=ledger.Where(x=>x.Currency==currency && x.Day>=range.From && x.Day<=range.To).ToArray();
+        if(ledgerRows.Any(x=>x.Operation==Guid.Empty || Math.Abs(x.Collections)>1_000_000_000_000m ||
+            Math.Abs(x.Income)>1_000_000_000_000m || Math.Abs(x.Expenses)>1_000_000_000_000m) ||
+            ledgerRows.Select(x=>x.Operation).Distinct().Count()!=ledgerRows.Length)
+            throw new InvalidDataException("Duplicate or invalid financial identity.");
+
+        var registrationsByDay=windowMembers.GroupBy(x=>x.Registered).ToDictionary(x=>x.Key,x=>x.Count());
+        var entriesByDay=entries.GroupBy(x=>x.Day).ToDictionary(x=>x.Key,x=>x.ToArray());
+        var ledgerByDay=ledgerRows.GroupBy(x=>x.Day).ToDictionary(x=>x.Key,x=>x.ToArray());
+
+        var daily=Enumerable.Range(0,days).Select(i=>range.From.AddDays(i)).Select(day=>
+        {
+            var dayEntries=entriesByDay.GetValueOrDefault(day,[]);
+            var money=ledgerByDay.GetValueOrDefault(day,[]);
+            return new AnalyticsDay(day,registrationsByDay.GetValueOrDefault(day),dayEntries.Length,dayEntries.Select(x=>x.Member).Distinct().Count(),
+                money.Sum(x=>x.Collections),money.Sum(x=>x.Income),money.Sum(x=>x.Expenses));
+        }).ToArray();
+        return new(memberRows.Length,memberRows.Count(x=>x.Active),windowMembers.Length,entries.Length,
+            entries.Select(x=>x.Member).Distinct().Count(),ledgerRows.Sum(x=>x.Collections),ledgerRows.Sum(x=>x.Income),
+            ledgerRows.Sum(x=>x.Expenses),daily);
+    }
+}
+
+public static class MembershipAnalyticsBuilder
+{
+    public static MembershipAnalytics Build(AnalyticsRange range,
+        IEnumerable<AnalyticsMembership> memberships,IEnumerable<AnalyticsMembershipChange> changes)
+    {
+        _=range.Days;
+        var periods=memberships.ToArray();
+        if(periods.Any(x=>x.Status is not ("Active" or "Frozen" or "Suspended" or "Expired" or "Scheduled" or "Cancelled") ||
+            string.IsNullOrWhiteSpace(x.Plan) || x.Plan.Length>24)) throw new InvalidDataException("Invalid membership analytics fact.");
+        var actions=changes.Where(x=>x.Day>=range.From && x.Day<=range.To && x.Action is "assign" or "renew").ToArray();
+        var planCounts=periods.Where(x=>x.Status=="Active").GroupBy(x=>x.Plan,StringComparer.Ordinal)
+            .ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.Ordinal);
+        return new(periods.Count(x=>x.Status=="Active"),periods.Count(x=>x.Status=="Frozen"),
+            periods.Count(x=>x.Status=="Suspended"),periods.Count(x=>x.Status=="Expired"),
+            periods.Count(x=>x.Status=="Scheduled"),periods.Count(x=>x.Status=="Cancelled"),
+            actions.Count(x=>x.Action=="assign"),actions.Count(x=>x.Action=="renew"),planCounts);
+    }
+}

@@ -1,0 +1,104 @@
+using Gymvoryn.Application.Reporting;
+using Gymvoryn.Domain.Members;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using System.Globalization;
+using System.Text;
+
+namespace Gymvoryn.Infrastructure.Identity;
+
+internal static partial class MemberApi
+{
+    private sealed record ReportMember(Guid Id,DateOnly Registered,bool Active);
+    private static void MapReports(WebApplication app)
+    {
+        app.MapGet("/api/v1/gym/reports", (Guid branch,DateOnly? from,DateOnly? to,string currency,bool? export,
+            IdentityStore store,RequestIdentity user,TimeProvider clock,CancellationToken ct)=>
+            Run<IResult>(store,user,clock,false,async(w,p,allowed)=>
+            {
+                if(!allowed.Contains(branch) || !p.Permissions.Contains("reports.view") ||
+                    export==true && !p.Permissions.Contains("reports.export")) throw new AccessDenied();
+                if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper)) throw new InvalidInput();
+                var zoneId=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
+                var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+                var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),zone).DateTime);
+                var start=from??today.AddDays(-29);
+                var end=to??today;
+                if(start>end || end.DayNumber-start.DayNumber>=366) throw new InvalidInput();
+                var window=new AnalyticsRange(start,end);
+                var hasMembers=p.Permissions.Contains("members.view");
+                var hasMemberships=p.Permissions.Contains("memberships.view");
+                var hasAttendance=p.Permissions.Contains("attendance.view");
+                var hasFinance=p.Permissions.Contains("finance.reports");
+                var memberRows=hasMembers?await w.Db.Database.SqlQuery<ReportMember>($"""
+                    SELECT id AS "Id",registered AS "Registered",(status={(int)MemberStatus.Active}) AS "Active"
+                    FROM public.members WHERE tenant={w.Scope} AND branch={branch}
+                    """).ToArrayAsync(ct):[];
+                var members=memberRows.Select(x=>new AnalyticsMember(x.Id,x.Registered,x.Active)).ToArray();
+
+                var termEvents=hasMemberships?(await Events(w,branch).ToArrayAsync(ct)).Select(x=>x.Decode()).ToArray():[];
+                var latestTerms=termEvents.Where(x=>x.Term!=null).GroupBy(x=>x.Term!.Id).Select(x=>x.Last().Term!).ToArray();
+                var membershipReport=hasMemberships?MembershipAnalyticsBuilder.Build(window,
+                    latestTerms.Select(x=>new AnalyticsMembership(x.Status(end),x.Plan.Code)),
+                    termEvents.Where(x=>x.Action is "assign" or "renew").Select(x=>new AnalyticsMembershipChange(
+                        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(x.At,zone).DateTime),x.Action))):null;
+
+                var activityRows=hasAttendance?await Activities(w).Where(x=>x.Branch==branch && x.Kind=="in" && x.Day>=start && x.Day<=end)
+                    .ToArrayAsync(ct):[];
+                var operationIds=activityRows.Select(x=>x.Operation).ToArray();
+                var corrected=operationIds.Length==0?[]:await w.Db.Database.SqlQuery<Guid>($"""
+                    SELECT target AS "Value" FROM public.device_activity
+                    WHERE tenant={w.Scope} AND branch={branch} AND kind='correct' AND target=ANY({operationIds})
+                    """).ToArrayAsync(ct);
+                var correctionIds=corrected.ToHashSet();
+                var visits=activityRows.Select(x=>x.Decode()).Select(x=>new AnalyticsVisit(x.Input.Operation,
+                    x.Input.Member??Guid.Empty,x.Day,x.Status is not ("Denied" or "Reentry") && !correctionIds.Contains(x.Input.Operation))).ToArray();
+
+                var ledgerRows=hasFinance?await w.Db.Database.SqlQuery<FeeRow>($"""
+                    SELECT revision AS "Revision",data::text AS "Data" FROM public.member_finance
+                    WHERE tenant={w.Scope} AND branch={branch} AND currency={currency}
+                      AND business_day>={start} AND business_day<={end} ORDER BY revision
+                    """).ToArrayAsync(ct):[];
+                var ledger=hasFinance?ledgerRows.Select(x=>x.Decode())
+                    .Select(x=>new AnalyticsLedger(x.Command.Operation,x.Day,currency,
+                        x.Command.Action is "payment" or "verify" or "verifyAdvance"?x.Journal.Sum(j=>j.Debit):0,
+                        -x.Journal.Where(j=>j.Account.StartsWith("Income/",StringComparison.Ordinal)).Sum(j=>j.Debit-j.Credit),
+                        x.Journal.Where(j=>j.Account.StartsWith("Expense/",StringComparison.Ordinal)).Sum(j=>j.Debit-j.Credit)))
+                    .ToArray():[];
+                var summary=AnalyticsBuilder.Build(window,members,visits,ledger,currency);
+                var response=new
+                {
+                    from=start,to=end,currency,
+                    members=hasMembers?new {summary.Registered,summary.Active,summary.NewMembers}:null,
+                    memberships=membershipReport,
+                    attendance=hasAttendance?new {summary.ConfirmedEntries,summary.UniqueVisitors}:null,
+                    finance=hasFinance?new {summary.Collections,summary.Income,summary.Expenses}:null,
+                    daily=summary.Daily.Select(x=>new {x.Day,
+                        newMembers=hasMembers?(int?)x.NewMembers:null,
+                        confirmedEntries=hasAttendance?(int?)x.ConfirmedEntries:null,
+                        uniqueMembers=hasAttendance?(int?)x.UniqueMembers:null,
+                        collections=hasFinance?x.Collections:(decimal?)null,
+                        income=hasFinance?x.Income:(decimal?)null,
+                        expenses=hasFinance?x.Expenses:(decimal?)null})
+                };
+                if(export!=true) return Results.Ok(response);
+                static string N(int? n)=>n?.ToString(CultureInfo.InvariantCulture)??"";
+                static string M(decimal? n)=>n?.ToString("0.00",CultureInfo.InvariantCulture)??"";
+                w.Record("reports.export");
+                var csv=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");
+                if(hasFinance) csv.Append(",Collections,Income,Expenses");
+                csv.Append("\r\n");
+                foreach(var day in summary.Daily)
+                {
+                    csv.Append(day.Day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)).Append(',')
+                        .Append(N(hasMembers?day.NewMembers:null)).Append(',')
+                        .Append(N(hasAttendance?day.ConfirmedEntries:null)).Append(',')
+                        .Append(N(hasAttendance?day.UniqueMembers:null));
+                    if(hasFinance) csv.Append(',').Append(M(day.Collections)).Append(',').Append(M(day.Income)).Append(',').Append(M(day.Expenses));
+                    csv.Append("\r\n");
+                }
+                return Results.File(Encoding.UTF8.GetBytes(csv.ToString()),"text/csv; charset=utf-8","business-report.csv");
+            },ct,"reports"));
+    }
+}

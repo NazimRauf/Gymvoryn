@@ -1,0 +1,17 @@
+.report-trend-scroll {
+  overflow-x: auto;
+  margin-block: 1rem;
+}
+.report-trend {
+  display: grid;
+  align-items: end;
+  gap: 3px;
+  min-width: 30rem;
+  height: 9rem;
+  border-block-end: 1px solid var(--line);
+}
+.report-trend span {
+  min-height: 2px;
+  background: var(--accent);
+  border-radius: 3px 3px 0 0;
+}

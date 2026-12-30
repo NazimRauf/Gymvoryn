@@ -81,6 +81,7 @@ import Members, { MemberStats } from './Members'
 import Licenses from './Licenses'
 import SyncCenter from './SyncCenter'
 import { BackupCenter } from './BackupCenter'
+import BusinessReports from './BusinessReports'
 import { Organizations, Totals } from './Organizations'
 type Link = [string, string, string, LucideIcon]
 const gym: Link[] = [
@@ -486,8 +487,9 @@ export default function Workspace({
       <Card className="coming">
         <ChartColumn />
         <div>
-          <strong>{session.platform ? 'Platform analytics' : 'Gym performance'}</strong>
-          <p>Operational reports are not available yet.</p>
+          <strong>{session.platform ? 'Platform analytics' : 'Gym business reports'}</strong>
+          <p>{session.platform ? 'Platform analytics require platform reporting access.' : 'Review membership, attendance and authorized financial activity.'}</p>
+          {!session.platform && user.permissions.includes('reports.view') && <a href="#/reports">Open branch reports</a>}
         </div>
       </Card>
     </>
@@ -607,6 +609,8 @@ export default function Workspace({
       selected={selected ?? ''}
       branches={memberBranches}
     />
+  ) : page === 'reports' && !session.platform && !session.local && user.permissions.includes('reports.view') ? (
+    <BusinessReports key={selected} session={session} branch={selected??''} permissions={user.permissions} locale={locale}/>
   ) : page === 'licenses' ? (
     session.platform ? (
       <Organizations key={page} session={session} user={user} branches={false} licensing />

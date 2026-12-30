@@ -60,3 +60,9 @@ Hikvision is planning and fixture only. Require exact firmware contracts, licens
 - Local/removable storage is available; authorized network, off-site object storage, immutability and external notification providers are not configured. Local backup is not ransomware-proof. Recovery key custody, rotation and new-computer recovery after total PC loss are not qualified.
 - Restore compatibility, Windows filesystem/reparse behavior, catalog crash durability, authenticated browser workflows and measured RPO/RTO remain open. The current planning values are not service guarantees.
 - Preserve all previous blockers: vendor protocol and SDK licensing, physical device/access safety and standalone enforcement, production worker isolation, production offline staff authentication and disconnected financial posting.
+
+## Phase 12 reporting gates
+
+- The recovered workspace did not contain Prompt #48's full requirements. The current report/API/UI is an initial branch-scoped aggregate foundation only; reconcile it against the full authorized acceptance criteria before Phase 12 sign-off.
+- Execute report SQL, CSV authorization and cross-tenant/branch denial checks against an approved isolated PostgreSQL environment. Query scale and performance remain unmeasured. Do not represent unrun authenticated report workflows as passed.
+- Cross-branch comparisons, scheduled delivery, custom/saved definitions, PDF, platform analytics, forecasts and warehouse-backed metrics are not implemented in the current tranche. Preserve all Phase 11 recovery and device/security blockers.

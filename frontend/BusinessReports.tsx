@@ -1,0 +1,116 @@
+import {useState,type FormEvent} from 'react'
+import {useQuery} from '@tanstack/react-query'
+import type {Session} from './client'
+import {formatAmount,type Locale} from './region'
+import {Button,Card} from './ui'
+import './business-reports.css'
+
+type Report={from:string;to:string;currency:string;
+  members:{registered:number;active:number;newMembers:number}|null;
+  memberships:{active:number;frozen:number;suspended:number;expired:number;scheduled:number;cancelled:number;
+    assignments:number;renewals:number;activeByPlan:Record<string,number>}|null;
+  attendance:{confirmedEntries:number;uniqueVisitors:number}|null;
+  finance:{collections:number;income:number;expenses:number}|null;
+  daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
+    collections:number|null;income:number|null;expenses:number|null}[]}
+type Range={from:string;to:string}
+const date=(value:string)=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'))
+const amount=(value:number,currency:string,locale:Locale)=>formatAmount(value,locale,currency)
+
+export default function BusinessReports({session,branch,permissions,locale}:{session:Session;branch:string;permissions:string[];locale:Locale}) {
+  const [range,choose]=useState<Range>({from:'',to:''})
+  const [applied,setApplied]=useState<Range>({from:'',to:''})
+  const [message,notify]=useState('')
+  const canFinance=permissions.includes('finance.reports')
+  const canExport=permissions.includes('reports.export')
+  const report=useQuery({queryKey:['business-report',branch,applied,canFinance],retry:false,
+    enabled:!!branch && !session.local && permissions.includes('reports.view'),
+    queryFn:({signal})=>session.organization<Report>(`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR${
+      applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}`,undefined,signal)})
+  const data=report.data
+  const peak=Math.max(1,...(data?.daily??[]).map(x=>x.confirmedEntries??0))
+  function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if(!range.from || !range.to || range.from>range.to) {notify('Choose a valid start and end date.');return}
+    const days=(Date.parse(range.to+'T00:00:00Z')-Date.parse(range.from+'T00:00:00Z'))/86400000+1
+    if(days>366) {notify('Choose a period of 366 days or less.');return}
+    notify('');setApplied(range)
+  }
+  async function exportCsv() {
+    try {
+      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR${
+        applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}&export=true`
+      const csv=await session.organization<string>(query)
+      const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+      const link=document.createElement('a');link.href=url;link.download='business-report.csv';link.click()
+      setTimeout(()=>URL.revokeObjectURL(url),1000)
+      notify('Report CSV downloaded.')
+    } catch {notify('Export denied or unavailable.')}
+  }
+  if(!branch || session.local)return <Card>Select an authorized cloud branch to view business reports.</Card>
+  if(!data)return <Card><h2>Business reports</h2><p>{report.isError?'Report data is unavailable. Check access and try again.':'Loading branch report…'}</p></Card>
+  return <section className="org">
+    <Card>
+      <div className="eyebrow">Branch analytics · {data.currency}</div>
+      <h2>Business reports</h2>
+      <form className="row" onSubmit={submit}>
+        <label>From<input aria-label="Report from" type="date" required value={range.from||data.from} onChange={e=>choose({...range,from:e.target.value})}/></label>
+        <label>To<input aria-label="Report to" type="date" required value={range.to||data.to} onChange={e=>choose({...range,to:e.target.value})}/></label>
+        <Button type="submit">Apply date range</Button>
+        {canExport&&<Button type="button" onClick={exportCsv}>Export CSV</Button>}
+      </form>
+      <p role="status">{message}</p>
+      <p>{date(data.from)} – {date(data.to)}. Figures use branch records for this inclusive business-date range.</p>
+      {(data.members||data.attendance)&&<div className="org-stats">
+        {data.members&&<><div>Registered member accounts<strong>{data.members.registered.toLocaleString()}</strong></div>
+          <div>Current active accounts<strong>{data.members.active.toLocaleString()}</strong></div>
+          <div>New registrations<strong>{data.members.newMembers.toLocaleString()}</strong></div></>}
+        {data.attendance&&<><div>Recorded eligible entries<strong>{data.attendance.confirmedEntries.toLocaleString()}</strong></div>
+          <div>Unique members with entries<strong>{data.attendance.uniqueVisitors.toLocaleString()}</strong></div></>}
+      </div>}
+      {data.attendance&&<p>Recorded entries are software observations. They do not verify physical entry.</p>}
+    </Card>
+    {canFinance&&data.finance&&<Card>
+      <h3>Financial activity</h3>
+      <p>Cash collections, recognized income and expenses are separate journal measures.</p>
+      <div className="org-stats">
+        <div>Collections<strong>{amount(data.finance.collections,data.currency,locale)}</strong></div>
+        <div>Income<strong>{amount(data.finance.income,data.currency,locale)}</strong></div>
+        <div>Expenses<strong>{amount(data.finance.expenses,data.currency,locale)}</strong></div>
+      </div>
+    </Card>}
+    {data.memberships&&<Card><h3>Membership activity</h3>
+      <div className="org-stats">
+        <div>Active memberships<strong>{data.memberships.active.toLocaleString()}</strong></div>
+        <div>Frozen<strong>{data.memberships.frozen.toLocaleString()}</strong></div>
+        <div>Suspended<strong>{data.memberships.suspended.toLocaleString()}</strong></div>
+        <div>Expired<strong>{data.memberships.expired.toLocaleString()}</strong></div>
+        <div>Scheduled<strong>{data.memberships.scheduled.toLocaleString()}</strong></div>
+        <div>Cancelled<strong>{data.memberships.cancelled.toLocaleString()}</strong></div>
+        <div>Assignments in period<strong>{data.memberships.assignments.toLocaleString()}</strong></div>
+        <div>Renewals in period<strong>{data.memberships.renewals.toLocaleString()}</strong></div>
+      </div>
+      {!!Object.keys(data.memberships.activeByPlan).length&&<ul aria-label="Active memberships by package">
+        {Object.entries(data.memberships.activeByPlan).sort(([a],[b])=>a.localeCompare(b)).map(([plan,count])=><li key={plan}>{plan} · {count.toLocaleString()}</li>)}
+      </ul>}
+    </Card>}
+    <Card><h3>Daily activity</h3>
+      {data.attendance&&<div className="report-trend-scroll"><div className="report-trend" role="img"
+        aria-label="Bar chart of recorded eligible entries. Detailed dates and counts are in the table below."
+        style={{gridTemplateColumns:`repeat(${data.daily.length},minmax(3px,1fr))`}}>
+        {data.daily.map(row=><span key={row.day} title={`${date(row.day)} · ${row.confirmedEntries??0}`}
+          style={{height:row.confirmedEntries?`${Math.max(2,row.confirmedEntries/peak*100)}%`:'0%'}} aria-hidden="true"/>)}
+      </div></div>}
+      <div className="table-scroll"><table><caption>Branch activity by business date</caption>
+        <thead><tr><th scope="col">Date</th>{data.members&&<th scope="col">New members</th>}{data.attendance&&<>
+          <th scope="col">Recorded entries</th><th scope="col">Unique members</th></>}{canFinance&&<>
+          <th scope="col">Collections</th><th scope="col">Income</th><th scope="col">Expenses</th></>}</tr></thead>
+        <tbody>{data.daily.map(row=><tr key={row.day}><th scope="row">{date(row.day)}</th>
+          {data.members&&<td>{row.newMembers?.toLocaleString()??'—'}</td>}{data.attendance&&<>
+            <td>{row.confirmedEntries?.toLocaleString()??'—'}</td><td>{row.uniqueMembers?.toLocaleString()??'—'}</td></>}
+          {canFinance&&<><td>{row.collections==null?'—':amount(row.collections,data.currency,locale)}</td>
+            <td>{row.income==null?'—':amount(row.income,data.currency,locale)}</td><td>{row.expenses==null?'—':amount(row.expenses,data.currency,locale)}</td></>}</tr>)}</tbody>
+      </table></div>
+    </Card>
+  </section>
+}

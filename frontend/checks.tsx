@@ -8,6 +8,7 @@ import Portal from './Portal'
 import { DahuaMonitoring } from './Dahua'
 import DeviceCenter from './DeviceCenter'
 import { BackupCenter } from './BackupCenter'
+import BusinessReports from './BusinessReports'
 import Slots from './Slots'
 import DevicePolicies from './DevicePolicies'
 import AccessCenter from './AccessCenter'
@@ -97,6 +98,35 @@ export function portalTests(path: PortalPath) {
     expect(await screen.findByText('Policy saved.')).toBeVisible()
     expect(organization.mock.calls.find(c=>c[1])?.[1]).toEqual(expect.objectContaining({
       action:'configure',branch:'branch',policy:expect.objectContaining({hours:6,enabled:true})}))
+  })
+  if (!platform) it('shows actual branch analytics and separates collections from income',async()=>{
+    const organization=vi.fn(async ()=>({from:'2026-12-01',to:'2026-12-02',currency:'PKR',
+      members:{registered:20,active:17,newMembers:2},attendance:{confirmedEntries:8,uniqueVisitors:6},
+      memberships:{active:10,frozen:1,suspended:1,expired:2,scheduled:1,cancelled:1,assignments:2,renewals:1,activeByPlan:{BASIC:8,PLUS:2}},
+      finance:{collections:1000,income:850,expenses:200},daily:[{day:'2026-12-01',newMembers:2,
+        confirmedEntries:8,uniqueMembers:6,collections:1000,income:850,expenses:200}]}))
+    render(<QueryClientProvider client={new QueryClient()}><BusinessReports
+      session={{organization} as unknown as Session} branch="branch" locale="en-PK"
+      permissions={['reports.view','reports.export','finance.reports']}/></QueryClientProvider>)
+    expect(await screen.findAllByText('Collections')).toHaveLength(2)
+    expect(screen.getAllByText('Income')).toHaveLength(2)
+    expect(screen.getByText('Membership activity')).toBeVisible()
+    expect(screen.getByText(/Recorded entries are software observations/)).toBeVisible()
+    expect(screen.getByRole('button',{name:'Export CSV'})).toBeVisible()
+    expect(organization).toHaveBeenCalledWith(expect.stringContaining('gym/reports?branch=branch&currency=PKR'),undefined,expect.anything())
+  })
+  if (!platform) it('withholds financial report metrics without finance.reports',async()=>{
+    const organization=vi.fn(async ()=>({from:'2026-12-01',to:'2026-12-01',currency:'PKR',
+      members:null,attendance:null,
+      memberships:null,finance:null,daily:[{day:'2026-12-01',newMembers:0,confirmedEntries:0,uniqueMembers:0,
+        collections:null,income:null,expenses:null}]}))
+    render(<QueryClientProvider client={new QueryClient()}><BusinessReports
+      session={{organization} as unknown as Session} branch="branch" locale="en-PK" permissions={['reports.view']}/></QueryClientProvider>)
+    expect(await screen.findByText('Daily activity')).toBeVisible()
+    expect(screen.queryByText('Financial activity')).toBeNull()
+    expect(screen.queryByText('Collections')).toBeNull()
+    expect(screen.queryByText('Registered member accounts')).toBeNull()
+    expect(screen.queryByRole('button',{name:'Export CSV'})).toBeNull()
   })
   if (platform) it('does not request inventory without installations.view', async () => {
     location.hash = '#/installations'
