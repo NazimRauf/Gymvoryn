@@ -187,62 +187,125 @@
   {
     "vendor": "ZKTeco",
     "family": "C3",
-    "model": "C3-100"
+    "model": "C3-100",
+    "source": "https://www.zkteco.com/en/comparison?pid=119",
+    "features": [
+      "26-bit Wiegand"
+    ],
+    "doors": 1,
+    "readers": 2
   },
   {
     "vendor": "ZKTeco",
     "family": "C3",
-    "model": "C3-200"
+    "model": "C3-200",
+    "source": "https://www.zkteco.com/en/comparison?pid=119",
+    "features": [
+      "26-bit Wiegand"
+    ],
+    "doors": 2,
+    "readers": 4
   },
   {
     "vendor": "ZKTeco",
     "family": "C3",
-    "model": "C3-400"
+    "model": "C3-400",
+    "source": "https://www.zkteco.com/en/comparison?pid=119",
+    "features": [
+      "26-bit Wiegand"
+    ],
+    "doors": 4,
+    "readers": 4
   },
   {
     "vendor": "ZKTeco",
     "family": "C3 Plus",
-    "model": "C3-100 Plus"
+    "model": "C3-100 Plus",
+    "source": "https://zkteco.com/en/C3PlusSeries/C3_Plus_Series",
+    "features": [
+      "RS-485 / OSDP and Wiegand, card / password / QR"
+    ],
+    "doors": 1
   },
   {
     "vendor": "ZKTeco",
     "family": "C3 Plus",
-    "model": "C3-200 Plus"
+    "model": "C3-200 Plus",
+    "source": "https://zkteco.com/en/C3PlusSeries/C3_Plus_Series",
+    "features": [
+      "RS-485 / OSDP and Wiegand, card / password / QR"
+    ],
+    "doors": 2
   },
   {
     "vendor": "ZKTeco",
     "family": "C3 Plus",
-    "model": "C3-400 Plus"
+    "model": "C3-400 Plus",
+    "source": "https://zkteco.com/en/C3PlusSeries/C3_Plus_Series",
+    "features": [
+      "RS-485 / OSDP and Wiegand, card / password / QR"
+    ],
+    "doors": 4
   },
   {
     "vendor": "ZKTeco",
     "family": "inBio",
-    "model": "inBio160"
+    "model": "inBio160",
+    "source": "https://www.zkteco.com/en/comparison?pid=145",
+    "features": [
+      "RS-485 and Wiegand"
+    ],
+    "doors": 1,
+    "readers": 4
   },
   {
     "vendor": "ZKTeco",
     "family": "inBio",
-    "model": "inBio260"
+    "model": "inBio260",
+    "source": "https://www.zkteco.com/en/comparison?pid=145",
+    "features": [
+      "RS-485 and Wiegand"
+    ],
+    "doors": 2,
+    "readers": 8
   },
   {
     "vendor": "ZKTeco",
     "family": "inBio",
-    "model": "inBio460"
+    "model": "inBio460",
+    "source": "https://www.zkteco.com/en/comparison?pid=145",
+    "features": [
+      "RS-485 and Wiegand"
+    ],
+    "doors": 4,
+    "readers": 12
   },
   {
     "vendor": "ZKTeco",
     "family": "inBio Pro",
-    "model": "inBio160 Pro"
+    "model": "inBio160 Pro",
+    "source": "https://zkteco.eu/sites/default/files/content/downloads/inbiox60pro_user-manual_v1.0_20210420.pdf#page=21",
+    "features": [
+      "Pro panel manual v1.0"
+    ]
   },
   {
     "vendor": "ZKTeco",
     "family": "inBio Pro",
-    "model": "inBio260 Pro"
+    "model": "inBio260 Pro",
+    "source": "https://zkteco.eu/sites/default/files/content/downloads/inbiox60pro_user-manual_v1.0_20210420.pdf#page=21",
+    "features": [
+      "Pro panel manual v1.0"
+    ]
   },
   {
     "vendor": "ZKTeco",
     "family": "inBio Pro",
-    "model": "inBio460 Pro"
+    "model": "inBio460 Pro",
+    "source": "https://zkteco.eu/sites/default/files/content/downloads/inbiox60pro_user-manual_v1.0_20210420.pdf#page=21",
+    "features": [
+      "Pro panel manual v1.0"
+    ]
   },
   {
     "vendor": "ZKTeco",
@@ -255,7 +318,11 @@
   {
     "vendor": "ZKTeco",
     "family": "Other",
-    "model": "Atlas Bio"
+    "model": "Atlas Bio",
+    "source": "https://zkteco.eu/sites/default/files/content/downloads/atlas-biox60-series-datasheet.pdf#page=3",
+    "features": [
+      "Series with reader options by variant"
+    ]
   },
   {
     "vendor": "ZKTeco",
@@ -265,7 +332,11 @@
   {
     "vendor": "ZKTeco",
     "family": "Other",
-    "model": "InBioPC"
+    "model": "InBioPC",
+    "source": "https://zkteco.com/en/InBioPCSeriesDE10/InBioPC_Series_DE10",
+    "features": [
+      "DE-10 distributed units, 4 or 8 access points by variant"
+    ]
   },
   {
     "vendor": "Hikvision",

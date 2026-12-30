@@ -5,8 +5,10 @@ namespace Gymvoryn.Devices.Core;
 public enum Compatibility { Unknown, Documented, AdapterImplemented, SimulatorVerified, HardwareVerified, Unsupported }
 public record DeviceProfile(string Vendor, string Family, string Model, string? Variant = null,
     string? Source = null, IReadOnlyList<string>? Features = null, string? Firmware = null,
-    int? Doors = null, string? Sdk = null)
+    int? Doors = null, string? Sdk = null, int? Readers = null)
 {
+    public bool Controller => Vendor == "ZKTeco" && (Family is "C3" or "C3 Plus" or "inBio" or "inBio Pro" ||
+        Model is "inBio Pro Plus" or "Atlas Bio" or "C2" or "InBioPC");
     public Compatibility Evidence => Source == null ? Compatibility.Unknown : Compatibility.Documented;
 }
 
