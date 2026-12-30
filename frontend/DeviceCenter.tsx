@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Card } from './ui'
 import profiles from './Catalog.json'
@@ -12,10 +12,29 @@ export default function DeviceCenter() {
     ['K','F','SpeedFace','SenseFace','MB','uFace'].includes(p.family))
   const selected = terminals.find(p => p.model === model)
   const reduce = useReducedMotion()
+  const [hik, setHik] = useState('DS-K1T804')
+  const models = profiles.filter(p => p.vendor === 'Hikvision')
+  const evidence = models.find(p => p.model === hik)
   const candidates = profiles.filter(p => !vendor || vendor === p.vendor)
   const results = candidates.filter(p => (!family || family === p.family) &&
     p.model.toLowerCase().includes(query.trim().toLowerCase()))
   return <motion.section initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }}>
+    <Card>
+      <details>
+        <summary>Hikvision Device Center</summary>
+        <label>Hikvision candidate<select value={hik} onChange={e => setHik(e.target.value)}>
+          {models.map(p => <option key={p.model}>{p.model}</option>)}
+        </select></label>
+        <h3>{evidence?.family} · Manufacturer evidence</h3>
+        <a href={evidence?.evidenceUrl} target="_blank" rel="noreferrer">{evidence?.evidenceModel}</a>
+        <p>{evidence?.isapiListed ? 'ISAPI listed for cited variant' : 'ISAPI unconfirmed'} · Verify suffix and firmware before deployment.</p>
+        <h3>Connection diagnostics</h3>
+        <p>HCNetSDK is unavailable · HTTPS planning only · Physical verification pending</p>
+        <p>Last contact, device time, stream health and retrieval latency unavailable. Event count fixtures contain no attendance records.</p>
+        <button disabled>Read Hikvision history</button>
+        <p>Register the device separately. Use Access Control Center for logical door and reader assignments.</p>
+      </details>
+    </Card>
     <Card>
       <details>
         <summary>ADMS Device Center</summary>

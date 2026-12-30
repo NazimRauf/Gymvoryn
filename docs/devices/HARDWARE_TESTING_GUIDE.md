@@ -11,3 +11,7 @@ Follow [expected registration](ADMS_DEVICE_SETUP.md). On separately approved har
 ## Controller qualification gate
 
 Require exact manufacturer SKU, hardware revision, firmware, reader and module topology, documented host protocol, verified SDK and license, matching Windows architecture, dedicated service identity, private isolated endpoint and protected credentials. Begin with an approved bench panel disconnected from physical locks. Independently compare inventory, event IDs, clock and time zone, reader direction, reconnect and reboot behavior, communication loss, replay and failure states. Record results per tested combination. Permission write and physical safety qualification require separate scopes. Follow [physical boundaries](../security/PHYSICAL_ACCESS_SAFETY.md).
+
+## Phase 10E
+
+For Hikvision record model suffix, region, firmware, topology, supported APIs and consent. Require isolated approved addresses, least privilege test identity, trusted certificate chain, time zone and synthetic users. Verify identity mismatch, clock drift, stream loss, replay, power failure and offline sync against device logs. Separately qualify native packages and independent life safety. No actuation or biometric export.

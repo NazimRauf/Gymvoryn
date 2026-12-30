@@ -1,4 +1,4 @@
-﻿import Licenses from './Licenses'
+import Licenses from './Licenses'
 import SyncCenter from './SyncCenter'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -755,6 +755,9 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
       <Card>
         <span className="eyebrow">Installation center</span>
         <h3>Device inventory</h3>
+        <h4>Hikvision monitoring</h4>
+        {inventory.data && <p>{inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.count,0)} registrations · {inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.controllers,0)} controllers · {inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.doors,0)} logical doors</p>}
+        <p>Planning only · HCNetSDK is unavailable · No verified device health, errors or sync reports</p>
         <h4>Controller monitoring</h4>
         {inventory.data && <p>{inventory.data.reduce((n,r)=>n+r.controllers,0)} controller registrations · {inventory.data.reduce((n,r)=>n+r.doors,0)} logical doors</p>}
         <p>Physical verification pending · No current health or permission report</p>

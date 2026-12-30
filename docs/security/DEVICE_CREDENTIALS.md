@@ -9,3 +9,7 @@ Production gates include dedicated OS and database accounts, protected persisten
 Phase 10C uses a random 32-byte synthetic credential in the existing local store. The [fixture inbox](ADMS_SECURITY.md) checks the latest revision inside the same scoped transaction as ingestion. Rotation invalidates earlier approvals. The ordinary browser has no credential endpoint. Production provisioning and operator replacement remain blocked.
 
 Phase 10D. No controller secret belongs to a plan or event. Existing trusted local protected rotation remains internal and is exercised in the member/offline test. Operator replacement and dedicated Windows worker qualification remain outstanding. No physical controller needs a secret for these tests.
+
+## Phase 10E
+
+Development Windows administrator console only. Configure persistent simulator worker and installation binding. Run Gymvoryn.Devices.Worker --replace-hikvision-secret <device-guid> interactively with hidden input. Never pass the secret as an argument. Verify tenant, registration and worker identity before rotating. Local protected store and SID audit stay outside synchronization. Interactive qualification, production service identity, operator delegation and browser rotation remain pending.

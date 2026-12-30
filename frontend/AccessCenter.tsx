@@ -46,7 +46,7 @@ export default function AccessCenter({session,branch,owner,profile}:Props) {
       <div className="eyebrow">Logical access · No physical commands</div>
       <h2>Access Control Center</h2>
       {directory.isError ? <p>Controller inventory unavailable</p> : !data ? <p>Loading controllers…</p> : !panel ?
-        <p>Register a ZKTeco panel in Device management using Controller SDK. No controllers in this branch.</p> : <>
+        <p>Register a ZKTeco or Hikvision panel in Device management. No controllers in this branch.</p> : <>
         <label>Controller directory<select value={panel.controller} onChange={e=>select(e.target.value)}>
           {data.panels.map(p=><option key={p.controller} value={p.controller}>{p.name} · {p.model}</option>)}
         </select></label>
@@ -59,7 +59,7 @@ export default function AccessCenter({session,branch,owner,profile}:Props) {
         <h3>Controller diagnostics</h3>
         <p>{panel.enabled?'Registered':'Disabled'} · Physical connection and door state unknown · No verified SDK</p>
         <p>Desired revision {panel.plan?.version ?? 0} · Permission deployment unsupported</p>
-        {catalog.filter(c=>c.vendor==='ZKTeco'&&c.model===panel.model).map(c=><p key={c.model}>
+        {catalog.filter(c=>c.model===panel.model).map(c=><p key={c.model}>
           {c.features?.join(' · ')} {c.doors && ' · '+c.doors+' access points'} {c.readers && ' · '+c.readers+' readers'} {c.source && <a href={c.source} target="_blank" rel="noopener noreferrer">Manufacturer evidence</a>}</p>)}
         <Editor key={panel.controller+'-'+panel.plan?.version} panel={panel} branch={branch} session={session} owner={owner}/>
       </>}

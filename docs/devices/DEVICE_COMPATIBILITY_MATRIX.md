@@ -40,27 +40,27 @@ Reviewed 2026-12-29. Each row names a requested candidate. Linked features are d
 |ZKTeco|Other|Atlas Bio|[Series with reader options by variant](https://zkteco.eu/sites/default/files/content/downloads/atlas-biox60-series-datasheet.pdf#page=3)|
 |ZKTeco|Other|C2|Unknown|
 |ZKTeco|Other|InBioPC|[DE-10 distributed units, 4 or 8 access points by variant](https://zkteco.com/en/InBioPCSeriesDE10/InBioPC_Series_DE10)|
-|Hikvision|Attendance|DS-K1A340|Unknown|
-|Hikvision|Attendance|DS-K1A850|Unknown|
-|Hikvision|Attendance|DS-K1A802|Unknown|
+|Hikvision|Attendance|DS-K1A340|[DS-K1A340WX](https://www.hikvision.com/en/products/Access-Control-Products/terminals/face-recognition-terminal/ds-k1a340wx/)|
+|Hikvision|Attendance|DS-K1A850|[DS-K1A8503MF v1.3 2020-06-02](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000099/OFR000128/M000039773/Data_Sheet/DS-K1A8503MF-Fingerprint-Time-Attendance-Terminal_Datasheet_V1.3_20200602.pdf#page=1)|
+|Hikvision|Attendance|DS-K1A802|[DS-K1A802AMF-B v1.0 2020-07-02](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000102/OFR000127/M000039737/Data_Sheet/DS-K1A802AMF-B-Fingerprint-Time-Attendance-Terminal_Datasheet_V1.0_20200702.pdf#page=1)|
 |Hikvision|Fingerprint|DS-K1T804|[Fingerprint, Access control](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000102/OFR000133/M000039822/Data_Sheet/DS-K1T804-Series-Access-Control-Terminal_Datasheet_V1.2_20191028.PDF#page=2) F / MF / EF|
-|Hikvision|MinMoe Value|DS-K1T320|Unknown|
-|Hikvision|MinMoe Value|DS-K1T341|Unknown|
+|Hikvision|MinMoe Value|DS-K1T320|[DS-K1T320 series manual V2.1 2023-11-10](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000059157/User_Manual/UD28901B-C_Baseline_DS-K1T320-Series-Face-Recognition-Terminal_User-Manual_V2.1_20231110.PDF#page=15)|
+|Hikvision|MinMoe Value|DS-K1T341|[DS-K1T341A series manual V3.3 2023-08-02](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000039878/User_Manual/UD17594B-E_Baseline_DS-K1T341A-Series-Face-Recognition-Terminal_User-Manual_V3.3_20230802.pdf#page=14)|
 |Hikvision|MinMoe Value|DS-K1T342|[Face, RS485](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000054133/User_Manual/UD25849B-C_Baseline_DS-K1T342-Series-Face-Recognition-Terminal_User-Manual_V3.0_20240219.pdf#page=144) Series manual V3.0 2024-02-19|
-|Hikvision|MinMoe Value|DS-K1T343|Unknown|
-|Hikvision|MinMoe Pro|DS-K1T642|Unknown|
-|Hikvision|MinMoe Pro|DS-K1T671|Unknown|
-|Hikvision|MinMoe Pro|DS-K1T673|Unknown|
-|Hikvision|Controller|DS-K2601|Unknown|
+|Hikvision|MinMoe Value|DS-K1T343|[DS-K1T343EFWX](https://www.hikvision.com/korean/products/Access-Control-Products/terminals/face-recognition-terminal/ds-k1t343efwx/)|
+|Hikvision|MinMoe Pro|DS-K1T642|[DS-K1T642EF 2023-12-27](https://assets.hikvision.com/prd/public/all/doc/m000039847/DS-K1T642EF_Datasheet_20231227.pdf#page=1)|
+|Hikvision|MinMoe Pro|DS-K1T671|[DS-K1T671MF-L](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000105/OFR000135/M000061576/Data_Sheet/DS-K1T671MF-L.pdf#page=2)|
+|Hikvision|MinMoe Pro|DS-K1T673|[DS-K1T673DBWFX](https://pro-av.hikvision.com/mena-en/products/Access-Control-Products/Face-Recognition-Terminals/Pro-Series/ds-k1t673dbwfx/)|
+|Hikvision|Controller|DS-K2601|[DS-K2601-G](https://www.hikvision.com/en/products/Access-Control-Products/Controllers/access-controller/ds-k2601-g/)|
 |Hikvision|Controller|DS-K2602|[Two-door controller, TCP/IP, RS485](https://assets.hikvision.com/prd/public/all/doc/m000001516/UD06312B_Spec-of-DS-K2600-Network-Access-Controller_V2.0_20220919.pdf#page=1) V2.0 2022-09-19|
-|Hikvision|Controller|DS-K2604|Unknown|
+|Hikvision|Controller|DS-K2604|[DS-K2604-G V1.0 2022-09-19](https://assets.hikvision.com/prd/public/all/doc/m000044678/DS-K2600-G-Series-Access-Controller_Datasheet_V1.0_20220919.pdf#page=1)|
 |Hikvision|Controller|DS-K2801|[Network controller](https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=2) DS-K2800 Series V2.0 2022-09-19|
-|Hikvision|Controller|DS-K2802|Unknown|
+|Hikvision|Controller|DS-K2802|[DS-K2802](https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=1)|
 |Hikvision|Controller|DS-K2804|[Network controller](https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=2) DS-K2800 Series V2.0 2022-09-19|
-|Hikvision|Distributed|DS-K2700|Unknown|
-|Hikvision|Distributed|DS-K27M01|Unknown|
-|Hikvision|Distributed|DS-K27M02|Unknown|
-|Hikvision|Distributed|DS-K27M04|Unknown|
+|Hikvision|Distributed|DS-K2700|[DS-K2700 master](https://www.hikvision.com/cis/products/Access-Control-Products/Controllers/access-controller/ds-k2700/)|
+|Hikvision|Distributed|DS-K27M01|[DS-K27M01 distributed](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001518/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1)|
+|Hikvision|Distributed|DS-K27M02|[DS-K27M02 distributed](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001517/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1)|
+|Hikvision|Distributed|DS-K27M04|[DS-K27M04 distributed](https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001518/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1)|
 |Dahua|ASA|ASA1222E|[Attendance, Fingerprint, Password](https://www.dahuasecurity.com/products/network-products/explosion-proof-%26-anti-corrosion/time-attendance/asa1222e) |
 |Dahua|ASA|ASA1222G|Unknown|
 |Dahua|ASA|ASA2212A|Unknown|
@@ -112,8 +112,12 @@ Read each candidate with the manufacturer links in the inventory above. D means 
 
 For every row, exact firmware build, wire protocol version, HTTP availability and verified HTTPS ingestion remain unknown independently. Vendor adapter implementation, official protocol fixture verification, model-specific simulation, physical connection, attendance retrieval, user management and enrollment verification are each absent. The common synthetic transport is tested separately. See [protocol evidence](ZKTECO_PUSH_PROTOCOL.md).
 
-## Phase 10D • controller evidence • 2026-12-30
+## Phase 10D ï¿½ controller evidence ï¿½ 2026-12-30
 
 74 entries retained, 37 with source links. The 16 controller rows above now show the documented scope. Exact names or spelling variants are listed for the 12 C3 and InBio models. The three linked Other entries are family evidence only. C2-260 is a specific separate designation. The base C2 entry remains unknown. See [research](CONTROLLER_SDK_RESEARCH.md).
 
 Each row separately retains unknown firmware, host API/SDK compatibility, protocol version, offline policy enforcement and event contract. For every model, native adapter implementation, SDK initialization, vendor fixture verification, physical connection, event retrieval, permission deployment, physical status and safety qualification are absent. Synthetic topology and event tests cover generic software contracts only. Reader interface evidence is independent of host API compatibility.
+
+## Phase 10E
+
+[All 21 Hikvision classifications](HIKVISION_ISAPI_RESEARCH.md) distinguish suffix evidence, ISAPI and controller capacities. For every row the adapter is planning only. Message fixtures and generic simulator results apply to software only. Native initialization, connection, attendance, access events, permission writes, enrollment and safety are individually unverified.

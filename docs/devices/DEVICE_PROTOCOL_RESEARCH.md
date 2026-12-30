@@ -9,3 +9,7 @@ Phase 10B, 2026-12-29. Review [Standalone firmware evidence](ZKTECO_PULL_INTEGRA
 Phase 10C, 2026-12-30. [Attendance Push source review](ZKTECO_PUSH_PROTOCOL.md) and [model evidence](DEVICE_COMPATIBILITY_MATRIX.md). No verified licensed protocol distribution, document version, SDK package or redistribution authority obtained. Gymvoryn fixture v1 is independent.
 
 Phase 10D • 2026-12-30. See [official panel sources and SDK review](CONTROLLER_SDK_RESEARCH.md). No qualified native distribution, protocol contract, commercial license or redistribution authorization. No native components installed.
+
+## Phase 10E
+
+[Hikvision evidence](HIKVISION_ISAPI_RESEARCH.md) supports two message tests. System capabilities, time, alertStream, access capabilities, AcsEvent history, user and card operations, door state, schedules and permissions remain disabled pending applicable method, payload, authentication and firmware evidence.

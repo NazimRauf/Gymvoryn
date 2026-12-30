@@ -1,4 +1,4 @@
-﻿import { chromium } from 'playwright-core'
+import { chromium } from 'playwright-core'
 import axe from 'axe-core'
 import https from 'node:https'
 import assert from 'node:assert/strict'
@@ -159,6 +159,8 @@ try {
     await inspect('adms-monitoring')
     await page.getByText('Controller monitoring',{exact:true}).waitFor()
     await inspect('controller-monitoring')
+    await desktop()
+    await inspect('hikvision-monitoring')
   } else {
     await page.locator('a[href="#/branches"]').click()
     await click('Add branch')
@@ -498,6 +500,12 @@ try {
     const memberBranch = await branchPicker.inputValue()
     await branchPicker.selectOption(deviceBranch)
     await page.getByText('Model catalog', { exact: true }).waitFor()
+    const hik = page.getByText('Hikvision Device Center',{exact:true})
+    await hik.click()
+    await page.getByLabel('Hikvision candidate').selectOption('DS-K1T804')
+    await inspect('hikvision-center')
+    await desktop()
+    await hik.click()
     const pushPanel = page.getByText('ADMS Device Center', { exact:true })
     await pushPanel.click()
     await page.getByText(/Physical Push receiver disabled/).waitFor()
@@ -534,6 +542,12 @@ try {
     await inspect('controller-registration')
     await desktop()
     await inspect('device-registration')
+    await desktop()
+    phase='Hikvision registration'
+    await page.locator('#registered-vendor').selectOption('Hikvision')
+    await page.locator('main select[name=model]').selectOption('DS-K27M02')
+    await page.locator('main select[name=protocol]').selectOption('ISAPI')
+    await inspect('hikvision-configuration')
     await desktop()
     phase = 'submit register'
     const registration = page.waitForResponse(r => r.url().endsWith('/gym/devices') && r.request().method() === 'POST')
@@ -588,6 +602,8 @@ try {
     await center.getByLabel('Exit reader').fill('2')
     await inspect('access-door')
     await desktop()
+    await inspect('hikvision-door')
+    await desktop()
     await click('Save logical door')
     await center.getByText(/Desired revision 1/).waitFor()
     const findPerson=async () => {
@@ -609,6 +625,8 @@ try {
     await center.getByText(/Desired revision 2/).waitFor()
     await center.getByText('Access event history').click()
     await inspect('access-center')
+    await desktop()
+    await inspect('hikvision-topology')
     await desktop()
     phase='access preview'
     await center.getByText('Access eligibility preview').click()
@@ -660,7 +678,7 @@ try {
       reason: error.name,
       control:
         phase.includes('sign out') || phase === 'organization' || phase.startsWith('branch ') ||
-        ['controller inventory','logical door','desired access group','access preview'].includes(phase)
+        ['Hikvision registration','controller inventory','logical door','desired access group','access preview'].includes(phase)
           ? error.message.split('\n')[0].slice(0, 120)
           : undefined,
     }),

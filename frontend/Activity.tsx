@@ -1,10 +1,10 @@
-﻿import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session } from './client'
 import { Button, Card, Skeleton } from './ui'
 import profiles from './Catalog.json'
 
-type Config = { name:string; model:string; vendor:string; address:string; port:number; zone:string; serial?:string; firmware?:string; variant?:string; protocol:string }
+type Config = { name:string; model:string; vendor:string; address:string; port:number; zone:string; serial?:string; firmware?:string; variant?:string; masterController?:string; protocol:string }
 type Review = { installation:string; device:string; operation:string; code:string; wallTime:string }
 type Reception = { device:string; recorded:string; received:string; occurred?:string; wallTime:string }
 type Summary = {selectedDay:string;checkIns:number;unique:number;checkOuts:number;visits:number;last?:string;hours:{hour:number;count:number}[]}
@@ -60,8 +60,8 @@ export default function Activity({ session, branch, devices, permissions, profil
     if (pending) return
     const form = e.currentTarget
     const fields = Object.fromEntries(new FormData(form))
-    const { name, model, address, port, protocol, zone, serial, firmware, variant, ...input } = fields
-    const configuration = action === 'register' || action === 'edit' ? { name, model, vendor, address, port: Number(port), protocol, zone, serial: serial || null, firmware: firmware || null, variant: variant || null } : undefined
+    const { name, model, address, port, protocol, zone, serial, firmware, variant, masterController, ...input } = fields
+    const configuration = action === 'register' || action === 'edit' ? { name, model, vendor, address, port: Number(port), protocol, zone, serial: serial || null, firmware: firmware || null, variant: variant || null, masterController: masterController || null } : undefined
     busy(true)
     try {
       const result = await session.organization<Entry>(path, { ...input, ...(editing && {expected:editing.operation,enabled:input.enabled === 'true'}), operation: crypto.randomUUID(), branch, kind: action, configuration })
@@ -138,11 +138,15 @@ export default function Activity({ session, branch, devices, permissions, profil
         {(action === 'register' || action === 'edit') && <>
           <label>Device name<input name="name" defaultValue={cfg?.name} required /></label>
           {editing ? <label>Enabled<select name="enabled" defaultValue={String(editing.enabled)}><option value="true">Enabled</option><option value="false">Disabled</option></select></label> : <label>Device code<input name="code" pattern="[A-Z0-9_\-]+" required /></label>}
-          <label>Vendor<select value={vendor} onChange={e => choose(e.target.value)}>
+          <label>Vendor<select id="registered-vendor" value={vendor} onChange={e => choose(e.target.value)}>
             {['ZKTeco','Hikvision','Dahua'].map(x => <option key={x}>{x}</option>)}
           </select></label>
           <label>Model<select name="model" defaultValue={cfg?.model}>{profiles.filter(x => x.vendor === vendor).map(x => <option key={x.model}>{x.model}</option>)}</select></label>
           <label>Proposed protocol<select name="protocol" defaultValue={cfg?.protocol}>{(vendor === 'ZKTeco' ? ['Standalone','TA Push','AC Push','Controller SDK'] : vendor === 'Dahua' ? ['HTTP','NetSDK'] : ['ISAPI','HCNetSDK']).map(x => <option key={x} value={x}>{x === 'TA Push' ? 'TA Push · ADMS candidate' : x}</option>)}</select></label>
+          {vendor === 'Hikvision' && <>
+            <p>Plan ISAPI over HTTPS with a private address and trusted certificate. HCNetSDK is unavailable. Record the exact variant and firmware. Secrets stay on the local worker.</p>
+            <label>Optional master controller ID for DS-K27M modules<input name="masterController" defaultValue={cfg?.masterController ?? ''} readOnly={action==='edit'} /></label>
+          </>}
           {vendor === 'ZKTeco' && <p>For access panels choose Controller SDK. TA Push requires the expected serial and firmware. Enter the planned private address, port and device time zone. Registration reserves inventory only.</p>}
           {['variant','serial','firmware','address','port','zone'].map(x => <label key={x}>{x}<input name={x} type={x === 'port' ? 'number' : 'text'} defaultValue={cfg?.[x as keyof Config] ?? (x === 'zone' ? 'Asia/Karachi' : '')} required={['address','port','zone'].includes(x)} /></label>)}
           <p>Inventory only. No physical connections, credentials or enrollment.</p>

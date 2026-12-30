@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
@@ -30,6 +30,15 @@ export function portalTests(path: PortalPath) {
     fireEvent.click(screen.getByRole('button',{name:'Evaluate access'}))
     expect(await screen.findByText('Denied · no_membership')).toBeVisible()
     expect(organization.mock.calls.map(x=>x[0]).filter(x=>!x.includes('?'))).toEqual(['gym/access/preview'])
+  })
+  if (!platform) it('keeps Hikvision history unavailable across all planning candidates', () => {
+    render(<DeviceCenter />)
+    fireEvent.click(screen.getByText('Hikvision Device Center'))
+    const choice = screen.getByLabelText('Hikvision candidate') as HTMLSelectElement
+    expect(choice.options).toHaveLength(21)
+    fireEvent.change(choice,{target:{value:'DS-K27M02'}})
+    expect(screen.getByText(/HCNetSDK is unavailable/)).toBeVisible()
+    expect(screen.getByText('Read Hikvision history')).toBeDisabled()
   })
   if (!platform) it('separates ADMS evidence from physical service availability', () => {
     render(<DeviceCenter />)
