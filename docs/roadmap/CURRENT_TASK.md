@@ -23,5 +23,6 @@
 - Backend returns active membership counts by package code and historical `Code@vN`; the term snapshot supplies the version.
 - Gym Web shows an accessible table for the versioned counts and notes they are not invoice totals or collections.
 - Verification: backend Release test-project build passed, 0 warnings/errors. Focused VSTest returned exit 1 after testhost connection timeout (10 seconds), zero tests executed. Gym Web 31/31 tests/build/lint passed. SuperAdmin 18/18 tests/build/lint passed. No database test was executed.
+- The full `.slnx` Release build was attempted after the source checkpoint and failed with 2 warnings/3 errors because the two `.esproj` projects could not resolve `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494`. Both offline npm audits reported zero vulnerabilities. NuGet advisory status remains blocked by NU1301.
 - Commit includes only reporting code, focused test, accessible UI/test, Phase 12 report/checklist/blockers and membership analytics documentation. Git status confirmed the unrelated launch/report files and private untracked files remain outside the commit.
-- Next: continue Phase 12 from this hash; xUnit and PostgreSQL qualification remain blockers.
+- Next: continue Phase 12 from source checkpoint `f052264`; xUnit and PostgreSQL qualification remain blockers. Phase 12 is not complete.

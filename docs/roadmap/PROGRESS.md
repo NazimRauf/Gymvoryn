@@ -31,6 +31,7 @@
 - Security scans: `npm audit --offline` returned 0 vulnerabilities for both React apps. NuGet vulnerability scan failed with NU1301 because nuget.org access is blocked. After that scan altered restore assets, the backend project was restored from the pre-existing global package cache and rebuilt successfully; no dependency versions changed.
 - Approved isolated PostgreSQL environment is unavailable/unverified. The prior 42 database-dependent skips are not passes.
 - Full solution wrapper build previously failed resolving `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494`; C# Release test-project build and direct React app builds are separate evidence.
+- This turn re-ran the full Release build: 2 warnings and 3 errors, all from unavailable `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` in the Web and SuperAdmin `.esproj` wrappers. Both direct app npm offline audits returned zero vulnerabilities.
 
 ## Next step
 
