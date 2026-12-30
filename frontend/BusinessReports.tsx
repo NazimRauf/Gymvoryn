@@ -9,7 +9,7 @@ type Report={from:string;to:string;currency:string;
   members:{registered:number;active:number;newMembers:number}|null;
   memberships:{active:number;frozen:number;suspended:number;expired:number;scheduled:number;cancelled:number;
     assignments:number;renewals:number;expiringWithin7Days:number;expiringWithin15Days:number;
-    expiringWithin30Days:number;activeByPlan:Record<string,number>}|null;
+    expiringWithin30Days:number;activeByPlan:Record<string,number>;activeByPackageVersion:Record<string,number>}|null;
   attendance:{confirmedEntries:number;uniqueVisitors:number;peakHour:number|null;
     byHour:{hour:number;recordedEntries:number;uniqueMembers:number}[];
     byWeekday:{isoDay:number;recordedEntries:number;uniqueMembers:number}[]}|null;
@@ -133,6 +133,11 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
       {!!Object.keys(data.memberships.activeByPlan).length&&<ul aria-label="Active memberships by package">
         {Object.entries(data.memberships.activeByPlan).sort(([a],[b])=>a.localeCompare(b)).map(([plan,count])=><li key={plan}>{plan} · {count.toLocaleString()}</li>)}
       </ul>}
+      {!!Object.keys(data.memberships.activeByPackageVersion).length&&<div className="table-scroll"><table><caption>Active memberships by historical package version</caption>
+        <thead><tr><th scope="col">Package version</th><th scope="col">Active memberships</th></tr></thead>
+        <tbody>{Object.entries(data.memberships.activeByPackageVersion).sort(([a],[b])=>a.localeCompare(b)).map(([plan,count])=><tr key={plan}>
+          <th scope="row">{plan}</th><td>{count.toLocaleString()}</td></tr>)}</tbody>
+      </table><p>Version counts use stored membership terms. Invoice totals and collections are reported separately.</p></div>}
     </Card>}
     <Card><h3>Daily activity</h3>
       {data.attendance&&<div className="report-trend-scroll"><div className="report-trend" role="img"

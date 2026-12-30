@@ -13,13 +13,13 @@ The initial implementation checkpoint was `6d9764a` on `main`. Prompt #50 now pr
 
 ## Verification to complete
 
-At the `6d9764a` baseline, focused analytics tests: 3 passed. Full backend: 286 discovered, 244 passed, 42 PostgreSQL-dependent skipped, 0 failed. Gym Web: 31 passed. SuperAdmin: 18 passed. Combined: 335 discovered, 293 passed, 42 skipped, 0 executed failures. Full `.slnx` Release build passed with 0 warnings and 0 errors. Both frontend production builds, both application ESLint checks and shared frontend ESLint passed. Disconnected bundle verification passed; local Chrome API-outage/theme workflows passed for both apps. Final NuGet scan found no vulnerable packages across all 15 C# projects. Both npm audits reported 0 vulnerabilities. Git whitespace check passed. These baseline results predate the current uncommitted financial changes.
+At the `6d9764a` baseline, focused analytics tests: 3 passed. Full backend: 286 discovered, 244 passed, 42 PostgreSQL-dependent skipped, 0 failed. Gym Web: 31 passed. SuperAdmin: 18 passed. Combined: 335 discovered, 293 passed, 42 skipped, 0 executed failures. Full `.slnx` Release build passed with 0 warnings and 0 errors. Both frontend production builds, both application ESLint checks and shared frontend ESLint passed. Disconnected bundle verification passed; local Chrome API-outage/theme workflows passed for both apps. Final NuGet scan found no vulnerable packages across all 15 C# projects. Both npm audits reported 0 vulnerabilities. Git whitespace check passed. These are baseline results only and predate all changes beginning with checkpoint `7dd447b`.
 
 PostgreSQL-dependent tests remain deferred under the Phase 11 environment blocker; no real report query, report export endpoint against a database, or authenticated report browser workflow has been executed.
 
 ## Remaining work and blockers
 
-Prompt #50's remaining work includes cross-branch comparisons, saved/custom report definitions, scheduled delivery, PDF/XLSX export, receivable aging, plan churn/retention cohorts, forecasts, a reporting warehouse, platform SuperAdmin analytics, and measured large-dataset query performance. Those features are not implemented in the current tranche and must not be claimed as available.
+Prompt #50's remaining work includes advanced receivable/payments reporting beyond the capped aging view, cross-branch comparisons, saved/custom report definitions, scheduled delivery, PDF/XLSX export, plan churn/retention cohorts, forecasts, a reporting warehouse, platform SuperAdmin analytics, and measured large-dataset query performance. Those features are not complete and must not be claimed as available.
 
 ## Phase 12.2 financial reporting in progress
 
@@ -45,9 +45,17 @@ Eligible in-entry observations are now grouped by tenant-local hour and ISO week
 
 The report now computes current and overdue buckets from actual invoice due dates and verified payment allocations through the existing `MemberLedger`. It uses 1–30, 31–60, 61–90 and over-90-day intervals plus explicit missing-due-date counts. The branch/currency/end-date history read is capped at 2,000 source events; above that, the API returns aging unavailable, never partial totals. Backend project build passed with 0 warnings/errors. Both React applications built; Gym Web 31/31 and SuperAdmin 18/18 tests and app ESLint checks passed. Aging regression tests compile but were not executed.
 
+Checkpoint `7f102b3` preserves this implementation and establishes `AGENTS.md`, `docs/roadmap/MASTER_ROADMAP.md`, `REQUIREMENTS.md`, `CURRENT_TASK.md` and `PROGRESS.md` for future-session continuity.
+
+## Continuation 12.8 — package version reporting
+
+The backend membership summary now counts active memberships by package code and historical `Code@vN`, using the version stored on each membership term. Gym Web displays an accessible table of active counts by historical version and explicitly separates those counts from invoice totals and collections. A regression test was added and compiles. The focused xUnit rerun again aborted before test discovery/execution: the VSTest testhost failed to connect after 10 seconds and the runner exited 1. The backend Release test-project build passed with 0 warnings/errors. Gym Web completed 31/31 tests, a production build and ESLint. SuperAdmin completed 18/18 tests, a production build and ESLint. Database verification remains deferred.
+
 ### xUnit/testhost diagnosis
 
 `dotnet test --list-tests --diag` reached VSTest discovery, which launched the testhost, then waited for its connection. It ended after the SDK's 90-second connection timeout with `TestPlatformException: vstest.console process failed to connect to testhost process`; no test list or counts were emitted. A focused `BusinessAnalyticsTests` run with process-scoped `VSTEST_CONNECTION_TIMEOUT=10` logged `WaitForRequestHandlerConnection` result `258` (failure), printed `Test Run Aborted`, and the `dotnet test` process exit code was **1**. The log reported the launched testhost PID still running at timeout; follow-up `Get-Process` found that PID absent. No unrelated process was stopped. No test case was discovered or executed in these attempts. The cause of the failed host-to-runner connection remains unresolved; this evidence does not prove a test failure or a test pass.
+
+Offline dependency checks: `npm audit --offline` reported 0 vulnerabilities for each React app. `dotnet list ... package --vulnerable --include-transitive` could not complete: NuGet returned `NU1301` because access to `api.nuget.org:443` was forbidden. Its attempted restore temporarily made `--no-restore` compilation fail; assets were restored from the existing local global-packages cache only (`dotnet restore --source C:\Users\Techno One IT\.nuget\packages -p:NuGetAudit=false`) and the backend Release test-project build then passed again. No dependency versions or project files changed. NuGet advisory status remains unverified.
 
 Database-backed API behavior, RLS and tenant/branch isolation still require an approved isolated PostgreSQL environment. Preserve all Phase 11 backup/recovery, vendor and hardware, physical access, production worker, offline authentication and disconnected financial posting blockers in `docs/RELEASE_BLOCKERS.md`.
 

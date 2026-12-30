@@ -32,11 +32,11 @@ public sealed record AnalyticsDay(DateOnly Day,int NewMembers,int ConfirmedEntri
     decimal Collections,decimal Income,decimal Expenses);
 public sealed record BusinessAnalytics(int Registered,int Active,int NewMembers,int ConfirmedEntries,
     int UniqueVisitors,decimal Collections,decimal Income,decimal Expenses,AnalyticsDay[] Daily);
-public sealed record AnalyticsMembership(string Status,string Plan,DateOnly? Start=null,DateOnly? End=null);
+public sealed record AnalyticsMembership(string Status,string Plan,DateOnly? Start=null,DateOnly? End=null,int Version=1);
 public sealed record AnalyticsMembershipChange(DateOnly Day,string Action);
 public sealed record MembershipAnalytics(int Active,int Frozen,int Suspended,int Expired,int Scheduled,int Cancelled,
     int Assignments,int Renewals,int ExpiringWithin7Days,int ExpiringWithin15Days,int ExpiringWithin30Days,
-    IReadOnlyDictionary<string,int> ActiveByPlan);
+    IReadOnlyDictionary<string,int> ActiveByPlan,IReadOnlyDictionary<string,int> ActiveByPackageVersion);
 
 /// <summary>Aggregates already-authorized, branch-scoped facts without exposing member identifiers.</summary>
 public static class AnalyticsBuilder
@@ -109,18 +109,20 @@ public static class MembershipAnalyticsBuilder
         _=range.Days;
         var periods=memberships.ToArray();
         if(periods.Any(x=>x.Status is not ("Active" or "Frozen" or "Suspended" or "Expired" or "Scheduled" or "Cancelled") ||
-            string.IsNullOrWhiteSpace(x.Plan) || x.Plan.Length>24)) throw new InvalidDataException("Invalid membership analytics fact.");
+            string.IsNullOrWhiteSpace(x.Plan) || x.Plan.Length>24 || x.Version<1)) throw new InvalidDataException("Invalid membership analytics fact.");
         var actions=changes.Where(x=>x.Day>=range.From && x.Day<=range.To && (x.Action is "assign" or "renew")).ToArray();
         var active=periods.Where(x=>x.Status=="Active").ToArray();
         int Expiring(int days)=>active.Count(x=>x.End is { } end && end.DayNumber-range.To.DayNumber>0 &&
             end.DayNumber-range.To.DayNumber<=days);
         var planCounts=active.GroupBy(x=>x.Plan,StringComparer.Ordinal)
             .ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.Ordinal);
+        var versionCounts=active.GroupBy(x=>$"{x.Plan}@v{x.Version}",StringComparer.Ordinal)
+            .ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.Ordinal);
         return new(periods.Count(x=>x.Status=="Active"),periods.Count(x=>x.Status=="Frozen"),
             periods.Count(x=>x.Status=="Suspended"),periods.Count(x=>x.Status=="Expired"),
             periods.Count(x=>x.Status=="Scheduled"),periods.Count(x=>x.Status=="Cancelled"),
             actions.Count(x=>x.Action=="assign"),actions.Count(x=>x.Action=="renew"),
-            Expiring(7),Expiring(15),Expiring(30),planCounts);
+            Expiring(7),Expiring(15),Expiring(30),planCounts,versionCounts);
     }
 }
 

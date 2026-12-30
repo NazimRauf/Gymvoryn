@@ -47,7 +47,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 
 ### 9–11. Financial, P&L and cash flow
 
-- [ ] Revenue/expense/collection/other income/refund/receivable/advance/account/opening/transfer/register/period reports and daily/month/year summaries: **Partially implemented**; the API now reports range collections/refunds, invoice charges, other income, operating expense, management result and aggregate cash movement; receivable aging, balances by account, payment method and period rollups remain unavailable.
+- [ ] Revenue/expense/collection/other income/refund/receivable/advance/account/opening/transfer/register/period reports and daily/month/year summaries: **Partially implemented**; the API reports range collections/refunds, invoice charges, other income, operating expense, management result, aggregate cash movement and capped due-date receivable aging; balances by account, payment method and period rollups remain unavailable.
 - [ ] Exact decimals, append-only ledger, transfers excluded, opening balances excluded from period income, advances/refunds/reversals handled: **Partially implemented**; unit cases were added for exact decimal journal totals, refund netting, transfer exclusion and opening balance exclusion; these tests are not yet verified because the focused test host did not return a result.
 - [ ] P&L distinguishes cash, invoiced/recognized revenue, receivables, advances/deferred payments, refunds, operating costs and net operating result: **Partially implemented**; management result is invoice charges plus other income less operating expenses, with collections and refunds separate; statutory recognition and receivables/advances reconciliation are not implemented.
 - [ ] Recognition rules and non-statutory/accounting-review limitation: **Partially implemented** in existing finance docs; Phase 12 definition needed.
@@ -66,7 +66,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 - [ ] Expiry 7/15/30 days, renewal/retention/churn, returning/reactivated members and cohorts: **Unavailable**. Denominators, zero denominator, observation windows and non-equivalence of expiry/churn must be defined.
 - [ ] Growth by period/branch/package and net growth: **Partially implemented** (new registrations by day only; no branch comparison/net growth).
 - [ ] Registration source only if data exists; no invented demographics: **Implemented** as a constraint; source metrics unavailable.
-- [ ] Package popularity/sales/renewal/invoice/collection/outstanding/history using historical versions: **Partially implemented** (active membership count by package code only).
+- [ ] Package popularity/sales/renewal/invoice/collection/outstanding/history using historical versions: **Partially implemented** (active membership counts by package code and stored historical version; sales, invoice/collection/outstanding and cohort comparisons remain unavailable).
 - [ ] No invented package cost/profitability: **Implemented** as a constraint.
 
 ### 17–19. Attendance, time slots and capacity
@@ -144,36 +144,44 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 ### 41. Verification
 
 - [ ] Full Release build and backend/Gym Web/SuperAdmin suites after each source tranche: **Partially implemented**; record new actual results below per checkpoint.
-- [ ] Focused report/finance/member/attendance/access/device/backup suites: **Partially implemented**; backend full suite contains existing tests, DB tests skipped.
-- [ ] Both front production builds, both app lint, shared lint, disconnected bundle, Chrome workflows, export inspection, NuGet/npm advisories and Git whitespace: **Partially implemented**; only actual executed checks may be marked verified. PDF/XLSX inspection is blocked until those exports exist.
+- [ ] Focused report/finance/member/attendance/access/device/backup suites: **Not executed for current backend changes**; VSTest testhost connection failure is documented in the completion report. Compilation is not test execution; previous database skips remain skipped.
+- [ ] Both front production builds/tests/lint passed for the latest UI change; `npm audit --offline` reported 0 for each app. Shared lint is unavailable from the shared folder (no applicable config); NuGet advisory scan failed with NU1301 due blocked nuget.org. CSV file inspection, disconnected bundle and Chrome workflows are not current-source verified; PDF/XLSX do not exist.
 - [ ] Report discovered/executed/passed/failed/skipped without overlap; skips are not passes: **Implemented** as reporting requirement.
 
 ### 42. Checkpoints
 
 - [x] Existing Phase 12 checkpoint `a95ab64` reporting foundation.
 - [x] Existing verification record `6d9764a`.
-- [ ] 12.2 finance; 12.3 membership/package; 12.4 attendance/time slots/devices/branches; 12.5 dashboard/Report Center; 12.6 exports/saved/scheduled/SuperAdmin; 12.7 full regression/docs.
+- [x] 12.2 finance, 12.3 membership expiry, 12.4 attendance hour/weekday, and 12.5 capped receivable-aging foundations have local checkpoints with partial verification only.
+- [ ] Remaining Phase 12: membership/package performance and retention, time-slot utilization, device/access and branch comparisons, full dashboard, PDF/XLSX, saved/scheduled reports, forecasts, platform analytics and complete regression/handover.
 - [ ] Stage explicit intended files, inspect staged names, no private files, no push.
+
+### Continuation checkpoint 12.8 — package version reporting
+
+- [x] Aggregate active memberships by package code and historical version snapshot (`Code@vN`). **Implemented; backend test-project Release build passed. New xUnit test compiles but was not executed.**
+- [x] Display versioned active counts in an accessible Gym Web table; keep package membership counts distinct from invoice totals and collections. **Implemented; Gym Web 31/31 tests, build and ESLint passed.**
+- [ ] Execute package-version regression test: **Deferred** because VSTest testhost failed to connect after 10 seconds; exit code 1, zero test cases executed.
+- [ ] Verify report against isolated PostgreSQL, forced RLS and authorized branch data: **Deferred** (no approved environment).
+- [ ] Continue remaining Phase 12 analytics, PDF/XLSX, scheduling and SuperAdmin scope: **Partially implemented / unavailable** as detailed above.
 
 ### 43. Required documentation
 
-- [ ] `docs/roadmap/PHASE_12_REQUIREMENTS.md` — **Implemented** (this checklist; update every checkpoint).
-- [ ] `docs/PHASE_12_COMPLETION_REPORT.md` — **Partially implemented**; update actual state/results.
-- [ ] `docs/architecture/REPORTING_ARCHITECTURE.md` — **Unavailable**.
-- [ ] `docs/architecture/METRIC_DEFINITIONS.md` — **Unavailable**.
-- [ ] `docs/architecture/FINANCIAL_REPORTING.md` — **Partially implemented**; existing foundational financial report doc, update for Phase 12.
-- [ ] `docs/architecture/MEMBERSHIP_ANALYTICS.md` — **Unavailable**.
-- [ ] `docs/architecture/ATTENDANCE_ANALYTICS.md` — **Unavailable**.
-- [ ] `docs/architecture/TIME_SLOT_ANALYTICS.md` — **Unavailable**.
-- [ ] `docs/architecture/REPORT_EXPORTS.md` — **Unavailable**.
-- [ ] `docs/architecture/PLATFORM_ANALYTICS.md` — **Unavailable**.
-- [ ] `docs/architecture/BIDIRECTIONAL_DEVICE_SYNC.md` — **Unavailable**.
-- [ ] `docs/security/REPORT_SECURITY.md` — **Unavailable**.
-- [ ] `docs/frontend/REPORT_CENTER_GUIDE.md` — **Unavailable**.
-- [ ] `docs/frontend/BUSINESS_DASHBOARD_GUIDE.md` — **Partially implemented**; existing `BUSINESS_REPORTS_GUIDE.md` is an earlier equivalent, still create/update requested path.
-- [ ] `docs/operations/REPORTING_GUIDE.md` — **Unavailable**.
-- [ ] `docs/RELEASE_BLOCKERS.md` — **Partially implemented**; preserve previous blockers and add remaining reporting gates.
-
+- [x] `docs/roadmap/PHASE_12_REQUIREMENTS.md` — acceptance checklist exists and must be updated after each checkpoint.
+- [ ] `docs/PHASE_12_COMPLETION_REPORT.md` — partial; continue updating current state and evidence.
+- [x] `docs/architecture/REPORTING_ARCHITECTURE.md` — documented, with unavailable behavior explicit.
+- [x] `docs/architecture/METRIC_DEFINITIONS.md` — metric definitions documented; unavailable metrics explicit.
+- [x] `docs/architecture/FINANCIAL_REPORTING.md` — updated; accounting qualification remains open.
+- [x] `docs/architecture/MEMBERSHIP_ANALYTICS.md` — documented; retention/package gaps remain.
+- [x] `docs/architecture/ATTENDANCE_ANALYTICS.md` — updated; physical attendance is not inferred.
+- [x] `docs/architecture/TIME_SLOT_ANALYTICS.md` — documented; slot attribution remains unavailable.
+- [x] `docs/architecture/REPORT_EXPORTS.md` — documented; PDF/XLSX remain unavailable.
+- [x] `docs/architecture/PLATFORM_ANALYTICS.md` — documented; SuperAdmin analytics remain unavailable.
+- [x] `docs/architecture/BIDIRECTIONAL_DEVICE_SYNC.md` — mandatory future commercial release scope preserved; physical writes remain disabled.
+- [x] `docs/security/REPORT_SECURITY.md` — documented; database/export qualification deferred.
+- [x] `docs/frontend/REPORT_CENTER_GUIDE.md` — documented; current Report Center is partial.
+- [x] `docs/frontend/BUSINESS_DASHBOARD_GUIDE.md` — documented; dashboard is partial.
+- [x] `docs/operations/REPORTING_GUIDE.md` — documented; current workflow is partial.
+- [x] `docs/RELEASE_BLOCKERS.md` — updated; previous blockers retained.
 ### 44–46. Release and handover
 
 - [ ] Preserve PostgreSQL/migration/RLS/report query/performance/authenticated workflow/accounting/backup/recovery/device/vendor/offline/financial blockers: **Deferred** until actual evidence.
@@ -189,7 +197,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 | 12.2 financial aggregation | `7dd447b` | Backend Release test-project build passed (0 warnings/errors); Gym Web 31/31 tests and lint passed; SuperAdmin 18/18 tests and lint passed. Full solution wrapper build failed because `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` is unavailable; focused xUnit host did not return a result. | Journal-based management P&L/cash movement service and API/UI, unit tests added but not executed; finance scope and documentation updated. Aging/account/method and accounting qualification remain open. |
 | 12.3 membership expiry metrics | `35e6d80` | Backend Release test-project build passed (0 warnings/errors); Gym Web production build, 31/31 tests and lint passed; xUnit execution did not return a result | Added versioned active-term expiry counts to the branch response and owner view. Expiry unit case is present but unexecuted; renewal/retention denominators remain deferred. |
 | 12.4 attendance time aggregates | `cdb03d7` | Backend Release test-project build passed (0 warnings/errors); Gym Web and SuperAdmin production builds, 31/31 and 18/18 tests, and both app ESLint checks passed; focused xUnit remains without a result | Aggregate eligible observations by tenant-local hour and ISO weekday with accessible tables; no slot attribution or occupancy inference. |
-| 12.5 receivable aging | pending | Backend Release test-project build passed (0 warnings/errors); Gym Web/SuperAdmin builds, 31/31 and 18/18 frontend tests, and app lint passed; aging xUnit case not executed | Actual due-date aging through `MemberLedger`, with a strict 2,000 source-event bound and explicit unavailable response above it. Database/RLS and totals remain unverified. |
+| 12.5 receivable aging | `7f102b3` | Backend Release test-project build passed (0 warnings/errors); Gym Web/SuperAdmin builds, 31/31 and 18/18 frontend tests, and app lint passed; aging xUnit case not executed | Actual due-date aging through `MemberLedger`, with a strict 2,000 source-event bound and explicit unavailable response above it. Database/RLS and totals remain unverified. Added AGENTS and master/task/progress/requirements continuity files. |
 
 ## Additional owner requirement preserved for Phase 13
 

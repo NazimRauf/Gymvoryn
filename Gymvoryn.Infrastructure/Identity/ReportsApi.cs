@@ -40,7 +40,7 @@ internal static partial class MemberApi
                 var termEvents=hasMemberships?(await Events(w,branch).ToArrayAsync(ct)).Select(x=>x.Decode()).ToArray():[];
                 var latestTerms=termEvents.Where(x=>x.Term!=null).GroupBy(x=>x.Term!.Id).Select(x=>x.Last().Term!).ToArray();
                 var membershipReport=hasMemberships?MembershipAnalyticsBuilder.Build(window,
-                    latestTerms.Select(x=>new AnalyticsMembership(x.Status(end),x.Plan.Code,x.Start,x.End)),
+                    latestTerms.Select(x=>new AnalyticsMembership(x.Status(end),x.Plan.Code,x.Start,x.End,x.Plan.Version)),
                     termEvents.Where(x=>x.Action is "assign" or "renew").Select(x=>new AnalyticsMembershipChange(
                         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(x.At,zone).DateTime),x.Action))):null;
 

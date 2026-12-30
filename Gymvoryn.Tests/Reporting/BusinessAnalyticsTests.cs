@@ -54,6 +54,19 @@ public sealed class BusinessAnalyticsTests
         Assert.Equal(1,summary.Assignments);
         Assert.Equal(1,summary.Renewals);
         Assert.Equal(1,summary.ActiveByPlan["BASIC"]);
+        Assert.Equal(1,summary.ActiveByPackageVersion["BASIC@v1"]);
+    }
+
+    [Fact]
+    public void KeepsActivePackageVersionsDistinctForHistoricalPriceAttribution()
+    {
+        var summary=MembershipAnalyticsBuilder.Build(new(new(2026,1,1),new(2026,12,31)),
+            [new("Active","BASIC",new(2026,1,1),new(2027,1,1),1),
+             new("Active","BASIC",new(2026,1,1),new(2027,1,1),2)],[]);
+
+        Assert.Equal(2,summary.ActiveByPlan["BASIC"]);
+        Assert.Equal(1,summary.ActiveByPackageVersion["BASIC@v1"]);
+        Assert.Equal(1,summary.ActiveByPackageVersion["BASIC@v2"]);
     }
 
     [Fact]

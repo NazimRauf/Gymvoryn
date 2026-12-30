@@ -104,7 +104,8 @@ export function portalTests(path: PortalPath) {
       members:{registered:20,active:17,newMembers:2},attendance:{confirmedEntries:8,uniqueVisitors:6,peakHour:18,
         byHour:[{hour:18,recordedEntries:5,uniqueMembers:4}],byWeekday:[{isoDay:2,recordedEntries:8,uniqueMembers:6}]},
       memberships:{active:10,frozen:1,suspended:1,expired:2,scheduled:1,cancelled:1,assignments:2,renewals:1,
-        expiringWithin7Days:1,expiringWithin15Days:2,expiringWithin30Days:4,activeByPlan:{BASIC:8,PLUS:2}},
+        expiringWithin7Days:1,expiringWithin15Days:2,expiringWithin30Days:4,activeByPlan:{BASIC:8,PLUS:2},
+        activeByPackageVersion:{'BASIC@v1':6,'BASIC@v2':2,'PLUS@v1':2}},
       finance:{cashReceived:1000,refunds:0,collections:1000,invoicedCharges:900,otherIncome:850,expenses:200,
         managementOperatingResult:1550,cashInflow:1000,cashOutflow:200,netCashMovement:800,
         receivables:{available:true,current:{invoiceCount:1,outstanding:100},days1To30:{invoiceCount:1,outstanding:50},
@@ -121,6 +122,7 @@ export function portalTests(path: PortalPath) {
     expect(screen.getByRole('table',{name:/Receivable aging/})).toBeVisible()
     expect(screen.getByText('Membership activity')).toBeVisible()
     expect(screen.getByText('Expiring within 30 days')).toBeVisible()
+    expect(screen.getByRole('table',{name:'Active memberships by historical package version'})).toBeVisible()
     expect(screen.getByText('Attendance observations by local hour and weekday')).toBeVisible()
     expect(screen.getByText(/Peak recorded observation hour/)).toBeVisible()
     expect(screen.getByText(/Recorded entries are software observations/)).toBeVisible()
