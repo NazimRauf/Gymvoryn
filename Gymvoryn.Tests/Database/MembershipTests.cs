@@ -49,6 +49,11 @@ public class MembershipTests
         var m = new Member(Guid.NewGuid(), Guid.NewGuid(), p.Branch, day, MemberStatus.Active, 1, new("Synthetic", new("123456789", null, null, null)));
         var time = day.ToDateTime(new(9, 0));
         Assert.True(MembershipEligibility.Check(m, p.Branch, term, time).Allowed);
+        Assert.Equal("period",MembershipEligibility.Check(m,p.Branch,frozen,time).Reason);
+        Assert.Equal("period",MembershipEligibility.Check(m,p.Branch,term,term.End.ToDateTime(new(9,0))).Reason);
+        var paidOnly=term with {Plan=p with {RequireSettlement=true}};
+        Assert.Equal("settlement_unverified",MembershipEligibility.Check(m,p.Branch,paidOnly,time).Reason);
+        Assert.True(MembershipEligibility.Check(m,p.Branch,paidOnly,time,true).Allowed);
         Assert.False(MembershipEligibility.Check(m, Guid.NewGuid(), term, time).Allowed);
         Assert.False(MembershipEligibility.Check(m with { Status = MemberStatus.Suspended }, p.Branch, term, time).Allowed);
         Assert.False(MembershipEligibility.Check(m, p.Branch, term, time.AddHours(12)).Allowed);

@@ -64,8 +64,10 @@ public sealed record AccessPlan(Guid Operation, Guid Branch, Guid Installation, 
         if (branch != Branch) return "branch";
         if (!Doors.Any(d=>d.Number==number && d.Area==area)) return "door";
         var applicable = Groups.Where(g=>g.Doors.Contains(number) &&
-            (g.Member==member || package!=null && g.Package==package && (g.PackageVersion==null || g.PackageVersion==packageVersion))).ToArray();
+            (g.Member==member || package!=null && g.Package==package && g.PackageVersion==packageVersion)).ToArray();
         if (applicable.Any(g=>g.Revoked)) return "revoked";
+        if(package!=null && packageVersion!=null && Groups.Any(g=>g.Package==package && g.PackageVersion==null &&
+            g.Doors.Contains(number))) return "package_revision_required";
         if (eligibility!="eligible") return eligibility;
         if (!applicable.Any(g=>g.Enabled)) return "group";
         var day=DateOnly.FromDateTime(time);

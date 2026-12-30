@@ -121,8 +121,15 @@ internal static partial class MemberApi
                     var visit=await CheckVisit(w,input.Branch,input.Member,new(Guid.NewGuid(),day,TimeZoneInfo.ConvertTimeToUtc(input.At,zone)));
                     if(visit!="reentry") reason=visit;
                 }
+                var profile=DeviceCatalog.Profiles.Single(x=>x.LogicalPanel && x.Model==panel.Model);
+                var now=clock.GetUtcNow();
+                var end=term?.End.ToDateTime(TimeOnly.MinValue);
+                var expiry=end.HasValue && !zone.IsInvalidTime(end.Value) && !zone.IsAmbiguousTime(end.Value)
+                    ? new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(end.Value,zone)) : now;
+                var deployment=PermissionPlan.Compile(profile,plan,1,now,expiry,TimeSpan.FromHours(1),
+                    term?.Plan.Visits!=null || await LatestSetting(w,input.Branch,input.Member,"visits")!=null);
                 w.Record("devices.access_preview",plan.Operation);
-                return new { plan.Version,reason,access,branchAuthorized=true,zone=zone.Id,
+                return new { plan.Version,reason,access,deployment,branchAuthorized=true,zone=zone.Id,
                     membership=term?.Status(day) ?? "None",payment=term==null?"Unknown":!term.Plan.RequireSettlement?"Not required":paid?"Satisfied":"Unverified",
                     result=reason=="eligible"?"Eligible":reason.EndsWith("_unverified",StringComparison.Ordinal)?"Verification required":"Denied" };
             },ct,"devices"));

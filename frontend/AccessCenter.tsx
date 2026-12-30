@@ -14,7 +14,7 @@ type Panel = {controller:string;installation:string;name:string;model:string;ena
   plan?:{version:number;doors:Door[];groups:Group[];slots?:Slot[]}}
 type Observation = {original:{controller:string;door:number;reader:number;wall:string;signal:number;eventId:string};member?:string;review:string;received:string}
 type Directory = {panels:Panel[];events:Observation[];more:boolean}
-type Preview = {version:number;result:string;reason:string;membership:string;payment:string;access:string;zone:string}
+type Preview = {version:number;result:string;reason:string;membership:string;payment:string;access:string;zone:string;deployment?:{blockers:string[];until:string}}
 type Props = {session:Session;branch:string;owner?:boolean;profile?:string}
 const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 const signals=['Unknown','Granted','Denied','Entry','Exit','Opened','Closed','Held open','Controller failure','Reader failure','Unknown credential','Unsupported']
@@ -95,6 +95,11 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
   })
   const slots=panel.plan?.slots??[]
   const [useSlots,chooseSlots]=useState(false)
+  const packages=useQuery({
+    queryKey:['access-packages',branch],enabled:!!owner && target==='package',retry:false,
+    queryFn:({signal})=>session.organization<{plans:{plan:{code:string;version:number;name:string}}[]}>(
+      'gym/memberships?branch='+branch,undefined,signal),
+  })
   async function save(nextDoors:Door[],nextGroups:Group[],nextSlots=slots) {
     if(busy) return
     setBusy(true)
@@ -116,11 +121,12 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
     e.preventDefault()
     const form=new FormData(e.currentTarget)
     const d=Object.fromEntries(form)
+    const selectedPlan=packages.data?.plans.find(x=>x.plan.code+':'+x.plan.version===d.plan)?.plan
     const item:Group={name:String(d.group),description:String(d.description),doors:form.getAll('doors').map(Number),
-      member:target==='member'?String(d.person):null,package:target==='package'?String(d.code):null,
+      member:target==='member'?String(d.person):null,package:target==='package'?selectedPlan?.code??null:null,
       role:target==='role'?String(d.role):null,from:String(d.from),until:String(d.until),enabled:true,revoked:false,
       holidays:String(d.holidays).split(',').map(x=>x.trim()).filter(Boolean),
-      packageVersion:target==='package'?Number(d.packageVersion):null,
+      packageVersion:target==='package'?selectedPlan?.version??null:null,
       mode:target==='member'?String(d.mode):'add',
       slotIds:useSlots?form.getAll('slot').map(String):[],
       windows:useSlots?[]:[...windows,{day:Number(d.weekday),start:minute(String(d.start)),end:minute(String(d.end))}]}
@@ -180,9 +186,12 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
           <label>Assignment<select value={target} onChange={e=>setTarget(e.target.value)}>
             <option value="member">Member</option><option value="package">Membership package</option><option value="role">Staff role plan</option>
           </select></label>
-          {target==='member'?person:target==='package'?<label>Package code<input name="code" required/></label>:
+          {target==='member'?person:target==='package'?<label>Package access settings<select name="plan" defaultValue="" required>
+            <option value="">Choose package and version</option>
+            {packages.data?.plans.map(({plan})=><option key={plan.code+':'+plan.version} value={plan.code+':'+plan.version}>{plan.name} ({plan.code}) v{plan.version}</option>)}
+          </select></label>:
             <label>Role<select name="role"><option>Trainer</option><option>Receptionist</option><option>Manager</option></select></label>}
-          {target==='package' && <label>Package version<input name="packageVersion" type="number" min="1" required/></label>}
+          {target==='package' && packages.isError && <p>Package versions unavailable</p>}
           {target==='member' && <label>Member schedule<select name="mode" defaultValue="add">
             <option value="inherit">Inherit package</option><option value="replace">Replace package</option>
             <option value="add">Add to package</option><option value="restrict">Restrict package</option>
@@ -217,7 +226,8 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
         </fieldset></form>
         {preview && <div role="status"><h3>{preview.result} · {preview.reason}</h3>
           <p>Membership {preview.membership} · Payment {preview.payment} · Branch authorized</p>
-          <p>Group and schedule {preview.access} · Revision {preview.version} · {preview.zone}</p></div>}
+          <p>Group and schedule {preview.access} · Revision {preview.version} · {preview.zone}</p>
+          {preview.deployment && <p>Physical deployment blocked. {preview.deployment.blockers.map(b=>b.replaceAll('_',' ')).join(', ')}</p>}</div>}
       </details>
     </>}
     <p role="status">{message}</p>

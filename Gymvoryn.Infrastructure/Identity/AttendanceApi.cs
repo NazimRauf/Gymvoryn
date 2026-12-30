@@ -251,6 +251,15 @@ internal static partial class MemberApi
                                         SELECT EXISTS(SELECT FROM public.access_journal WHERE tenant={w.Scope}
                                         AND controller={input.Device} AND kind='policy') AS "Value"
                                         """).SingleAsync(ct)) throw new DbUpdateConcurrencyException();
+                                if(current.Configuration is {} priorDevice &&
+                                    (priorDevice.Model!=input.Configuration.Model || priorDevice.Vendor!=input.Configuration.Vendor ||
+                                     priorDevice.Serial!=input.Configuration.Serial) &&
+                                    await w.Db.Database.SqlQuery<bool>($"""
+                                        SELECT EXISTS(SELECT FROM public.access_settings s JOIN public.device_activity m
+                                          ON s.tenant=m.tenant AND s.mapping=m.operation
+                                          WHERE s.tenant={w.Scope} AND s.branch={b} AND m.device={input.Device}
+                                          AND s.kind='enrollment') AS "Value"
+                                        """).SingleAsync(ct)) throw new DbUpdateConcurrencyException();
                                 ValidateTerminal(input.Configuration);
                                 status = input.Enabled ? "NotConfigured" : "Disabled";
                             }
