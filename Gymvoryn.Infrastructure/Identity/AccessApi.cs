@@ -46,6 +46,7 @@ internal static partial class MemberApi
 
     private static void MapAccess(WebApplication app)
     {
+        MapVisits(app);
         var root=app.MapGroup("/api/v1/gym/access").WithMetadata(new Realm(false))
             .RequireAuthorization("devices.configure");
         root.MapGet("",(Guid branch,int? page,IdentityStore store,RequestIdentity user,TimeProvider clock,CancellationToken ct)=>
@@ -114,6 +115,11 @@ internal static partial class MemberApi
                 var check=term==null ? "no_membership" : MembershipEligibility.Check(account,input.Branch,term,input.At,paid).Reason;
                 var access=plan.Evaluate(input.Branch,input.Member,term?.Plan.Code,input.Door,input.Area,input.At,"eligible",term?.Plan.Version);
                 var reason=plan.Evaluate(input.Branch,input.Member,term?.Plan.Code,input.Door,input.Area,input.At,check,term?.Plan.Version);
+                if(reason=="eligible")
+                {
+                    var visit=await CheckVisit(w,input.Branch,input.Member,new(Guid.NewGuid(),day,TimeZoneInfo.ConvertTimeToUtc(input.At,zone)));
+                    if(visit!="reentry") reason=visit;
+                }
                 w.Record("devices.access_preview",plan.Operation);
                 return new { plan.Version,reason,access,branchAuthorized=true,zone=zone.Id,
                     membership=term?.Status(day) ?? "None",payment=term==null?"Unknown":!term.Plan.RequireSettlement?"Not required":paid?"Satisfied":"Unverified",

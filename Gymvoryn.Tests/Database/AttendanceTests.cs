@@ -61,6 +61,13 @@ public sealed partial class PostgresTests
             (await h.Client.PostAsJsonAsync(attendance, correction with { Operation = Guid.NewGuid() })).StatusCode);
         Assert.False((await h.Client.GetAsync(attendance + "?branch=" + Guid.NewGuid())).IsSuccessStatusCode);
         Assert.False((await admin.Client.GetAsync(attendance + "?branch=" + b)).IsSuccessStatusCode);
+        var rule=new VisitChange(b,Guid.NewGuid(),member.Id,0,new(1));
+        await h.Post<object>(Gym+"/gym/access/visits",rule);
+        await h.Post<object>(Gym+"/gym/access/visits",rule);
+        var concurrent=await Task.WhenAll(Enumerable.Range(0,2).Select(_=>
+            h.Post<ActivityResult>(attendance,approved with {Operation=Guid.NewGuid()})));
+        Assert.Single(concurrent,x=>x.Status=="Overridden");
+        Assert.Single(concurrent,x=>x.Status=="Denied" && x.Decision=="daily_limit");
         const string access = Gym + "/gym/access";
         await h.Post<ActivityResult>(devices, edit with { Operation=Guid.NewGuid(), Expected=edit.Operation,
             Configuration=new("ZKTeco","C3-100","Synthetic panel","192.168.1.25",443,"Controller SDK","Asia/Karachi") });

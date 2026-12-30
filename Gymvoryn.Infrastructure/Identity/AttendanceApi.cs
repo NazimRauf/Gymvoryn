@@ -110,7 +110,7 @@ internal static partial class MemberApi
                     var corrections = (await voids.ToArrayAsync(ct)).Select(x => x.Decode().Input.Target).ToHashSet();
                     var visits = devices ? Array.Empty<ActivityResult>() :
                         (await rows.Where(x => x.Kind == "in" || x.Kind == "out").ToArrayAsync(ct))
-                        .Select(x => x.Decode()).Where(x => x.Status != "Denied" && !corrections.Contains(x.Input.Operation)).ToArray();
+                        .Select(x => x.Decode()).Where(x => x.Status is not ("Denied" or "Reentry") && !corrections.Contains(x.Input.Operation)).ToArray();
                     var entries = visits.Where(x => x.Input.Kind == "in").ToArray();
                     var daily = entries.Where(x => x.Day == selectedDay).ToArray();
                     var summary = new
@@ -279,6 +279,15 @@ internal static partial class MemberApi
                                 (term.Plan.Settlement ?? new SettlementPolicy(0, 0, 0, 0)).Satisfied(balance, today));
                             decision = check.Reason;
                             if (!check.Allowed) status = input.Override ? "Overridden" : "Denied";
+                            if (status!="Denied")
+                            {
+                                var visit=await CheckVisit(w,b,member,new(input.Operation,today,now));
+                                if(visit!="eligible")
+                                {
+                                    decision=visit;
+                                    status=visit=="reentry"?"Reentry":"Denied";
+                                }
+                            }
                         }
                     }
                     var result = new ActivityResult(input, p.UserId, now, today, status, decision, number);
