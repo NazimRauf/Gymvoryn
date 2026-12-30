@@ -39,3 +39,9 @@ Hikvision is planning and fixture only. Require exact firmware contracts, licens
 - Generic synthetic categories and journal-boundary tests do not establish PostgreSQL persistence, cloud synchronization, physical interoperability, or physical safety qualification.
 - A vendor-neutral authorized destination transport foundation remains to be implemented and tested before any device network integration.
 
+
+## Phase 10F outstanding gates
+
+- Provision verified PostgreSQL binaries and run the isolated real database suite. Correct the shared-offset fixture described in [event processing](devices/DAHUA_EVENT_PROCESSING.md). Verify durable checkpoints, forced RLS and tenant, branch and installation isolation, offline recovery, transactional delivery and lost acknowledgements. Run authenticated Chrome workflows.
+- Obtain official Dahua contracts, acquire NetSDK and commercial licensing, qualify native execution and isolated production workers. Complete request lifecycle controls, device-specific diagnostics, gap recovery and permission readback. Verify interoperability and physical access safety on each intended configuration.
+- Production offline staff authentication and disconnected financial posting remain disabled. All earlier release gates remain in force.

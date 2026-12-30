@@ -145,3 +145,7 @@ Each row separately retains unknown firmware, host API/SDK compatibility, protoc
 | ASC4204 | Unverified | None | Exact model page not verified |
 
 Evidence fields are descriptive manufacturer evidence only. HTTP/CGI, attendance retrieval, event subscription, remote permissions and door operations remain unavailable. Generic SDK portal listings do not establish model support or native initialization. See [Dahua source review](DAHUA_HTTP_CGI_RESEARCH.md).
+
+## Phase 10F logical planning
+
+The 74 candidates remain 36 ZKTeco, 21 Hikvision and 17 Dahua. Of the Dahua candidates, three ASA attendance and six ASI access terminals have generic fixture scenarios. Eight ASC candidates support shared logical plans only. Ten Dahua entries link manufacturer evidence and seven lack verified exact-model pages. Suffix-specific evidence stays with its cited variant. All 17 await protocol and physical qualification.

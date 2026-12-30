@@ -13,3 +13,7 @@ Phase 10D. No controller secret belongs to a plan or event. Existing trusted loc
 ## Phase 10E
 
 Development Windows administrator console only. Configure persistent simulator worker and installation binding. Run Gymvoryn.Devices.Worker --replace-hikvision-secret <device-guid> interactively with hidden input. Never pass the secret as an argument. Verify tenant, registration and worker identity before rotating. Local protected store and SID audit stay outside synchronization. Interactive qualification, production service identity, operator delegation and browser rotation remain pending.
+
+## Dahua planning
+
+No Dahua credential is required for registration, fixture processing, access previews or inventory. Do not use the Hikvision secret replacement path for Dahua. Keep secrets, biometric material and member histories out of aggregate monitoring. A production secret lifecycle requires a qualified isolated worker and a documented authentication contract.

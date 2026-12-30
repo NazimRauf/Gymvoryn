@@ -1,5 +1,32 @@
 # Phase 10F continuation report
 
+## PHASE 10F SOFTWARE FOUNDATION — PARTIAL VERIFICATION
+
+This update supersedes the earlier milestone results below. The solution retains all 17 projects and 74 catalog candidates. No commercial release approval follows from these results.
+
+- 8bfbcb1 connects eight Dahua ASC candidates to shared policy validation, revisioned plans, mapping, eligibility and synthetic access processing. Fixture limits are four doors and eight readers. Duplicate and conflicting observations, invalid offsets and capacity failures have explicit handling.
+- a83810e adds Gym Web evidence and availability states, logical planning limits and SuperAdmin aggregates from the authorized installation inventory. The portals have no physical health or deployment evidence.
+- 6483189 shares endpoint, HTTPS handler and response controls and adds independent paged scan subscriptions. The [security notes](security/DAHUA_SECURITY.md) describe the remaining session and qualification work.
+
+| Suite | Discovered | Executed | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Backend Release | 248 | 206 | 206 | 0 | 42 |
+| Gym Web | 26 | 26 | 26 | 0 | 0 |
+| SuperAdmin | 17 | 17 | 17 | 0 | 0 |
+| Total | 291 | 249 | 249 | 0 | 42 |
+
+The 13 passing Dahua cases are included in the backend totals. All 42 skips were PostgreSQL tests. The full Release build passed with zero errors and warnings. Both React production builds and all three ESLint checks passed. Chrome passed mobile cloud outage and theme checks for both portals. The separate local Gym Web bundle passed disconnected checks including axe and disabled offline sign-in. Authenticated browser and database verification remain deferred.
+
+The solution NuGet scan stopped at the first unsupported JavaScript project after 13 clean .NET projects. Direct scans covered Sync and Tests. All 15 .NET projects reported no known vulnerable packages including transitive dependencies. Both npm audits reported zero vulnerabilities.
+
+### Deferred verification and handover
+
+EDB PostgreSQL 17.12 Windows x64 remains unprovisioned. Previously recorded SHA-256 is `a2cd8a774389347b70be7748ac4a37ef43cb6ee539c5fc3e85ae264b15e4a04c`. The archive was unavailable and the digest was not reverified. Retain all seven connections in [database setup](development/DATABASE_SETUP.md). The preserved MemberOfflineRoundtrip test has a probable shared-offset collision described in [event processing](devices/DAHUA_EVENT_PROCESSING.md). No real persistence, isolation, crash or lost-ack results are claimed.
+
+After explicit Phase 10G authorization, begin multi-brand enrollment, access control and interoperability by isolating the Dahua registration in MemberOfflineRoundtrip. Verify distinct device identities, offsets, mapped and unmapped scans and pending counts across restart. Run the real database and authenticated browser gates before relying on the journal. Keep [release blockers](RELEASE_BLOCKERS.md) open.
+
+## Earlier milestone notes
+
 Phase 10E historical baseline: 274 tests, including 234 backend, 39 PostgreSQL, 25 Gym Web, and 15 SuperAdmin tests. These counts are not fresh verification.
 
 Environment recovery was completed before this continuation. `global.json` selects .NET 10.0.405. SDK checkpoint `7f382be853825f576446a44a15465785571cfaf7`; initial Dahua adapter and three focused tests checkpoint `be354cae0bc8429e9e4516ced4abfea2aeeb1c95`.
