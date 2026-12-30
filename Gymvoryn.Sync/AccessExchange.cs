@@ -82,7 +82,31 @@ internal sealed partial class DeviceExchange
         },token);
 
     internal Task<PanelObservation> CaptureSynthetic(PanelEvent item,CancellationToken token) =>
-        Local(async(db,ct)=>{
+        Local((db,ct)=>CapturePanel(db,item,ct),token);
+
+    internal Task<long> CatchUpPanel(Guid controller, SyntheticPanel source, CancellationToken token) =>
+        Local(async (db,ct) => {
+            await CurrentPlan(db,controller,ct);
+            var latest = await db.Database.SqlQuery<string>($"""
+                SELECT body::text AS "Value" FROM public.simulation_log
+                WHERE tenant={scope.Tenant} AND branch={scope.Branch} AND installation={scope.Installation}
+                AND device={controller} AND kind='health' AND body->>'stream'='access'
+                ORDER BY revision DESC LIMIT 1
+                """).FirstOrDefaultAsync(ct);
+            var offset = latest == null ? 0 : Decode<ReadPosition>(latest).Offset;
+            var page = source.Read(offset,100);
+            foreach(var item in page)
+            {
+                if(item.Controller!=controller) throw new InvalidDataException();
+                await CapturePanel(db,item,ct);
+            }
+            if(page.Count>0) await Append(db,scope,controller,Guid.NewGuid(),"health",
+                Encode(new ReadPosition(offset+page.Count,clock.GetUtcNow(),"access")),ct);
+            return offset+page.Count;
+        },token);
+
+    private async Task<PanelObservation> CapturePanel(GymContext db, PanelEvent item, CancellationToken ct)
+    {
             var plan=await CurrentPlan(db,item.Controller,ct);
             var id=PanelId(item);
             var prior=await JournalRows(db,scope).SingleOrDefaultAsync(x=>x.Kind=="event" && x.Operation==id,ct);
@@ -98,7 +122,7 @@ internal sealed partial class DeviceExchange
                 plan,item,member,TimeZoneInfo.FindSystemTimeZoneById(zone),clock.GetUtcNow());
             await Journal(db,scope,item.Controller,id,"event",plan.Version,Encode(observation),ct);
             return observation;
-        },token);
+    }
 
     private static async Task AcceptAccess(GymContext db,Binding s,PanelObservation input,CancellationToken ct)
     {

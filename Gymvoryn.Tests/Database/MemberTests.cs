@@ -27,10 +27,10 @@ public sealed partial class PostgresTests
         var snapshot = await admin.Post<Snapshot>(MachineRoot + "activate", Sign(proof, key));
         await LocalActivation.Bind(await SetupTarget(false, members: true), snapshot, "Synthetic", default);
         await admin.LoginAs(fixture.ConsoleRoot!);
-        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships", "finance", "devices", "attendance"], Members = 2, Devices = 3 });
+        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships", "finance", "devices", "attendance"], Members = 2, Devices = 4 });
         await admin.Post<Gymvoryn.Billing.Statement>(Platform + "/billing/accounts/" + t, new Gymvoryn.Billing.Command("trial", Guid.NewGuid(), 0, Monthly() with { Code = "OFFLINE" }));
         var route = Platform + "/licenses/" + t;
-        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff", "memberships", "finance", "devices", "attendance"])));
+        await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 4, ["members", "staff", "memberships", "finance", "devices", "attendance"])));
         await admin.Post<object>(route, new LicenseControl(1, "approve", desk.Id));
         admin.Bearer(null);
         var binding = new Binding(t, desk.Id, b, snapshot.Version);
@@ -71,6 +71,10 @@ public sealed partial class PostgresTests
             Configuration: new("Hikvision", "DS-K1T804", "Fixture", "192.168.1.20", 443, "ISAPI", "Asia/Karachi"));
         await h.Post<ActivityResult>(Gym + "/gym/devices", reader);
         await h.Post<ActivityResult>(Gym + "/gym/devices", new ActivityInput(Guid.NewGuid(), b, "map", id, desk.Id, reader.Operation, "100"));
+        var dahua = new ActivityInput(Guid.NewGuid(), b, "register", Installation: desk.Id, Code: "DAHUA",
+            Configuration: new("Dahua", "ASA1222G", "Independent fixture", "192.168.1.23", 443, "HTTP", "Asia/Karachi"));
+        await h.Post<ActivityResult>(Gym + "/gym/devices", dahua);
+        await h.Post<ActivityResult>(Gym + "/gym/devices", new ActivityInput(Guid.NewGuid(), b, "map", id, desk.Id, dahua.Operation, "100"));
         await using var deviceHost = await Start(platformFixture: fixture, signer: signer);
         var deviceTransport = new Transport(deviceHost.Client, binding, key);
         var devices = new DeviceExchange(runtime, lease, key, admin.Clock);
@@ -91,12 +95,23 @@ public sealed partial class PostgresTests
         feed.Emit(scan);
         Assert.Equal(1,await feed.CatchUp(devices,default));
         Assert.Equal(0,await feed.CatchUp(devices,default));
+        var dahuaFeed = new Gymvoryn.Devices.Core.Dahua.SyntheticDahuaFeed(dahua.Operation, SyntheticProfile.DahuaTerminal);
+        var dahuaScan = scan with { EventId = "1" };
+        dahuaFeed.Emit(dahuaScan);
+        Assert.Equal(1, await dahuaFeed.CatchUp(devices, default));
+        Assert.Equal(0, await dahuaFeed.CatchUp(new DeviceExchange(runtime, lease, key, admin.Clock), default));
+        Assert.Equal(2, (await devices.Pending(default)).Upload.Length);
         Assert.Equal(Gymvoryn.Devices.Core.Review.UnknownUser, (await devices.Capture(reader.Operation, scan with { EventId = "2", User = "99" }, default)).Status);
         await Assert.ThrowsAsync<HttpRequestException>(() => devices.Tick(async (req, ct) => { await deviceTransport.Send(req, ct); throw new HttpRequestException(); }, default));
         var restarted = new DeviceExchange(runtime, lease, key, admin.Clock);
         Assert.Equal(1, await restarted.Position(reader.Operation, default));
         await Assert.ThrowsAsync<InvalidDataException>(() => restarted.Commit(reader.Operation, 0, [scan], true, default));
-        Assert.Equal(2, (await restarted.Pending(default)).Upload.Length);
+        Assert.Equal(1, await restarted.Position(dahua.Operation, default));
+        var pendingScans = (await restarted.Pending(default)).Upload;
+        Assert.Equal(3, pendingScans.Length);
+        Assert.Equal(id, Assert.Single(pendingScans, x => x.Scope.Device == dahua.Operation).Member);
+        Assert.Equal(2, pendingScans.Count(x => x.Scope.Device == reader.Operation));
+        await Assert.ThrowsAsync<InvalidDataException>(() => restarted.Capture(dahua.Operation, scan with { User="99" }, default));
         await restarted.Tick(deviceTransport.Send, default);
         Assert.Empty((await restarted.Pending(default)).Upload);
         var review = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(Gym + "/gym/devices?branch=" + b);
@@ -177,7 +192,9 @@ public sealed partial class PostgresTests
         Assert.Empty((await restarted.Pending(default)).Upload);
         var history = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(
             Gym + "/gym/devices?branch=" + b + "&reviewPage=1&reviewDevice=" + reader.Operation + "&reviewDay=2026-01-01");
-        Assert.Equal(14, history.GetProperty("receptions").GetArrayLength());
+        var receptions=history.GetProperty("receptions").EnumerateArray().ToArray();
+        Assert.Equal(14, receptions.Count(x=>x.GetProperty("device").GetGuid()==reader.Operation));
+        Assert.Single(receptions,x=>x.GetProperty("device").GetGuid()==dahua.Operation);
         Assert.Empty(history.GetProperty("review").EnumerateArray());
         await h.Post<ActivityResult>(Gym + "/gym/devices",new ActivityInput(Guid.NewGuid(),b,"edit",
             Installation:desk.Id,Device:reader.Operation,Expected:pushRegistration.Input.Operation,
@@ -186,6 +203,10 @@ public sealed partial class PostgresTests
         await h.Post<object>(Gym+"/gym/access",accessPlan);
         await restarted.Tick(deviceTransport.Send,default);
         var entry=new PanelEvent(reader.Operation,1,1,"first",new(2026,1,5,23,0,0),AccessSignal.Entry,"100");
+        var panelFeed = new SyntheticPanel(1, reader.Operation);
+        panelFeed.Emit(entry, admin.Clock.Value);
+        Assert.Equal(1, await restarted.CatchUpPanel(reader.Operation, panelFeed, default));
+        Assert.Equal(1, await restarted.Position(reader.Operation, default));
         var observed=await restarted.CaptureSynthetic(entry,default);
         Assert.True(observed.AttendanceCandidate);
         Assert.Equal(observed,await restarted.CaptureSynthetic(entry,default));
@@ -200,6 +221,10 @@ public sealed partial class PostgresTests
             throw new HttpRequestException();
         },default));
         var recoveredPanel=new DeviceExchange(runtime,lease,key,admin.Clock);
+        panelFeed.Emit(entry with {EventId="second", Signal=AccessSignal.Granted},admin.Clock.Value);
+        Assert.Equal(2, await recoveredPanel.CatchUpPanel(reader.Operation,panelFeed,default));
+        Assert.Equal(2, await recoveredPanel.CatchUpPanel(reader.Operation,panelFeed,default));
+        Assert.Equal(1, await recoveredPanel.Position(reader.Operation,default));
         Assert.Equal(2,(await recoveredPanel.Pending(default)).Access!.Length);
         await recoveredPanel.Tick(deviceTransport.Send,default);
         Assert.Empty((await recoveredPanel.Pending(default)).Access!);

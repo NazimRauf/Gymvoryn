@@ -66,7 +66,7 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
         (await Rows(db, scope).Where(x => x.Kind == "replica").ToArrayAsync(ct))
             .Select(x => Decode<DeviceDelta>(x.Body)).OrderBy(x => x.Revision).ToArray();
 
-    private sealed record ReadPosition(long Offset, DateTimeOffset Received);
+    private sealed record ReadPosition(long Offset, DateTimeOffset Received, string Stream = "attendance");
 
     private async Task<long> Position(GymContext db, Guid device, CancellationToken token)
     {
@@ -75,6 +75,7 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
             SELECT body::text AS "Value" FROM public.simulation_log
             WHERE tenant={scope.Tenant} AND branch={scope.Branch} AND installation={scope.Installation}
             AND device={device} AND kind='health' AND body->>'offset' IS NOT NULL
+            AND coalesce(body->>'stream','attendance')='attendance'
             ORDER BY revision DESC LIMIT 1
             """).FirstOrDefaultAsync(token);
         return latest == null ? 0 : Decode<ReadPosition>(latest).Offset;
