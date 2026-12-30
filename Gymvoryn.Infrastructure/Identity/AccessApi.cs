@@ -47,6 +47,7 @@ internal static partial class MemberApi
     private static void MapAccess(WebApplication app)
     {
         MapVisits(app);
+        MapEnrollment(app);
         var root=app.MapGroup("/api/v1/gym/access").WithMetadata(new Realm(false))
             .RequireAuthorization("devices.configure");
         root.MapGet("",(Guid branch,int? page,IdentityStore store,RequestIdentity user,TimeProvider clock,CancellationToken ct)=>

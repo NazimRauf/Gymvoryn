@@ -46,6 +46,13 @@ public sealed partial class PostgresTests
         await h.Post<ActivityResult>(devices, map);
         Assert.Equal(System.Net.HttpStatusCode.Conflict,
             (await h.Client.PostAsJsonAsync(devices, map with { Operation = Guid.NewGuid() })).StatusCode);
+        var enroll=new Gymvoryn.Devices.Core.EnrollmentRequest(Guid.NewGuid(),b,map.Operation,0,
+            "request",Gymvoryn.Devices.Core.Factors.Fingerprint);
+        var enrollment=Gym+"/gym/access/enrollment";
+        await h.Post<object>(enrollment,enroll);
+        await h.Post<object>(enrollment,enroll);
+        Assert.False((await h.Client.PostAsJsonAsync(enrollment,enroll with {Branch=Guid.NewGuid()})).IsSuccessStatusCode);
+        Assert.False((await admin.Client.PostAsJsonAsync(enrollment,enroll)).IsSuccessStatusCode);
         var check = new ActivityInput(Guid.NewGuid(), b, "in", member.Id, Reason: "Desk");
         Assert.Equal("Denied", (await h.Post<ActivityResult>(attendance, check)).Status);
         await h.Post<ActivityResult>(attendance, check);

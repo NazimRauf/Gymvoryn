@@ -60,7 +60,7 @@ internal static partial class MemberApi
     internal sealed record ReceptionRow(Guid Device, DateTimeOffset Recorded, DateTimeOffset Received,
         DateTimeOffset? Occurred, string WallTime);
     internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported,
-        int Push, int Controllers, int Doors);
+        int Push, int Controllers, int Doors, int PendingPlans, int Revocations, int PendingEnrollments);
     internal static async Task<DeviceCount[]> Inventory(IdentityWork w)
     {
         var rows=await w.Db.Database.SqlQueryRaw<DeviceCount>("""
@@ -68,6 +68,9 @@ internal static partial class MemberApi
         count(*)::int AS "Count",max(at_utc) AS "Reported",
         (count(*) FILTER (WHERE configuration->>'protocol'='TA Push'))::int AS "Push",
         (count(*) FILTER (WHERE configuration->>'protocol'='Controller SDK'))::int AS "Controllers",
+        count(configured.n)::int AS "PendingPlans",
+        coalesce(sum(enroll.revoked),0)::int AS "Revocations",
+        coalesce(sum(enroll.pending),0)::int AS "PendingEnrollments",
         coalesce(sum(configured.n),0)::int AS "Doors" FROM (
           SELECT DISTINCT ON (coalesce(device,operation)) installation,coalesce(device,operation) AS panel,at_utc,payload->'input'->'configuration' AS configuration
           FROM public.device_activity WHERE kind IN ('register','edit') ORDER BY coalesce(device,operation),revision DESC
@@ -75,7 +78,13 @@ internal static partial class MemberApi
           SELECT jsonb_array_length(j.body->'doors') AS n FROM public.access_journal j
           WHERE j.controller=current_devices.panel AND j.installation=current_devices.installation AND j.kind='policy'
           ORDER BY j.version DESC LIMIT 1
-        ) configured ON true GROUP BY 1,2,3
+        ) configured ON true LEFT JOIN LATERAL (
+          SELECT count(*) FILTER (WHERE state='5') AS revoked,count(*) FILTER (WHERE state='1') AS pending
+          FROM (SELECT DISTINCT ON (s.mapping) s.body->>'status' AS state
+            FROM public.access_settings s JOIN public.device_activity m ON m.tenant=s.tenant AND m.operation=s.mapping
+            WHERE s.kind='enrollment' AND s.installation=current_devices.installation AND m.device=current_devices.panel
+            ORDER BY s.mapping,s.version DESC) latest
+        ) enroll ON true GROUP BY 1,2,3
         """).ToArrayAsync(w.Ct);
         return rows.Select(row=>DeviceCatalog.Profiles.Any(x=>(x.HikvisionPanel || x.DahuaPanel) && x.Vendor==row.Vendor && x.Model==row.Model)
             ? row with {Controllers=row.Count}:row).ToArray();
