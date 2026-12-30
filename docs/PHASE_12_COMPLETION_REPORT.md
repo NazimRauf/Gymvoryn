@@ -25,4 +25,4 @@ Database-backed API behavior, RLS and tenant/branch isolation still require an a
 
 ## Local checkpoint
 
-The first verified Phase 12 reporting checkpoint is recorded in Git after the report aggregation, API, Gym Web tests/build/lint and full backend/build checks passed. The final hash is provided in the session handover.
+The first verified Phase 12 reporting checkpoint is `a95ab64` (`Add branch business analytics reports`). The protected unrelated changes and private untracked files are not part of the checkpoint.
