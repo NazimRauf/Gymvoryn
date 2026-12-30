@@ -7,3 +7,5 @@ No browser secret submission, password defaults or cloud recovery. A password fi
 Production gates include dedicated OS and database accounts, protected persistent key ACLs, approved replacement authority and actor audit, revocation and retention policy, key rotation, restart and restoration tests. Append history is not tamper-proof against a database administrator. The installation role is still shared.
 
 Phase 10C uses a random 32-byte synthetic credential in the existing local store. The [fixture inbox](ADMS_SECURITY.md) checks the latest revision inside the same scoped transaction as ingestion. Rotation invalidates earlier approvals. The ordinary browser has no credential endpoint. Production provisioning and operator replacement remain blocked.
+
+Phase 10D. No controller secret belongs to a plan or event. Existing trusted local protected rotation remains internal and is exercised in the member/offline test. Operator replacement and dedicated Windows worker qualification remain outstanding. No physical controller needs a secret for these tests.

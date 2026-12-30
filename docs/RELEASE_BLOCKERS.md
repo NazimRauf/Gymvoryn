@@ -24,3 +24,7 @@ The [managed Pull boundary](devices/ZKTECO_PULL_INTEGRATION.md) is unavailable f
 ## Phase 10C
 
 [Push implementation](devices/ZKTECO_ADMS_INTEGRATION.md) is synthetic only. Require licensed protocol evidence, isolated authenticated reception, dedicated identities, real enrollment of trusted endpoints, worker restart and recovery qualification, safe command semantics, operating telemetry and per-firmware hardware qualification. Preserve previous offline login and financial restrictions. See [continuation](PHASE_10C_COMPLETION_REPORT.md).
+
+## Phase 10D
+
+Only logical access and synthetic observations are available. See [continuation](PHASE_10D_COMPLETION_REPORT.md). Preserve every prior blocker including staff offline authentication and disconnected financial posting. Require authorized SDK and firmware evidence, safe deployment workflow, operator credential replacement, stale-state handling, independent worker restart testing, real event verification and separate site safety qualification before physical use.

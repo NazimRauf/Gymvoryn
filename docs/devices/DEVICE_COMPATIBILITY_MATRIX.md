@@ -24,22 +24,22 @@ Reviewed 2026-12-29. Each row names a requested candidate. Linked features are d
 |ZKTeco|MB|MB20|Unknown|
 |ZKTeco|MB|MB200|Unknown|
 |ZKTeco|MB|MB360|[Attendance, TCP/IP, USB](https://www.zkteco.me/download-file/1017#page=1)|
-|ZKTeco|C3|C3-100|Unknown|
-|ZKTeco|C3|C3-200|Unknown|
-|ZKTeco|C3|C3-400|Unknown|
-|ZKTeco|C3 Plus|C3-100 Plus|Unknown|
-|ZKTeco|C3 Plus|C3-200 Plus|Unknown|
-|ZKTeco|C3 Plus|C3-400 Plus|Unknown|
-|ZKTeco|inBio|inBio160|Unknown|
-|ZKTeco|inBio|inBio260|Unknown|
-|ZKTeco|inBio|inBio460|Unknown|
-|ZKTeco|inBio Pro|inBio160 Pro|Unknown|
-|ZKTeco|inBio Pro|inBio260 Pro|Unknown|
-|ZKTeco|inBio Pro|inBio460 Pro|Unknown|
+|ZKTeco|C3|C3-100|[26-bit Wiegand / 1 access points / 2 readers](https://www.zkteco.com/en/comparison?pid=119)|
+|ZKTeco|C3|C3-200|[26-bit Wiegand / 2 access points / 4 readers](https://www.zkteco.com/en/comparison?pid=119)|
+|ZKTeco|C3|C3-400|[26-bit Wiegand / 4 access points / 4 readers](https://www.zkteco.com/en/comparison?pid=119)|
+|ZKTeco|C3 Plus|C3-100 Plus|[RS-485 / OSDP and Wiegand, card / password / QR / 1 access points](https://zkteco.com/en/C3PlusSeries/C3_Plus_Series)|
+|ZKTeco|C3 Plus|C3-200 Plus|[RS-485 / OSDP and Wiegand, card / password / QR / 2 access points](https://zkteco.com/en/C3PlusSeries/C3_Plus_Series)|
+|ZKTeco|C3 Plus|C3-400 Plus|[RS-485 / OSDP and Wiegand, card / password / QR / 4 access points](https://zkteco.com/en/C3PlusSeries/C3_Plus_Series)|
+|ZKTeco|inBio|inBio160|[RS-485 and Wiegand / 1 access points / 4 readers](https://www.zkteco.com/en/comparison?pid=145)|
+|ZKTeco|inBio|inBio260|[RS-485 and Wiegand / 2 access points / 8 readers](https://www.zkteco.com/en/comparison?pid=145)|
+|ZKTeco|inBio|inBio460|[RS-485 and Wiegand / 4 access points / 12 readers](https://www.zkteco.com/en/comparison?pid=145)|
+|ZKTeco|inBio Pro|inBio160 Pro|[Pro panel manual v1.0](https://zkteco.eu/sites/default/files/content/downloads/inbiox60pro_user-manual_v1.0_20210420.pdf#page=21)|
+|ZKTeco|inBio Pro|inBio260 Pro|[Pro panel manual v1.0](https://zkteco.eu/sites/default/files/content/downloads/inbiox60pro_user-manual_v1.0_20210420.pdf#page=21)|
+|ZKTeco|inBio Pro|inBio460 Pro|[Pro panel manual v1.0](https://zkteco.eu/sites/default/files/content/downloads/inbiox60pro_user-manual_v1.0_20210420.pdf#page=21)|
 |ZKTeco|Other|inBio Pro Plus|[Access control](https://www.zkteco.com/en/InBioProPlusSeries/InBio_Pro_Plus_Series) 160 / 260 / 460 Pro Plus|
-|ZKTeco|Other|Atlas Bio|Unknown|
+|ZKTeco|Other|Atlas Bio|[Series with reader options by variant](https://zkteco.eu/sites/default/files/content/downloads/atlas-biox60-series-datasheet.pdf#page=3)|
 |ZKTeco|Other|C2|Unknown|
-|ZKTeco|Other|InBioPC|Unknown|
+|ZKTeco|Other|InBioPC|[DE-10 distributed units, 4 or 8 access points by variant](https://zkteco.com/en/InBioPCSeriesDE10/InBioPC_Series_DE10)|
 |Hikvision|Attendance|DS-K1A340|Unknown|
 |Hikvision|Attendance|DS-K1A850|Unknown|
 |Hikvision|Attendance|DS-K1A802|Unknown|
@@ -83,7 +83,7 @@ Reviewed 2026-12-29. Each row names a requested candidate. Linked features are d
 
 The first 20 rows above each inherit these independent results. Manufacturer evidence follows the linked feature column. SDK listing is documented only for F18, F21 and F22. SDK compatibility with exact firmware is unknown for all 20. Native adapter implementation, initialization verification, official fixture verification, model simulator verification, physical connection, attendance download, user management and enrollment verification are each absent for every row. No definitive vendor incompatibility is established. Runtime operations are unsupported pending qualification. See [source notes](ZKTECO_PULL_INTEGRATION.md).
 
-## Phase 10C • 2026-12-30
+## Phase 10C ï¿½ 2026-12-30
 
 Read each candidate with the manufacturer links in the inventory above. D means the manufacturer lists that feature at the indicated scope. U means unknown. The ADMS and TA Push labels are independent.
 
@@ -111,3 +111,9 @@ Read each candidate with the manufacturer links in the inventory above. D means 
 |MB360|U|U|TCP/IP only establishes transport availability|
 
 For every row, exact firmware build, wire protocol version, HTTP availability and verified HTTPS ingestion remain unknown independently. Vendor adapter implementation, official protocol fixture verification, model-specific simulation, physical connection, attendance retrieval, user management and enrollment verification are each absent. The common synthetic transport is tested separately. See [protocol evidence](ZKTECO_PUSH_PROTOCOL.md).
+
+## Phase 10D • controller evidence • 2026-12-30
+
+74 entries retained, 37 with source links. The 16 controller rows above now show the documented scope. Exact names or spelling variants are listed for the 12 C3 and InBio models. The three linked Other entries are family evidence only. C2-260 is a specific separate designation. The base C2 entry remains unknown. See [research](CONTROLLER_SDK_RESEARCH.md).
+
+Each row separately retains unknown firmware, host API/SDK compatibility, protocol version, offline policy enforcement and event contract. For every model, native adapter implementation, SDK initialization, vendor fixture verification, physical connection, event retrieval, permission deployment, physical status and safety qualification are absent. Synthetic topology and event tests cover generic software contracts only. Reader interface evidence is independent of host API compatibility.

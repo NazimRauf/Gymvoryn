@@ -713,7 +713,7 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
     return () => window.clearInterval(timer)
   }, [])
   const path = root + '/installations'
-  const inventory = useData<{ installation:string; vendor:string; model:string; count:number; reported:string; push:number }[]>(session, path + '/inventory')
+  const inventory = useData<{ installation:string; vendor:string; model:string; count:number; reported:string; push:number; controllers:number; doors:number }[]>(session, path + '/inventory')
   const list = useData<Machine[]>(session, path)
   const profile = useData<Profile>(session, root)
   const branches = useData<Site[]>(session, root + '/branches')
@@ -755,6 +755,9 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
       <Card>
         <span className="eyebrow">Installation center</span>
         <h3>Device inventory</h3>
+        <h4>Controller monitoring</h4>
+        {inventory.data && <p>{inventory.data.reduce((n,r)=>n+r.controllers,0)} controller registrations · {inventory.data.reduce((n,r)=>n+r.doors,0)} logical doors</p>}
+        <p>Physical verification pending · No current health or permission report</p>
         <h4>ADMS Push monitoring</h4>
         <p>Cloud receiver disabled · Contact, rejection and ingestion metrics unavailable</p>
         {inventory.data && <p>{inventory.data.reduce((n,r) => n+r.push,0)} TA Push registrations · Hardware unverified</p>}
@@ -763,7 +766,7 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
         {inventory.data ? <>
           <p>{inventory.data.reduce((sum, row) => sum + row.count, 0)} registered · Physical health and sync freshness unavailable</p>
           {inventory.data.map(row => <p key={row.installation + row.vendor + row.model}>
-            {list.data?.find(x => x.id === row.installation)?.name ?? row.installation} · {row.vendor} {row.model} × {row.count} · TA Push {row.push} · Configuration {when(row.reported)} · Hardware unverified
+            {list.data?.find(x => x.id === row.installation)?.name ?? row.installation} · {row.vendor} {row.model} × {row.count} · TA Push {row.push} · Controllers {row.controllers} · Doors {row.doors} · Configuration {when(row.reported)} · Hardware unverified
           </p>)}
         </> : <p>Inventory unavailable</p>}
         <h2>{profile.data?.gym.name}</h2>

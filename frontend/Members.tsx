@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import AccessCenter from './AccessCenter'
 import { motion } from 'motion/react'
 import { ApiError, type Session } from './client'
 import { Button, Card, Status, Dialog, Skeleton } from './ui'
@@ -623,6 +624,7 @@ export default function Members({
                   />
                 )}
                 {permissions.includes('attendance.view') && !session.local && <Activity session={session} branch={m.branch} permissions={permissions} devices={false} profile={m.id} />}
+                {permissions.includes('devices.configure') && !session.local && <AccessCenter session={session} branch={m.branch} profile={m.id} />}
                 <p>Biometric enrollment unavailable.</p>
               </>
             )}

@@ -12,6 +12,16 @@ internal sealed record AccessRecord(Guid Controller, Guid Operation, int Version
 
 internal static partial class MemberApi
 {
+    private static async Task ActivePanelInstallation(IdentityWork w,Guid branch,Guid installation,DateTimeOffset now)
+    {
+        if(!await w.Db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS(SELECT FROM public."Installations" i
+              JOIN public.installation_keys k ON k.tenant=i."TenantId" AND k.installation=i."Id"
+              WHERE i."TenantId"={w.Scope} AND i."BranchId"={branch} AND i."Id"={installation}
+              AND i."Status"=1 AND k.valid_until>{now}) AS "Value"
+            """).SingleAsync(w.Ct)) throw new AccessDenied();
+    }
+
     private static async Task<PanelDirectory[]> Panels(IdentityWork w, Guid branch)
     {
         var rows = (await Activities(w).Where(x=>x.Branch==branch && (x.Kind=="register" || x.Kind=="edit"))
@@ -57,9 +67,11 @@ internal static partial class MemberApi
                 await LockFees(w);
                 var panel=(await Panels(w,input.Branch)).SingleOrDefault(x=>x.Controller==input.Controller);
                 if(panel==null || !panel.Enabled || panel.Installation!=input.Installation) throw new AccessDenied();
+                await ActivePanelInstallation(w,input.Branch,panel.Installation,clock.GetUtcNow());
                 var profile=DeviceCatalog.Profiles.Single(x=>x.Controller && x.Model==panel.Model);
                 if(!input.Valid(profile)) throw new InvalidInput();
                 var data=JsonSerializer.Serialize(input,Json);
+                if(System.Text.Encoding.UTF8.GetByteCount(data)>32768) throw new InvalidInput();
                 if(panel.Plan?.Operation==input.Operation && data==JsonSerializer.Serialize(panel.Plan,Json)) return input;
                 if(input.Version!=(panel.Plan?.Version??0)+1) throw new DbUpdateConcurrencyException();
                 foreach(var id in input.Groups.Where(g=>g.Member.HasValue).Select(g=>g.Member!.Value).Distinct())
@@ -78,11 +90,12 @@ internal static partial class MemberApi
                 return input;
             },ct,"devices"));
         root.MapPost("/preview",(AccessPreview input,IdentityStore store,RequestIdentity user,TimeProvider clock,CancellationToken ct)=>
-            Run(store,user,clock,false,async (w,p,allowed)=>{
+            Run(store,user,clock,true,async (w,p,allowed)=>{
                 if(!allowed.Contains(input.Branch) || p.Role!="GymOwner") throw new AccessDenied();
                 if(input.At.Kind!=DateTimeKind.Unspecified || input.At.Year is <2000 or >2100) throw new InvalidInput();
                 var panel=(await Panels(w,input.Branch)).SingleOrDefault(x=>x.Controller==input.Controller);
                 if(panel==null || !panel.Enabled || panel.Plan==null) throw new AccessDenied();
+                await ActivePanelInstallation(w,input.Branch,panel.Installation,clock.GetUtcNow());
                 var plan=panel.Plan;
                 var account=await Get(w,input.Member,[input.Branch]);
                 var day=DateOnly.FromDateTime(input.At);

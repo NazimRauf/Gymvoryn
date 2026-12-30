@@ -7,3 +7,7 @@ Phase 10B, 2026-12-29. Review [Standalone firmware evidence](ZKTECO_PULL_INTEGRA
 ## Phase 10C gate
 
 Follow [expected registration](ADMS_DEVICE_SETUP.md). On separately approved hardware compare initialization, option negotiation, clock and zone, attendance types, record IDs and retry semantics with authorized documentation. Verify server trust, device authentication, firmware mode and rejected devices. Exercise simultaneous clients, restart during commit, lost acknowledgments, duplicate and delayed uploads, command expiry, cancellation and local-to-cloud replay. Use synthetic identities and read-only commands. Record exact hardware, firmware, protocol and test evidence per row. No door, biometric, destructive or firmware operations.
+
+## Controller qualification gate
+
+Require exact manufacturer SKU, hardware revision, firmware, reader and module topology, documented host protocol, verified SDK and license, matching Windows architecture, dedicated service identity, private isolated endpoint and protected credentials. Begin with an approved bench panel disconnected from physical locks. Independently compare inventory, event IDs, clock and time zone, reader direction, reconnect and reboot behavior, communication loss, replay and failure states. Record results per tested combination. Permission write and physical safety qualification require separate scopes. Follow [physical boundaries](../security/PHYSICAL_ACCESS_SAFETY.md).

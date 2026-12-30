@@ -157,6 +157,8 @@ try {
     await inspect('device-monitoring')
     await page.getByText('ADMS Push monitoring').waitFor()
     await inspect('adms-monitoring')
+    await page.getByText('Controller monitoring',{exact:true}).waitFor()
+    await inspect('controller-monitoring')
   } else {
     await page.locator('a[href="#/branches"]').click()
     await click('Add branch')
@@ -527,6 +529,10 @@ try {
     await field('firmware').fill('fixture.1')
     await inspect('adms-registration')
     await desktop()
+    await page.locator('main select[name=model]').selectOption('C3-200')
+    await page.locator('main select[name=protocol]').selectOption('Controller SDK')
+    await inspect('controller-registration')
+    await desktop()
     await inspect('device-registration')
     await desktop()
     phase = 'submit register'
@@ -556,6 +562,61 @@ try {
     await page.getByText('Simulator attendance reception', { exact:true }).click()
     await inspect('adms-reception')
     await inspect('device-commands')
+    await desktop()
+    phase = 'controller inventory'
+    await page.getByText(/Desired revision 0/).waitFor()
+    if (memberBranch !== deviceBranch) {
+      await visit('members')
+      await click('Add member')
+      await page.locator('main select[name=branch]').selectOption(deviceBranch)
+      await field('name').fill('Studio Fixture')
+      await field('phone').fill('+923001234568')
+      await field('adult').check()
+      await click('Review changes')
+      await click('Confirm member change')
+      await page.getByText('Activity and status history').waitFor()
+      await visit('devices')
+      await branchPicker.selectOption(deviceBranch)
+    }
+    phase='logical door'
+    const center=page.getByRole('region',{name:'Access Control Center'})
+    await center.getByText('Configure logical door').click()
+    await center.getByLabel('Door number').fill('1')
+    await center.getByLabel('Door label').fill('Reception')
+    await center.getByLabel('Access area',{exact:true}).fill('Main entrance')
+    await center.getByLabel('Entry reader').fill('1')
+    await center.getByLabel('Exit reader').fill('2')
+    await inspect('access-door')
+    await desktop()
+    await click('Save logical door')
+    await center.getByText(/Desired revision 1/).waitFor()
+    const findPerson=async () => {
+      await center.getByLabel('Find access member').fill(memberBranch===deviceBranch?'Alex':'Studio')
+      const person=center.locator('select[name=person]:visible')
+      await person.locator('option').nth(1).waitFor({state:'attached'})
+      await person.selectOption({index:1})
+    }
+    phase='desired access group'
+    await center.getByText('Assign access group').click()
+    await findPerson()
+    await center.getByLabel('Group name').fill('Studio mornings')
+    await center.getByRole('checkbox',{name:/Reception/}).check()
+    await center.getByLabel('Effective date').fill('2026-01-01')
+    await center.getByLabel('Expiry date').fill('2027-12-31')
+    await inspect('access-group')
+    await desktop()
+    await click('Save desired group')
+    await center.getByText(/Desired revision 2/).waitFor()
+    await center.getByText('Access event history').click()
+    await inspect('access-center')
+    await desktop()
+    phase='access preview'
+    await center.getByText('Access eligibility preview').click()
+    await findPerson()
+    await center.getByLabel('Evaluation time').fill('2026-12-27T10:00')
+    await click('Evaluate access')
+    await center.getByText(/Branch authorized/).waitFor()
+    await inspect('access-preview')
     await desktop()
     phase = 'manual attendance'
     await branchPicker.selectOption(memberBranch)
@@ -598,7 +659,8 @@ try {
       failures,
       reason: error.name,
       control:
-        phase.includes('sign out') || phase === 'organization' || phase.startsWith('branch ')
+        phase.includes('sign out') || phase === 'organization' || phase.startsWith('branch ') ||
+        ['controller inventory','logical door','desired access group','access preview'].includes(phase)
           ? error.message.split('\n')[0].slice(0, 120)
           : undefined,
     }),

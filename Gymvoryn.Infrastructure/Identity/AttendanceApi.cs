@@ -29,6 +29,8 @@ internal static partial class MemberApi
 
     internal static void ValidateTerminal(Terminal c)
     {
+        if(c.Protocol=="Controller SDK" && !DeviceCatalog.Profiles.Any(p=>p.Controller && p.Model==c.Model))
+            throw new InvalidInput();
         if (c.Protocol == "TA Push" &&
             (string.IsNullOrWhiteSpace(c.Serial) || string.IsNullOrWhiteSpace(c.Firmware) ||
              !c.Serial.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_') ||
@@ -55,14 +57,21 @@ internal static partial class MemberApi
     internal sealed record ReviewRow(Guid Installation, Guid Device, Guid Operation, string Code, string WallTime);
     internal sealed record ReceptionRow(Guid Device, DateTimeOffset Recorded, DateTimeOffset Received,
         DateTimeOffset? Occurred, string WallTime);
-    internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported, int Push);
+    internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported,
+        int Push, int Controllers, int Doors);
     internal static Task<DeviceCount[]> Inventory(IdentityWork w) => w.Db.Database.SqlQueryRaw<DeviceCount>("""
         SELECT installation AS "Installation", configuration->>'vendor' AS "Vendor", configuration->>'model' AS "Model",
         count(*)::int AS "Count",max(at_utc) AS "Reported",
-        (count(*) FILTER (WHERE configuration->>'protocol'='TA Push'))::int AS "Push" FROM (
-          SELECT DISTINCT ON (coalesce(device,operation)) installation,at_utc,payload->'input'->'configuration' AS configuration
+        (count(*) FILTER (WHERE configuration->>'protocol'='TA Push'))::int AS "Push",
+        (count(*) FILTER (WHERE configuration->>'protocol'='Controller SDK'))::int AS "Controllers",
+        coalesce(sum(configured.n) FILTER (WHERE configuration->>'protocol'='Controller SDK'),0)::int AS "Doors" FROM (
+          SELECT DISTINCT ON (coalesce(device,operation)) installation,coalesce(device,operation) AS panel,at_utc,payload->'input'->'configuration' AS configuration
           FROM public.device_activity WHERE kind IN ('register','edit') ORDER BY coalesce(device,operation),revision DESC
-        ) current_devices GROUP BY 1,2,3
+        ) current_devices LEFT JOIN LATERAL (
+          SELECT jsonb_array_length(j.body->'doors') AS n FROM public.access_journal j
+          WHERE j.controller=current_devices.panel AND j.installation=current_devices.installation AND j.kind='policy'
+          ORDER BY j.version DESC LIMIT 1
+        ) configured ON true GROUP BY 1,2,3
         """).ToArrayAsync(w.Ct);
 
     private static void MapAttendance(WebApplication app)
@@ -208,6 +217,13 @@ internal static partial class MemberApi
                             {
                                 if (current.Operation != input.Expected) throw new DbUpdateConcurrencyException();
                                 if (input.Configuration == null || input.Code != null || input.Member != null) throw new InvalidInput();
+                                if(current.Configuration is {Protocol:"Controller SDK"} existing &&
+                                    (input.Configuration.Model!=existing.Model || input.Configuration.Serial!=existing.Serial ||
+                                     input.Configuration.Protocol!=existing.Protocol || input.Configuration.Vendor!=existing.Vendor) &&
+                                    await w.Db.Database.SqlQuery<bool>($"""
+                                        SELECT EXISTS(SELECT FROM public.access_journal WHERE tenant={w.Scope}
+                                        AND controller={input.Device} AND kind='policy') AS "Value"
+                                        """).SingleAsync(ct)) throw new DbUpdateConcurrencyException();
                                 ValidateTerminal(input.Configuration);
                                 status = input.Enabled ? "NotConfigured" : "Disabled";
                             }

@@ -1,0 +1,7 @@
+# Access preview rules
+
+The preview is for a selected member at a local wall time. Verify operator and branch first, then the enabled controller and desired plan. A mismatched area or door denies. A matching explicit revocation takes priority over all grants and remains effective until superseded. MembershipEligibility evaluates account and branch, period status, package operating hours, visit verification and settlement. Existing settlement rules apply to the available financial projection. Only an eligible membership proceeds to the enabled group and time checks. Visit and payment uncertainty require verification. No administrator bypass exists.
+
+Matching grants are a union across direct member and package-code rules. Staff role plans are stored for planning only. The result includes current policy version, membership state, payment assessment and the independent group/schedule decision. Use the current account and available ledger information. A preview is not a historical reconstruction, reservation or forecast. No visit, relay instruction or production attendance is generated.
+
+OfflinePolicy is a predicate only. It requires externally verified integrity, exact scope, minimum revision, revocation floor, no future synchronization time, valid expiry and age under one hour. It is not an offline decision service. A missed revocation or payment change can invalidate cached information. Keep offline enforcement disabled.

@@ -1,5 +1,5 @@
 ﻿import { useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session } from './client'
 import { Button, Card, Skeleton } from './ui'
 import profiles from './Catalog.json'
@@ -18,6 +18,7 @@ type Entry = {
 type Props = { session: Session; branch: string; devices: boolean; permissions: string[]; profile?:string }
 
 export default function Activity({ session, branch, devices, permissions, profile }: Props) {
+  const client=useQueryClient()
   const [page, change] = useState(1)
   const [day, filter] = useState('')
   const [message, announce] = useState('')
@@ -71,6 +72,7 @@ export default function Activity({ session, branch, devices, permissions, profil
       lookup('')
       change(1)
       await history.refetch()
+      if(devices) await client.invalidateQueries({queryKey:['access',branch]})
     } catch {
       announce('Request not confirmed. Check history before retrying.')
     } finally { busy(false) }
@@ -141,7 +143,7 @@ export default function Activity({ session, branch, devices, permissions, profil
           </select></label>
           <label>Model<select name="model" defaultValue={cfg?.model}>{profiles.filter(x => x.vendor === vendor).map(x => <option key={x.model}>{x.model}</option>)}</select></label>
           <label>Proposed protocol<select name="protocol" defaultValue={cfg?.protocol}>{(vendor === 'ZKTeco' ? ['Standalone','TA Push','AC Push','Controller SDK'] : vendor === 'Dahua' ? ['HTTP','NetSDK'] : ['ISAPI','HCNetSDK']).map(x => <option key={x} value={x}>{x === 'TA Push' ? 'TA Push · ADMS candidate' : x}</option>)}</select></label>
-          {vendor === 'ZKTeco' && <p>TA Push requires the expected serial and firmware. Enter the planned private server address, port and device time zone. Registration reserves inventory only.</p>}
+          {vendor === 'ZKTeco' && <p>For access panels choose Controller SDK. TA Push requires the expected serial and firmware. Enter the planned private address, port and device time zone. Registration reserves inventory only.</p>}
           {['variant','serial','firmware','address','port','zone'].map(x => <label key={x}>{x}<input name={x} type={x === 'port' ? 'number' : 'text'} defaultValue={cfg?.[x as keyof Config] ?? (x === 'zone' ? 'Asia/Karachi' : '')} required={['address','port','zone'].includes(x)} /></label>)}
           <p>Inventory only. No physical connections, credentials or enrollment.</p>
         </>}

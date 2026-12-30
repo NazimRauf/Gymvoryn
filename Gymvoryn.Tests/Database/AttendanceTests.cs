@@ -77,6 +77,11 @@ public sealed partial class PostgresTests
             new AccessPreview(b,registered.Input.Operation,member.Id,1,"Main",new(2026,1,5,23,0,0)));
         Assert.Equal("no_membership",result.GetProperty("reason").GetString());
         Assert.Equal("eligible",result.GetProperty("access").GetString());
+        var totalsByPanel = await admin.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(path+"/inventory");
+        Assert.Equal(1,totalsByPanel[0].GetProperty("controllers").GetInt32());
+        Assert.Equal(1,totalsByPanel[0].GetProperty("doors").GetInt32());
+        Assert.DoesNotContain(member.Id.ToString(),totalsByPanel.ToString());
+        Assert.DoesNotContain("Morning",totalsByPanel.ToString());
         Assert.False((await admin.Client.GetAsync(access+"?branch="+b)).IsSuccessStatusCode);
     }
 }

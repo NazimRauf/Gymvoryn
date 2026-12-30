@@ -6,10 +6,31 @@ import axios from 'axios'
 import { formatAmount, formatDate } from './region'
 import Portal from './Portal'
 import DeviceCenter from './DeviceCenter'
+import AccessCenter from './AccessCenter'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Session, type PortalPath } from './client'
 
 export function portalTests(path: PortalPath) {
   const platform = path.includes('platform')
+  if (!platform) it('previews a saved door without issuing a command', async () => {
+    const organization=vi.fn(async (route:string) => {
+      if(route.startsWith('gym/members?'))return {items:[{id:'member',number:'001',name:'Fixture'}]}
+      if(route==='gym/access/preview')return {result:'Denied',reason:'no_membership',membership:'None',access:'eligible',payment:'Unknown',version:2}
+      return {panels:[{controller:'panel',name:'Studio',model:'C3-100',enabled:true,
+        plan:{version:2,doors:[{number:1,name:'Desk',entry:1,area:'Main'}],groups:[]}}],events:[]}
+    })
+    render(<QueryClientProvider client={new QueryClient()}>
+      <AccessCenter session={{organization} as unknown as Session} branch="fixture" owner/>
+    </QueryClientProvider>)
+    fireEvent.click(await screen.findByText('Access eligibility preview'))
+    fireEvent.change(screen.getByLabelText('Find access member'),{target:{value:'Fi'}})
+    await screen.findAllByText(/001 · Fixture/)
+    fireEvent.change(screen.getAllByRole('combobox',{name:'Existing member'})[1],{target:{value:'member'}})
+    fireEvent.change(screen.getByLabelText('Evaluation time'),{target:{value:'2026-01-01T08:00'}})
+    fireEvent.click(screen.getByRole('button',{name:'Evaluate access'}))
+    expect(await screen.findByText('Denied · no_membership')).toBeVisible()
+    expect(organization.mock.calls.map(x=>x[0]).filter(x=>!x.includes('?'))).toEqual(['gym/access/preview'])
+  })
   if (!platform) it('separates ADMS evidence from physical service availability', () => {
     render(<DeviceCenter />)
     fireEvent.click(screen.getByText('ADMS Device Center'))
