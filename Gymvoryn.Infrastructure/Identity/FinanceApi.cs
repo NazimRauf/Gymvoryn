@@ -58,6 +58,7 @@ internal static partial class MemberApi
     {
         MapBook(app);
         MapAttendance(app);
+        MapAccess(app);
         var root = app.MapGroup("/api/v1/gym/finance").WithMetadata(new Realm(false)).RequireAuthorization("finance.view");
         root.MapPost("", (FeeCommand input, IdentityStore store, RequestIdentity identity, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         Run(store, identity, clock, true, async (w, p, branches) =>

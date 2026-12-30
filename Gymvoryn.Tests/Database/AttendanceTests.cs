@@ -61,5 +61,22 @@ public sealed partial class PostgresTests
             (await h.Client.PostAsJsonAsync(attendance, correction with { Operation = Guid.NewGuid() })).StatusCode);
         Assert.False((await h.Client.GetAsync(attendance + "?branch=" + Guid.NewGuid())).IsSuccessStatusCode);
         Assert.False((await admin.Client.GetAsync(attendance + "?branch=" + b)).IsSuccessStatusCode);
+        const string access = Gym + "/gym/access";
+        await h.Post<ActivityResult>(devices, edit with { Operation=Guid.NewGuid(), Expected=edit.Operation,
+            Configuration=new("ZKTeco","C3-100","Synthetic panel","192.168.1.25",443,"Controller SDK","Asia/Karachi") });
+        var policy = ControllerTestsPolicy.Plan(b,desk.Id,registered.Input.Operation,member.Id);
+        await h.Post<object>(access,policy);
+        await h.Post<object>(access,policy);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict,(await h.Client.PostAsJsonAsync(access,
+            policy with {Operation=Guid.NewGuid()})).StatusCode);
+        Assert.False((await h.Client.PostAsJsonAsync(access,policy with {Branch=Guid.NewGuid()})).IsSuccessStatusCode);
+        Assert.False((await h.Client.PostAsJsonAsync(access,policy with {Installation=Guid.NewGuid()})).IsSuccessStatusCode);
+        var directory = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(access+"?branch="+b);
+        Assert.Equal(1,directory.GetProperty("panels")[0].GetProperty("plan").GetProperty("version").GetInt32());
+        var result = await h.Post<System.Text.Json.JsonElement>(access+"/preview",
+            new AccessPreview(b,registered.Input.Operation,member.Id,1,"Main",new(2026,1,5,23,0,0)));
+        Assert.Equal("no_membership",result.GetProperty("reason").GetString());
+        Assert.Equal("eligible",result.GetProperty("access").GetString());
+        Assert.False((await admin.Client.GetAsync(access+"?branch="+b)).IsSuccessStatusCode);
     }
 }
