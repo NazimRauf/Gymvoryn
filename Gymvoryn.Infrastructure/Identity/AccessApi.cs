@@ -3,6 +3,7 @@ using Gymvoryn.Domain.Members;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 
 namespace Gymvoryn.Infrastructure.Identity;
 
@@ -69,7 +70,8 @@ internal static partial class MemberApi
                 if(panel==null || !panel.Enabled || panel.Installation!=input.Installation) throw new AccessDenied();
                 await ActivePanelInstallation(w,input.Branch,panel.Installation,clock.GetUtcNow());
                 var profile=DeviceCatalog.Profiles.Single(x=>x.LogicalPanel && x.Model==panel.Model);
-                if(!input.Valid(profile)) throw new InvalidInput();
+                if((input.Slots?.Length??0)>Math.Clamp(app.Configuration.GetValue("Access:MaxSlots",128),1,256)
+                    || !input.Valid(profile)) throw new InvalidInput();
                 var data=JsonSerializer.Serialize(input,Json);
                 if(System.Text.Encoding.UTF8.GetByteCount(data)>32768) throw new InvalidInput();
                 if(panel.Plan?.Operation==input.Operation && data==JsonSerializer.Serialize(panel.Plan,Json)) return input;
@@ -78,8 +80,8 @@ internal static partial class MemberApi
                     await Get(w,id,[input.Branch]);
                 if(input.Groups.Any(g=>g.Package!=null))
                 {
-                    var packages=(await Events(w,input.Branch).ToArrayAsync(ct)).Select(x=>x.Decode().Plan?.Code).ToHashSet();
-                    if(input.Groups.Any(g=>g.Package!=null && !packages.Contains(g.Package))) throw new InvalidInput();
+                    var packages=(await Events(w,input.Branch).ToArrayAsync(ct)).Select(x=>x.Decode().Plan).OfType<MembershipPlanVersion>().ToArray();
+                    if(input.Groups.Any(g=>g.Package!=null && !packages.Any(v=>v.Code==g.Package && v.Version==g.PackageVersion))) throw new InvalidInput();
                 }
                 await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
                     INSERT INTO public.access_journal(tenant,branch,installation,controller,operation,kind,version,actor,body)
@@ -110,8 +112,8 @@ internal static partial class MemberApi
                 var paid=term!=null && balances.TryGetValue(term.Id,out var balance) &&
                     (term.Plan.Settlement ?? new SettlementPolicy(0,0,0,0)).Satisfied(balance,day);
                 var check=term==null ? "no_membership" : MembershipEligibility.Check(account,input.Branch,term,input.At,paid).Reason;
-                var access=plan.Evaluate(input.Branch,input.Member,term?.Plan.Code,input.Door,input.Area,input.At,"eligible");
-                var reason=plan.Evaluate(input.Branch,input.Member,term?.Plan.Code,input.Door,input.Area,input.At,check);
+                var access=plan.Evaluate(input.Branch,input.Member,term?.Plan.Code,input.Door,input.Area,input.At,"eligible",term?.Plan.Version);
+                var reason=plan.Evaluate(input.Branch,input.Member,term?.Plan.Code,input.Door,input.Area,input.At,check,term?.Plan.Version);
                 w.Record("devices.access_preview",plan.Operation);
                 return new { plan.Version,reason,access,branchAuthorized=true,zone=zone.Id,
                     membership=term?.Status(day) ?? "None",payment=term==null?"Unknown":!term.Plan.RequireSettlement?"Not required":paid?"Satisfied":"Unverified",
