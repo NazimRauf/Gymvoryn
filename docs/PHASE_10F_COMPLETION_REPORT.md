@@ -8,6 +8,6 @@ The initial focused run passed 3 tests. Device Core and full Release solution bu
 
 Registration persists Dahua `HTTP`. The compatibility fix maps that existing value internally to the adapter's `HttpCgi` classification. This does not establish a verified HTTP/CGI contract or enable network operations. NetSDK remains separate.
 
-Manufacturer research remains incomplete. The 74-entry catalog includes 17 Dahua candidates. ASA1222E versus ASA1222EL applicability, model-specific official protocol evidence, SDK licensing, and hardware compatibility remain unverified. No physical device testing has occurred.
+Manufacturer research remains incomplete. The 74-entry catalog includes 17 Dahua candidates. A dated model-by-model evidence review is in [DAHUA_HTTP_CGI_RESEARCH.md](devices/DAHUA_HTTP_CGI_RESEARCH.md). Official pages establish selected product and hardware facts, but do not establish HTTP/CGI endpoints or message contracts. Exact ASA1222E/ASA1222EL equivalence is unverified. NetSDK availability, version, license, and redistribution remain unverified. No physical device testing has occurred.
 
 Remaining Phase 10F work includes compatibility verification, model evidence, documented secure transport contracts, synthetic event processing, attendance/controller integration, PostgreSQL recovery tests, portal integration, and full regression verification. Phase 10F is incomplete.
