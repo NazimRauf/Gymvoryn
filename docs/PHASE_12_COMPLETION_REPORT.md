@@ -35,7 +35,7 @@ Current checkpoint HEAD is `7dd447b`. Earlier Phase 12 baseline test counts (bac
 
 ## Phase 12.3 membership analytics in progress
 
-Added cumulative upcoming expiry counts (7/15/30 days) from the latest versioned active membership terms. The API passes actual term start/end dates; the owner view displays the three values. A unit test covers exact day boundaries and excludes frozen/expired periods. The test is added but not executed because the backend test host did not complete in the prior attempt. Renewal/retention rates, expiry cohorts, returning-member metrics and package sales/collections remain unavailable. Checkpoint is pending until the post-change project build and Gym Web suite complete.
+Added cumulative upcoming expiry counts (7/15/30 days) from the latest versioned active membership terms. The API passes actual term start/end dates; the owner view displays the three values. A unit test covers exact day boundaries and excludes frozen/expired periods. The test is added but not executed because the backend test host did not complete. The post-change test project Release build passed with 0 warnings/errors; Gym Web production build and all 31 tests passed, and Gym Web ESLint passed. Checkpoint `35e6d80` preserves the work. Renewal/retention rates, expiry cohorts, returning-member metrics and package sales/collections remain unavailable.
 
 Database-backed API behavior, RLS and tenant/branch isolation still require an approved isolated PostgreSQL environment. Preserve all Phase 11 backup/recovery, vendor and hardware, physical access, production worker, offline authentication and disconnected financial posting blockers in `docs/RELEASE_BLOCKERS.md`.
 
