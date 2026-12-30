@@ -1,0 +1,5 @@
+# Optional native boundary • 2026-12-30
+
+[Device Network SDK Win64](https://pro-av.hikvision.com/en/support/tools/hitools/clc33f9cd4117c753a/) lists V6.1.11.40, 297.83 MB, dated 2026-10-09 with C++, C# and Java examples. The download binds the recipient to the Hikvision Materials License Agreement and requires authority to bind an organization. No authority to accept that agreement was established. No download, registration, execution or redistribution. No checksum, publisher, dependency manifest, exact Windows versions, Win32 parity or model/firmware mapping verified.
+
+Require authorized terms and delivery, archive and file SHA-256, signature-chain review, dependency inventory and verified headers before any activation. Use a separate restricted architecture-matched worker process and explicit trusted paths. Never load into either API. Verify initialization order, thread rules, callback rooting and memory ownership against the matching guide. Drain callbacks before logout and cleanup. Bound queues and supervise process deadlines. Quarantine uncertain outcomes on crash. No guessed interop signatures.

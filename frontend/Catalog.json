@@ -341,22 +341,40 @@
   {
     "vendor": "Hikvision",
     "family": "Attendance",
-    "model": "DS-K1A340"
+    "model": "DS-K1A340",
+    "evidenceModel": "DS-K1A340WX",
+    "evidenceUrl": "https://www.hikvision.com/en/products/Access-Control-Products/terminals/face-recognition-terminal/ds-k1a340wx/",
+    "isapiListed": true,
+    "source": "https://www.hikvision.com/en/products/Access-Control-Products/terminals/face-recognition-terminal/ds-k1a340wx/",
+    "features": ["Face terminal", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "Attendance",
-    "model": "DS-K1A850"
+    "model": "DS-K1A850",
+    "evidenceModel": "DS-K1A8503MF v1.3 2020-06-02",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000099/OFR000128/M000039773/Data_Sheet/DS-K1A8503MF-Fingerprint-Time-Attendance-Terminal_Datasheet_V1.3_20200602.pdf#page=1",
+    "isapiListed": true,
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000099/OFR000128/M000039773/Data_Sheet/DS-K1A8503MF-Fingerprint-Time-Attendance-Terminal_Datasheet_V1.3_20200602.pdf#page=1",
+    "features": ["Attendance", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "Attendance",
-    "model": "DS-K1A802"
+    "model": "DS-K1A802",
+    "evidenceModel": "DS-K1A802AMF-B v1.0 2020-07-02",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000102/OFR000127/M000039737/Data_Sheet/DS-K1A802AMF-B-Fingerprint-Time-Attendance-Terminal_Datasheet_V1.0_20200702.pdf#page=1",
+    "isapiListed": true,
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000102/OFR000127/M000039737/Data_Sheet/DS-K1A802AMF-B-Fingerprint-Time-Attendance-Terminal_Datasheet_V1.0_20200702.pdf#page=1",
+    "features": ["Attendance", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "Fingerprint",
     "model": "DS-K1T804",
+    "evidenceModel": "DS-K1T804 series manual 1.2.1 2022-11-17",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000001175/S000001235/OFR001795/M000009433/Data_Sheet/UD14796B-B_DS-K1T804-Series-Fingerprint-Access-Control-Terminal_User-Manual_1.2.1_20221117.PDF#page=17",
+    "isapiListed": true,
     "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000098/S000000102/OFR000133/M000039822/Data_Sheet/DS-K1T804-Series-Access-Control-Terminal_Datasheet_V1.2_20191028.PDF#page=2",
     "features": [
       "Fingerprint",
@@ -367,17 +385,30 @@
   {
     "vendor": "Hikvision",
     "family": "MinMoe Value",
-    "model": "DS-K1T320"
+    "model": "DS-K1T320",
+    "evidenceModel": "DS-K1T320 series manual V2.1 2023-11-10",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000059157/User_Manual/UD28901B-C_Baseline_DS-K1T320-Series-Face-Recognition-Terminal_User-Manual_V2.1_20231110.PDF#page=15",
+    "isapiListed": true,
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000059157/User_Manual/UD28901B-C_Baseline_DS-K1T320-Series-Face-Recognition-Terminal_User-Manual_V2.1_20231110.PDF#page=15",
+    "features": ["Access terminal", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "MinMoe Value",
-    "model": "DS-K1T341"
+    "model": "DS-K1T341",
+    "evidenceModel": "DS-K1T341A series manual V3.3 2023-08-02",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000039878/User_Manual/UD17594B-E_Baseline_DS-K1T341A-Series-Face-Recognition-Terminal_User-Manual_V3.3_20230802.pdf#page=14",
+    "isapiListed": true,
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000039878/User_Manual/UD17594B-E_Baseline_DS-K1T341A-Series-Face-Recognition-Terminal_User-Manual_V3.3_20230802.pdf#page=14",
+    "features": ["Access terminal", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "MinMoe Value",
     "model": "DS-K1T342",
+    "evidenceModel": "DS-K1T342EFWX-E1",
+    "evidenceUrl": "https://www.hikvision.com/en/products/Access-Control-Products/terminals/face-recognition-terminal/ds-k1t342efwx-e1/",
+    "isapiListed": true,
     "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000107/OFR000141/M000054133/User_Manual/UD25849B-C_Baseline_DS-K1T342-Series-Face-Recognition-Terminal_User-Manual_V3.0_20240219.pdf#page=144",
     "features": [
       "Face",
@@ -388,32 +419,60 @@
   {
     "vendor": "Hikvision",
     "family": "MinMoe Value",
-    "model": "DS-K1T343"
+    "model": "DS-K1T343",
+    "evidenceModel": "DS-K1T343EFWX",
+    "evidenceUrl": "https://www.hikvision.com/korean/products/Access-Control-Products/terminals/face-recognition-terminal/ds-k1t343efwx/",
+    "isapiListed": true,
+    "source": "https://www.hikvision.com/korean/products/Access-Control-Products/terminals/face-recognition-terminal/ds-k1t343efwx/",
+    "features": ["Access terminal", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "MinMoe Pro",
-    "model": "DS-K1T642"
+    "model": "DS-K1T642",
+    "evidenceModel": "DS-K1T642EF 2023-12-27",
+    "evidenceUrl": "https://assets.hikvision.com/prd/public/all/doc/m000039847/DS-K1T642EF_Datasheet_20231227.pdf#page=1",
+    "isapiListed": true,
+    "source": "https://assets.hikvision.com/prd/public/all/doc/m000039847/DS-K1T642EF_Datasheet_20231227.pdf#page=1",
+    "features": ["Access terminal", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "MinMoe Pro",
-    "model": "DS-K1T671"
+    "model": "DS-K1T671",
+    "evidenceModel": "DS-K1T671MF-L",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000105/OFR000135/M000061576/Data_Sheet/DS-K1T671MF-L.pdf#page=2",
+    "isapiListed": true,
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000103/S000000105/OFR000135/M000061576/Data_Sheet/DS-K1T671MF-L.pdf#page=2",
+    "features": ["Access terminal", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "MinMoe Pro",
-    "model": "DS-K1T673"
+    "model": "DS-K1T673",
+    "evidenceModel": "DS-K1T673DBWFX",
+    "evidenceUrl": "https://pro-av.hikvision.com/mena-en/products/Access-Control-Products/Face-Recognition-Terminals/Pro-Series/ds-k1t673dbwfx/",
+    "isapiListed": true,
+    "source": "https://pro-av.hikvision.com/mena-en/products/Access-Control-Products/Face-Recognition-Terminals/Pro-Series/ds-k1t673dbwfx/",
+    "features": ["Access terminal", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "Controller",
-    "model": "DS-K2601"
+    "model": "DS-K2601",
+    "evidenceModel": "DS-K2601-G",
+    "evidenceUrl": "https://www.hikvision.com/en/products/Access-Control-Products/Controllers/access-controller/ds-k2601-g/",
+    "isapiListed": true,
+    "source": "https://www.hikvision.com/en/products/Access-Control-Products/Controllers/access-controller/ds-k2601-g/",
+    "features": ["Access controller", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "Controller",
     "model": "DS-K2602",
+    "evidenceModel": "DS-K2602-G",
+    "evidenceUrl": "https://www.hikvision.com/en/products/Access-Control-Products/Controllers/access-controller/ds-k2602-g/",
+    "isapiListed": true,
     "source": "https://assets.hikvision.com/prd/public/all/doc/m000001516/UD06312B_Spec-of-DS-K2600-Network-Access-Controller_V2.0_20220919.pdf#page=1",
     "features": [
       "Two-door controller",
@@ -425,12 +484,20 @@
   {
     "vendor": "Hikvision",
     "family": "Controller",
-    "model": "DS-K2604"
+    "model": "DS-K2604",
+    "evidenceModel": "DS-K2604-G V1.0 2022-09-19",
+    "evidenceUrl": "https://assets.hikvision.com/prd/public/all/doc/m000044678/DS-K2600-G-Series-Access-Controller_Datasheet_V1.0_20220919.pdf#page=1",
+    "isapiListed": true,
+    "source": "https://assets.hikvision.com/prd/public/all/doc/m000044678/DS-K2600-G-Series-Access-Controller_Datasheet_V1.0_20220919.pdf#page=1",
+    "features": ["Access controller", "ISAPI (listed variant)"]
   },
   {
     "vendor": "Hikvision",
     "family": "Controller",
     "model": "DS-K2801",
+    "evidenceModel": "DS-K2801",
+    "evidenceUrl": "https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=1",
+    "doors": 1,
     "source": "https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=2",
     "variant": "DS-K2800 Series V2.0 2022-09-19",
     "features": ["Network controller"]
@@ -438,12 +505,20 @@
   {
     "vendor": "Hikvision",
     "family": "Controller",
-    "model": "DS-K2802"
+    "model": "DS-K2802",
+    "evidenceModel": "DS-K2802",
+    "evidenceUrl": "https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=1",
+    "doors": 2,
+    "source": "https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=1",
+    "features": ["Access controller"]
   },
   {
     "vendor": "Hikvision",
     "family": "Controller",
     "model": "DS-K2804",
+    "evidenceModel": "DS-K2804",
+    "evidenceUrl": "https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=1",
+    "doors": 4,
     "source": "https://assets.hikvision.com/prd/public/all/doc/m000001515/UD06313B_Spec-of-DS-K2800-Access-Controller_V2.0_20220919.pdf#page=2",
     "variant": "DS-K2800 Series V2.0 2022-09-19",
     "features": ["Network controller"]
@@ -451,22 +526,42 @@
   {
     "vendor": "Hikvision",
     "family": "Distributed",
-    "model": "DS-K2700"
+    "model": "DS-K2700",
+    "evidenceModel": "DS-K2700 master",
+    "evidenceUrl": "https://www.hikvision.com/cis/products/Access-Control-Products/Controllers/access-controller/ds-k2700/",
+    "doors": 128,
+    "source": "https://www.hikvision.com/cis/products/Access-Control-Products/Controllers/access-controller/ds-k2700/",
+    "features": ["Master controller"]
   },
   {
     "vendor": "Hikvision",
     "family": "Distributed",
-    "model": "DS-K27M01"
+    "model": "DS-K27M01",
+    "evidenceModel": "DS-K27M01 distributed",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001518/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1",
+    "doors": 1,
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001518/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1",
+    "features": ["Distributed controller"]
   },
   {
     "vendor": "Hikvision",
     "family": "Distributed",
-    "model": "DS-K27M02"
+    "model": "DS-K27M02",
+    "evidenceModel": "DS-K27M02 distributed",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001517/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1",
+    "doors": 2,
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001517/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1",
+    "features": ["Distributed controller"]
   },
   {
     "vendor": "Hikvision",
     "family": "Distributed",
-    "model": "DS-K27M04"
+    "model": "DS-K27M04",
+    "evidenceModel": "DS-K27M04 distributed",
+    "evidenceUrl": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001518/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1",
+    "doors": 4,
+    "source": "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000080/S000000108/S000000110/OFR000144/M000001518/Data_Sheet/Spec-of-DS-K2700-Series-Main-and-Distributed-Access-Controller_20201119.pdf#page=1",
+    "features": ["Distributed controller"]
   },
   {
     "vendor": "Dahua",
