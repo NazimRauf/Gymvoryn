@@ -7,6 +7,7 @@ import { formatAmount, formatDate } from './region'
 import Portal from './Portal'
 import { DahuaMonitoring } from './Dahua'
 import DeviceCenter from './DeviceCenter'
+import { BackupCenter } from './BackupCenter'
 import Slots from './Slots'
 import DevicePolicies from './DevicePolicies'
 import AccessCenter from './AccessCenter'
@@ -71,6 +72,31 @@ export function portalTests(path: PortalPath) {
     view.rerender(<DahuaMonitoring rows={[row,{...row,vendor:'Hikvision'}]} />)
     expect(screen.getByText(/2 registrations.*2 controllers.*3 logical doors/)).toBeVisible()
     expect(screen.getByText(/Production adapter disabled/)).toBeVisible()
+  })
+  if (platform) it('withholds backup monitoring without tenants.configure',async()=>{
+    location.hash='#/backup'
+    ui()
+    await signIn()
+    expect(screen.queryByText(/Backup monitoring/)).toBeNull()
+    expect(calls.some(c=>c.includes('/backup'))).toBe(false)
+  })
+  if (!platform) it('saves branch scheduling without requesting a recovery secret',async()=>{
+    const organization=vi.fn(async (_path:string,body?:unknown)=>body?{}:{
+      configured:true,policy:{enabled:false,zone:'Asia/Karachi',minute:120,hours:24,weekday:1,destination:0,
+        daily:7,weekly:4,monthly:12,minimum:2,retryMinutes:15,retries:3,localRpoHours:1,offsiteRpoHours:24,rtoHours:4,maxUsagePercent:90},
+      history:[],alerts:[],bytes:0,overdue:true})
+    render(<QueryClientProvider client={new QueryClient()}>
+      <BackupCenter session={{organization} as unknown as Session} branch="branch" permissions={['backup.view','backup.configure']}/>
+    </QueryClientProvider>)
+    fireEvent.click(await screen.findByText('Schedule, destination and retention'))
+    fireEvent.change(screen.getByLabelText('Frequency'),{target:{value:'6'}})
+    fireEvent.click(screen.getByLabelText('Enable automatic exports'))
+    expect(screen.getByText('Create encrypted export')).toBeDisabled()
+    expect(screen.queryByText('Restore planning')).toBeNull()
+    fireEvent.click(screen.getByText('Save backup policy'))
+    expect(await screen.findByText('Policy saved.')).toBeVisible()
+    expect(organization.mock.calls.find(c=>c[1])?.[1]).toEqual(expect.objectContaining({
+      action:'configure',branch:'branch',policy:expect.objectContaining({hours:6,enabled:true})}))
   })
   if (platform) it('does not request inventory without installations.view', async () => {
     location.hash = '#/installations'

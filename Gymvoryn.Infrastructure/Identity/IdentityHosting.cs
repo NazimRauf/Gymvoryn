@@ -50,6 +50,11 @@ public static class IdentityHosting
         services.AddSingleton(new StoreSettings(local, connection, local ? null : consoleConnection));
         services.AddDataProtection().SetApplicationName(local ? "Gymvoryn.Local" : "Gymvoryn.Cloud");
         services.AddSingleton(TimeProvider.System);
+        if(!local)
+        {
+            services.AddSingleton<BackupRegistry>();
+            services.AddHostedService<BackupWorker>();
+        }
         if (!local) services.AddSingleton<ILicenseKey,CertificateKey>();
         services.AddSingleton<Credentials>();
         services.AddScoped<IdentityStore>();

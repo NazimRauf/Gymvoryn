@@ -80,6 +80,7 @@ import Memberships from './Memberships'
 import Members, { MemberStats } from './Members'
 import Licenses from './Licenses'
 import SyncCenter from './SyncCenter'
+import { BackupCenter } from './BackupCenter'
 import { Organizations, Totals } from './Organizations'
 type Link = [string, string, string, LucideIcon]
 const gym: Link[] = [
@@ -620,6 +621,10 @@ export default function Workspace({
     ) : (
       <SyncCenter session={session} />
     )
+  ) : page === 'backup' && session.platform && user.permissions.includes('tenants.configure') ? (
+    <Organizations key={page} session={session} user={user} branches={false} backup />
+  ) : page === 'backup' && !session.platform && user.permissions.includes('backup.view') ? (
+    <BackupCenter key={selected} session={session} branch={selected??''} permissions={user.permissions}/>
   ) : session.platform && page === 'installations' ? (
     <Organizations key={page} session={session} user={user} branches={false} installations />
   ) : !session.local && (page === 'branches' || page === (session.platform ? 'tenants' : 'settings')) ? (

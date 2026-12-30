@@ -16,6 +16,8 @@ public static class BackgroundSync
     public static void AddLocalSync(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<OfflineLicenses>();
+        if(OperatingSystem.IsWindows() && configuration.GetValue<bool>("Backup:Local:Enabled"))
+            services.AddHostedService<LocalBackup>();
         if (configuration.GetValue<bool>("Sync:Enabled"))
         {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();

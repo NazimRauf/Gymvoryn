@@ -129,6 +129,7 @@ internal static partial class MemberApi
 
     internal static void MapMemberApi(this WebApplication app)
     {
+        MapBackups(app);
         MapMemberships(app);
         var root = app.MapGroup("/api/v1/gym/members").WithMetadata(new Realm(false)).RequireAuthorization("members.view");
         Files(root);

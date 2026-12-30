@@ -1,4 +1,5 @@
 import { DahuaMonitoring } from './Dahua'
+import { BackupMonitoring } from './BackupCenter'
 import Licenses from './Licenses'
 import SyncCenter from './SyncCenter'
 import { useEffect, useState } from 'react'
@@ -309,7 +310,7 @@ function Wizard({ session, close }: { session: Session; close: (id?: string) => 
   )
 }
 export function Organizations(
-  props: Props & { installations?: boolean; monitoring?: boolean; licensing?: boolean },
+  props: Props & { backup?: boolean; installations?: boolean; monitoring?: boolean; licensing?: boolean },
 ) {
   const { session, user } = props
   const [search, find] = useState('')
@@ -330,6 +331,7 @@ export function Organizations(
         write={user.permissions.includes('licensing.configure')}
       />
     )
+  if (props.backup && id) return <BackupMonitoring session={session} tenant={id} back={()=>choose('')} />
   if (props.monitoring && id) return <SyncCenter session={session} tenant={id} back={() => choose('')} />
   if (props.installations && id) return <InstallationCenter {...props} tenant={id} back={() => choose('')} />
   if (id === 'new') return <Wizard session={session} close={(id) => choose(id || '')} />
@@ -339,7 +341,7 @@ export function Organizations(
     <Card className="org">
       <div className="row">
         <h2>
-          {props.licensing
+          {props.backup ? 'Backup monitoring - Choose a gym' : props.licensing
             ? 'License center · Choose a gym'
             : props.monitoring
               ? 'Sync monitoring · Choose a gym'
@@ -349,7 +351,7 @@ export function Organizations(
                   ? 'Choose a gym'
                   : 'Tenant directory'}
         </h2>
-        {!props.licensing &&
+        {!props.backup && !props.licensing &&
           !props.monitoring &&
           !props.installations &&
           user.permissions.includes('tenants.create') && (

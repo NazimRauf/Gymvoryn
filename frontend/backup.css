@@ -1,0 +1,15 @@
+.recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 13rem), 1fr));
+  gap: .9rem;
+}
+.recovery-grid > div {
+  border-inline-start: 3px solid var(--accent);
+  padding: .75rem 1rem;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.recovery-grid strong { margin-block-start: .45rem; font-variant-numeric: tabular-nums; }
+.recovery summary { cursor: pointer; font-weight: 700; padding-block: .8rem; }
+.recovery article { border-block-start: 1px solid color-mix(in srgb,currentColor 18%,transparent); padding-block: .85rem; }
+.recovery fieldset { min-width: 0; }
+.recovery svg { vertical-align: middle; }
