@@ -32,7 +32,9 @@ public sealed class DahuaPort : UnavailablePort, IDeviceUserManager, IDeviceEnro
 
         Transport = protocol switch
         {
-            "HTTP/CGI" => DahuaTransport.HttpCgi,
+            // Registration persists HTTP. Keep the unresolved vendor protocol
+            // classified as CGI internally without enabling network operations.
+            "HTTP" => DahuaTransport.HttpCgi,
             "NetSDK" => DahuaTransport.NetSdk,
             _ => throw new ArgumentException("Unsupported Dahua transport.", nameof(protocol))
         };

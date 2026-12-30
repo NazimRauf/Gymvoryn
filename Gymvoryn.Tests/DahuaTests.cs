@@ -7,7 +7,7 @@ namespace Gymvoryn.Tests;
 public class DahuaTests
 {
     [Theory]
-    [InlineData("HTTP/CGI", DahuaTransport.HttpCgi, DahuaState.DocumentationPending)]
+    [InlineData("HTTP", DahuaTransport.HttpCgi, DahuaState.DocumentationPending)]
     [InlineData("NetSDK", DahuaTransport.NetSdk, DahuaState.SdkUnavailable)]
     public async Task RegisteredCandidatesRemainUnavailable(string protocol, DahuaTransport transport, DahuaState state)
     {
@@ -36,5 +36,19 @@ public class DahuaTests
         Assert.Throws<ArgumentException>(() => new DahuaPort("ASA1222E", "ISAPI"));
         Assert.Throws<ArgumentException>(() => new HikvisionPort("ASA1222E", "ISAPI"));
         Assert.Equal(HikState.SdkUnavailable, new HikvisionPort("DS-K1A340", "HCNetSDK").Status);
+    }
+
+    [Fact]
+    public async Task PersistedHttpRegistrationResolvesWithoutEnablingOperations()
+    {
+        // Registration stores HTTP. The adapter internally classifies the
+        // candidate as HTTP/CGI while documented transport remains unavailable.
+        var registrationProtocol = "HTTP";
+        var adapter = new DahuaPort("ASA1222E", registrationProtocol);
+        Assert.Equal(DahuaTransport.HttpCgi, adapter.Transport);
+        Assert.Equal(DahuaState.DocumentationPending, adapter.Status);
+        Assert.Empty(adapter.Capabilities);
+        Assert.Equal(DeviceResult.Unsupported, (await adapter.ExecuteAsync(new(DeviceAction.Connect), default)).Result);
+        Assert.Equal(DeviceResult.Unsupported, await adapter.SetEnabledAsync("fixture", true, default));
     }
 }
