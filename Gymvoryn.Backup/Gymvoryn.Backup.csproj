@@ -9,7 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Gymvoryn.Application\Gymvoryn.Application.csproj" />
     <ProjectReference Include="..\Gymvoryn.Domain\Gymvoryn.Domain.csproj" />
-    <ProjectReference Include="..\Gymvoryn.Infrastructure\Gymvoryn.Infrastructure.csproj" />
     <ProjectReference Include="..\Gymvoryn.Shared\Gymvoryn.Shared.csproj" />
   </ItemGroup>
 

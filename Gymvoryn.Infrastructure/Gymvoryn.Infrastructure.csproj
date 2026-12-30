@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Gymvoryn.Backup\Gymvoryn.Backup.csproj" />
     <ProjectReference Include="..\Gymvoryn.Devices.Core\Gymvoryn.Devices.Core.csproj" />
     <ProjectReference Include="..\Gymvoryn.Licensing\Gymvoryn.Licensing.csproj" />
     <ProjectReference Include="..\Gymvoryn.Billing\Gymvoryn.Billing.csproj" />
