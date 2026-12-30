@@ -250,3 +250,19 @@ button.org-row:hover {
     display: none;
   }
 }
+
+.slot-week {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  gap: .35rem;
+}
+.slot-week span {
+  padding: .45rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  text-align: center;
+}
+.slot-week [data-active="true"] {
+  font-weight: 800;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}

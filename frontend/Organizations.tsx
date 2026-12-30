@@ -714,7 +714,7 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
     return () => window.clearInterval(timer)
   }, [])
   const path = root + '/installations'
-  const inventory = useData<{ installation:string; vendor:string; model:string; count:number; reported:string; push:number; controllers:number; doors:number }[]>(session, path + '/inventory')
+  const inventory = useData<{ installation:string; vendor:string; model:string; count:number; reported:string; push:number; controllers:number; doors:number; pendingPlans:number; revocations:number; pendingEnrollments:number }[]>(session, path + '/inventory')
   const list = useData<Machine[]>(session, path)
   const profile = useData<Profile>(session, root)
   const branches = useData<Site[]>(session, root + '/branches')
@@ -756,6 +756,14 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
       <Card>
         <span className="eyebrow">Installation center</span>
         <h3>Device inventory</h3>
+        <h4>Enrollment and offline readiness</h4>
+        {inventory.data && <>
+          <div className="org-stats">{['ZKTeco','Hikvision','Dahua'].map(vendor=>
+            <div key={vendor}>{vendor}<strong>{inventory.data.filter(r=>r.vendor===vendor).reduce((n,r)=>n+r.count,0)}</strong></div>)}</div>
+          <p>Plans awaiting physical verification {inventory.data.reduce((n,r)=>n+r.pendingPlans,0)}</p>
+          <p>Pending synthetic enrollments {inventory.data.reduce((n,r)=>n+r.pendingEnrollments,0)} / pending revocations {inventory.data.reduce((n,r)=>n+r.revocations,0)}</p>
+        </>}
+        <p>Enrollment is synthetic only. Standalone operation, expiry and visit enforcement await hardware qualification. Permission readback and stale device counts are unavailable.</p>
         <DahuaMonitoring rows={inventory.data} />
         <h4>Hikvision monitoring</h4>
         {inventory.data && <p>{inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.count,0)} registrations · {inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.controllers,0)} controllers · {inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.doors,0)} logical doors</p>}

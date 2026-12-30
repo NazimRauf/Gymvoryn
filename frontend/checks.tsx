@@ -7,12 +7,51 @@ import { formatAmount, formatDate } from './region'
 import Portal from './Portal'
 import { DahuaMonitoring } from './Dahua'
 import DeviceCenter from './DeviceCenter'
+import Slots from './Slots'
+import DevicePolicies from './DevicePolicies'
 import AccessCenter from './AccessCenter'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Session, type PortalPath } from './client'
 
 export function portalTests(path: PortalPath) {
   const platform = path.includes('platform')
+  if (!platform) it('requests enrollment only for an existing mapping and never submits a PIN', async () => {
+    const organization=vi.fn(async (route:string,body?:unknown) => {
+      if(body)return {}
+      if(route.startsWith('gym/members?'))return {items:[{id:'member',number:'001',name:'Fixture'}]}
+      if(route.includes('/readiness'))return {rows:[{id:'one',name:'Desk',model:'ASA1222E',vendor:'Dahua',
+        enabled:true,evidence:{LocalExpiry:'Unknown'}}]}
+      if(route.includes('/visits'))return {version:1,limits:{daily:1,reentryMinutes:0,minimumMinutes:0}}
+      return {rows:[{mapping:'bound',name:'Desk',model:'ASA1222E',code:'123',enabled:true,status:'NotEnrolled',
+        revision:0,methods:0,syntheticMethods:15}]}
+    })
+    render(<QueryClientProvider client={new QueryClient()}>
+      <DevicePolicies session={{organization} as unknown as Session} branch="branch" owner/>
+    </QueryClientProvider>)
+    expect(await screen.findByText('Local expiry enforcement')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Find member for device access'),{target:{value:'Fi'}})
+    await screen.findByText(/001 .* Fixture/)
+    fireEvent.change(screen.getByLabelText('Member access configuration'),{target:{value:'member'}})
+    fireEvent.click(await screen.findByText(/Desk .* Not Enrolled/))
+    fireEvent.click(screen.getByLabelText('PIN'))
+    fireEvent.click(screen.getByText('Request synthetic enrollment'))
+    await waitFor(()=>expect(organization.mock.calls.filter(c=>c[1])).toEqual([
+      ['gym/access/enrollment',{action:'request',branch:'branch',mapping:'bound',methods:8,
+        expected:0,card:undefined,operation:expect.any(String)}]
+    ]))
+    expect(screen.getByLabelText('Maximum daily visits')).toHaveValue(1)
+  })
+  if (!platform) it('saves explicit full-day slots with selected opening weekdays', () => {
+    const save=vi.fn()
+    render(<Slots busy={false} slots={[]} save={save}/>)
+    fireEvent.click(screen.getByText('Time Slot Management'))
+    fireEvent.change(screen.getByLabelText('Slot name'),{target:{value:'All day'}})
+    fireEvent.change(screen.getByLabelText('Valid from'),{target:{value:'2026-01-01'}})
+    fireEvent.click(screen.getByLabelText('24-hour access'))
+    fireEvent.click(screen.getByLabelText('Mon'))
+    fireEvent.click(screen.getByText('Save time slot'))
+    expect(save).toHaveBeenCalledWith([expect.objectContaining({days:[1],start:0,end:1440,fullDay:true})])
+  })
   if (!platform) it('separates Dahua variants from exact model evidence', () => {
     render(<DeviceCenter />)
     fireEvent.click(screen.getByText('Dahua Device Center'))

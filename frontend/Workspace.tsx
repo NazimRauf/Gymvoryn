@@ -72,6 +72,7 @@ import Billing, { Commercial } from './Billing'
 import { lazy, Suspense } from 'react'
 const DeviceActivity = lazy(() => import('./Activity'))
 const DeviceCenter = lazy(() => import('./DeviceCenter'))
+const DevicePolicies = lazy(() => import('./DevicePolicies'))
 const AccessCenter = lazy(() => import('./AccessCenter'))
 const Operations = lazy(() => import('./Operations'))
 import Finance from './Finance'
@@ -552,7 +553,8 @@ export default function Workspace({
     <Suspense fallback={<p>Loading catalog…</p>}>
       {page === 'devices' && <DeviceCenter />}
       {page === 'devices' && !session.local && user.permissions.includes('devices.configure') &&
-        <AccessCenter key={selected} session={session} branch={selected ?? ''} owner={user.role==='GymOwner'} />}
+        <><DevicePolicies key={'policies'+selected} session={session} branch={selected ?? ''} owner={user.role==='GymOwner'} />
+        <AccessCenter key={selected} session={session} branch={selected ?? ''} owner={user.role==='GymOwner'} /></>}
       {!session.local && <DeviceActivity key={page + selected} session={session} branch={selected ?? ''} devices={page === 'devices'} permissions={user.permissions} />}
     </Suspense>
   ) : page === 'expenses' && !session.platform && !session.local ? (

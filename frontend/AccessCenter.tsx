@@ -3,14 +3,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion, useReducedMotion } from 'motion/react'
 import type { Session } from './client'
 import { Button, Card } from './ui'
+import Slots, {type Slot} from './Slots'
 import catalog from './Catalog.json'
 
 type Door = {number:number; name:string; area:string; entry:number; exit:number|null; attendance:boolean}
 type Range = {day:number;start:number;end:number}
 type Group = {name:string;description:string;doors:number[];member:string|null;package:string|null;role:string|null;
-  from:string;until:string;enabled:boolean;revoked:boolean;windows:Range[];holidays:string[]}
+  from:string;until:string;enabled:boolean;revoked:boolean;windows:Range[];holidays:string[];slotIds?:string[];mode?:string;packageVersion?:number|null}
 type Panel = {controller:string;installation:string;name:string;model:string;enabled:boolean;
-  plan?:{version:number;doors:Door[];groups:Group[]}}
+  plan?:{version:number;doors:Door[];groups:Group[];slots?:Slot[]}}
 type Observation = {original:{controller:string;door:number;reader:number;wall:string;signal:number;eventId:string};member?:string;review:string;received:string}
 type Directory = {panels:Panel[];events:Observation[];more:boolean}
 type Preview = {version:number;result:string;reason:string;membership:string;payment:string;access:string;zone:string}
@@ -92,12 +93,14 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
     queryFn:({signal})=>session.organization<{items:{id:string;name:string;number:string}[]}>('gym/members?'+new URLSearchParams({branch,search}),undefined,signal),
     enabled:!!owner && search.trim().length>=2,retry:false,
   })
-  async function save(nextDoors:Door[],nextGroups:Group[]) {
+  const slots=panel.plan?.slots??[]
+  const [useSlots,chooseSlots]=useState(false)
+  async function save(nextDoors:Door[],nextGroups:Group[],nextSlots=slots) {
     if(busy) return
     setBusy(true)
     try {
       await session.organization('gym/access',{branch,operation:crypto.randomUUID(),controller:panel.controller,
-        installation:panel.installation,version:(panel.plan?.version ?? 0)+1,doors:nextDoors,groups:nextGroups})
+        installation:panel.installation,version:(panel.plan?.version ?? 0)+1,doors:nextDoors,groups:nextGroups,slots:nextSlots})
       await client.invalidateQueries({queryKey:['access',branch]})
     } catch {notify('Plan not confirmed. Check capacities, unique readers, member and latest revision.')}
     finally {setBusy(false)}
@@ -117,7 +120,11 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
       member:target==='member'?String(d.person):null,package:target==='package'?String(d.code):null,
       role:target==='role'?String(d.role):null,from:String(d.from),until:String(d.until),enabled:true,revoked:false,
       holidays:String(d.holidays).split(',').map(x=>x.trim()).filter(Boolean),
-      windows:[...windows,{day:Number(d.weekday),start:minute(String(d.start)),end:minute(String(d.end))}]}
+      packageVersion:target==='package'?Number(d.packageVersion):null,
+      mode:target==='member'?String(d.mode):'add',
+      slotIds:useSlots?form.getAll('slot').map(String):[],
+      windows:useSlots?[]:[...windows,{day:Number(d.weekday),start:minute(String(d.start)),end:minute(String(d.end))}]}
+    if(useSlots && !item.slotIds?.length && item.mode!=='inherit'){notify('Choose at least one slot.');return}
     if(!item.doors.length || groups.some(g=>g.name.toLowerCase()===item.name.toLowerCase())) {
       notify('Choose a door and an unused group name.');return
     }
@@ -154,9 +161,11 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
         <Button type="submit">Save logical door</Button>
       </fieldset></form>
     </details>}
+    {edit && doors.length>0 && <Slots slots={slots} busy={busy} save={next=>save(doors,groups,next)}/>}
     <h3>Access groups and schedules</h3>
     {groups.map(g=><div key={g.name}>
       <p>{g.name} · {g.package ?? g.role ?? 'Individual member'} · Doors {g.doors.join(', ')} · {g.from} – {g.until} · {g.revoked?'Revoked':g.enabled?'Desired':'Disabled'}</p>
+      <p>{g.packageVersion && 'Package version '+g.packageVersion} {g.mode} {slots.filter(s=>g.slotIds?.includes(s.id)).map(s=>s.name).join(', ')}</p>
       <p>{schedule(g)} · Exceptions {g.holidays.join(', ')||'None'}</p>
       {edit && !g.revoked && <><Button disabled={busy} onClick={()=>save(doors,groups.map(x=>x===g?{...x,enabled:!x.enabled}:x))}>{g.enabled?'Disable':'Enable'} {g.name}</Button>
       <Button disabled={busy} onClick={()=>save(doors,groups.map(x=>x===g?{...x,revoked:true}:x))}>Revoke {g.name}</Button></>}
@@ -173,10 +182,17 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
           </select></label>
           {target==='member'?person:target==='package'?<label>Package code<input name="code" required/></label>:
             <label>Role<select name="role"><option>Trainer</option><option>Receptionist</option><option>Manager</option></select></label>}
+          {target==='package' && <label>Package version<input name="packageVersion" type="number" min="1" required/></label>}
+          {target==='member' && <label>Member schedule<select name="mode" defaultValue="add">
+            <option value="inherit">Inherit package</option><option value="replace">Replace package</option>
+            <option value="add">Add to package</option><option value="restrict">Restrict package</option>
+          </select></label>}
           {doors.map(d=><label key={d.number}><input name="doors" value={d.number} type="checkbox"/>{d.name} · {d.area}</label>)}
           <label>Effective date<input name="from" type="date" required/></label>
           <label>Expiry date<input name="until" type="date" required/></label>
           <label>Holiday exclusions<input name="holidays" placeholder="YYYY-MM-DD, YYYY-MM-DD"/></label>
+          {slots.length>0 && <label><input type="checkbox" checked={useSlots} onChange={e=>chooseSlots(e.target.checked)}/>Use reusable time slots</label>}
+          {useSlots?slots.map(s=><label key={s.id}><input type="checkbox" name="slot" value={s.id}/>{s.name} {s.active?'':'(inactive)'}</label>):<>
           <label>Weekday<select name="weekday">{days.map((d,i)=><option key={d} value={i}>{d}</option>)}</select></label>
           <label>Starts at<input type="time" name="start" defaultValue="06:00" required/></label>
           <label>Ends at<input type="time" name="end" defaultValue="22:00" required/></label>
@@ -187,6 +203,7 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
             if(d.start && d.end && d.start!==d.end)setWindows([...windows,{day:Number(d.weekday),start:minute(String(d.start)),end:minute(String(d.end))}])
           }}>Keep interval and add another</Button>
           {windows.map((w,i)=><Button key={i} type="button" onClick={()=>setWindows(windows.filter((_,j)=>i!==j))}>Remove {days[w.day]} {time(w.start)}–{time(w.end)}</Button>)}
+          </>}
           <Button type="submit">Save desired group</Button>
         </fieldset></form>
       </details>
