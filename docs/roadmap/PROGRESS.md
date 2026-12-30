@@ -2,7 +2,7 @@
 
 ## Current source checkpoint
 
-- Last committed HEAD: `f052264` on `main`.
+- Latest source checkpoint: `f052264`; latest continuity checkpoint: `c48a031` on `main`.
 - Phase: 12 active; partial implementation and partial verification.
 - Preserved unrelated workspace state: `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` modified; private handover/login files remain untracked and unread.
 

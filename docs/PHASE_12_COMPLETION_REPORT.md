@@ -49,7 +49,7 @@ Checkpoint `7f102b3` preserves this implementation and establishes `AGENTS.md`, 
 
 ## Continuation 12.8 — package version reporting
 
-The backend membership summary now counts active memberships by package code and historical `Code@vN`, using the version stored on each membership term. Gym Web displays an accessible table of active counts by historical version and explicitly separates those counts from invoice totals and collections. A regression test was added and compiles. The focused xUnit rerun again aborted before test discovery/execution: the VSTest testhost failed to connect after 10 seconds and the runner exited 1. The backend Release test-project build passed with 0 warnings/errors. Gym Web completed 31/31 tests, a production build and ESLint. SuperAdmin completed 18/18 tests, a production build and ESLint. Database verification remains deferred. Local checkpoint: `f052264`.
+The backend membership summary now counts active memberships by package code and historical `Code@vN`, using the version stored on each membership term. Gym Web displays an accessible table of active counts by historical version and explicitly separates those counts from invoice totals and collections. A regression test was added and compiles. The focused xUnit rerun again aborted before test discovery/execution: the VSTest testhost failed to connect after 10 seconds and the runner exited 1. The backend Release test-project build passed with 0 warnings/errors. Gym Web completed 31/31 tests, a production build and ESLint. SuperAdmin completed 18/18 tests, a production build and ESLint. Database verification remains deferred. Source checkpoint: `f052264`; continuity checkpoint: `c48a031`.
 
 ### xUnit/testhost diagnosis
 

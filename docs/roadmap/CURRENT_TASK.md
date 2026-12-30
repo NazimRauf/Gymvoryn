@@ -2,7 +2,8 @@
 
 **Phase:** 12, advanced reporting and business analytics. Do not start Phase 13.
 
-**Current committed HEAD:** `f052264` (`Report active membership counts by package version`).
+**Latest source checkpoint:** `f052264` (`Report active membership counts by package version`).
+**Latest continuity checkpoint:** `c48a031` (`Record Phase 12.8 continuity and verification`).
 
 ## In progress
 

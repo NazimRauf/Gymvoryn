@@ -164,6 +164,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 - [ ] Verify report against isolated PostgreSQL, forced RLS and authorized branch data: **Deferred** (no approved environment).
 - [ ] Continue remaining Phase 12 analytics, PDF/XLSX, scheduling and SuperAdmin scope: **Partially implemented / unavailable** as detailed above.
 - Checkpoint hash: `f052264` (`Report active membership counts by package version`).
+- Continuity record checkpoint: `c48a031`.
 
 ### 43. Required documentation
 
