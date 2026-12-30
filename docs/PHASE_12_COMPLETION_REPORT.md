@@ -27,6 +27,12 @@ Prompt #50's remaining work includes cross-branch comparisons, saved/custom repo
 
 New unit cases cover invoices, collections, refunds, income, expenses, internal transfers, opening balances, duplicate identities and unbalanced journal rejection. The focused test host built the test assembly but did not return a test result during this work; these cases are therefore **not yet unit verified**. The last verified results above remain the pre-change baseline. PostgreSQL SQL/RLS execution remains unverified. This is a management report proxy, not statutory accounting; receivables aging, advance balances, account/method breakdown, and recognition review remain open.
 
+### Checkpoint `7dd447b`
+
+The current source and test project compile in Release with 0 warnings and 0 errors. The Gym Web production build, all 31 Gym Web tests and ESLint passed. The SuperAdmin production build, all 18 tests and ESLint passed. Focused backend test commands started but did not return results; they are not counted as executed passes. A full `.slnx` Release build failed because the environment cannot resolve `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` for the two `.esproj` wrappers (3 reported errors, 2 NuGet signature warnings). This differs from the prior pre-change full solution result and remains an environment blocker. No approved PostgreSQL environment was verified; database tests remain deferred.
+
+Current checkpoint HEAD is `7dd447b`. Earlier Phase 12 baseline test counts (backend 244 pass/42 skip, Gym Web 31, SuperAdmin 18) predate these backend changes. Do not combine them into a new post-change qualification total. The only post-change executed test suites with completed results are Gym Web 31/31 and SuperAdmin 18/18.
+
 Database-backed API behavior, RLS and tenant/branch isolation still require an approved isolated PostgreSQL environment. Preserve all Phase 11 backup/recovery, vendor and hardware, physical access, production worker, offline authentication and disconnected financial posting blockers in `docs/RELEASE_BLOCKERS.md`.
 
 ## Local checkpoint

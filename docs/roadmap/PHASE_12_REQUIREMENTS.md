@@ -186,6 +186,6 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 |---|---|---|---|
 | 12.1 recovered reporting foundation | `a95ab64` | Branch-scoped accounts/memberships/attendance/finance summaries, CSV, daily chart; tests and build passed; PostgreSQL skipped | Initial implementation only |
 | 12.1 verification note | `6d9764a` | Baseline verification documented | Prompt #50 supersedes prior partial checklist |
-| 12.2 financial aggregation (pending local checkpoint) | pending | Journal-based management P&L and cash movement service added to API/UI with refund, invoice, expense, transfer and opening-balance cases | Financial reporting status narrowed to implemented parts; aging/account/method and accounting qualification remain open |
+| 12.2 financial aggregation | `7dd447b` | Backend Release test-project build passed (0 warnings/errors); Gym Web 31/31 tests and lint passed; SuperAdmin 18/18 tests and lint passed. Full solution wrapper build failed because `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` is unavailable; focused xUnit host did not return a result. | Journal-based management P&L/cash movement service and API/UI, unit tests added but not executed; finance scope and documentation updated. Aging/account/method and accounting qualification remain open. |
 
 Update this table and corresponding status bullets at every subsequent local checkpoint.
