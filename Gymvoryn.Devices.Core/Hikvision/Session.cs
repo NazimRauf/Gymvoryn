@@ -75,21 +75,12 @@ internal sealed class IsapiSession : IDisposable
         if(response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)return DeviceResult.AuthenticationFailed;
         if(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed)return DeviceResult.Unsupported;
         if(response.StatusCode==HttpStatusCode.ServiceUnavailable)return DeviceResult.Offline;
-        if(response.StatusCode!=HttpStatusCode.OK || response.Headers.Location!=null ||
-            response.Content.Headers.ContentEncoding.Count!=0 || response.Content.Headers.ContentLength>Isapi.Limit)
-            return DeviceResult.Invalid;
+        if(response.StatusCode!=HttpStatusCode.OK)return DeviceResult.Invalid;
         var type=response.Content.Headers.ContentType?.MediaType;
         if(count ? type!="application/json" : type is not ("application/xml" or "text/xml"))return DeviceResult.Invalid;
-        await using var stream=await response.Content.ReadAsStreamAsync(token);
-        var bytes=new byte[Isapi.Limit+1];
-        int length=0,read;
-        while((read=await stream.ReadAsync(bytes.AsMemory(length),token))!=0)
-        {
-            length+=read;
-            if(length>Isapi.Limit)return DeviceResult.Invalid;
-        }
-        if(count)EventCount=Isapi.Count(bytes[..length]);
-        else if(Isapi.DeviceInfo(bytes[..length])!=new Identity(target.Model,target.Serial,target.Firmware))
+        var bytes=await DeviceNetwork.ReadBounded(response,token);
+        if(count)EventCount=Isapi.Count(bytes);
+        else if(Isapi.DeviceInfo(bytes)!=new Identity(target.Model,target.Serial,target.Firmware))
             return DeviceResult.Invalid;
         LastContact=DateTimeOffset.UtcNow;
         return DeviceResult.Ok;

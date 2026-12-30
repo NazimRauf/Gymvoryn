@@ -1,5 +1,4 @@
 using Gymvoryn.Devices.Core;
-
 using Gymvoryn.Devices.Core.Hikvision;
 using Gymvoryn.Devices.Core.Dahua;
 
@@ -158,6 +157,29 @@ public class DahuaTests
             progress = progress.Move(2,step);
         Assert.Equal(2,progress.Verified);
         Assert.Empty(port.Capabilities);
+    }
+
+    [Fact]
+    public async Task SubscribersPageIndependentlyWithoutRepeatingOldScans()
+    {
+        var feed = new SyntheticDahuaFeed(Guid.NewGuid(), SyntheticProfile.DahuaTerminal);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await using var first = feed.SubscribeAsync(stop.Token).GetAsyncEnumerator();
+        await using var second = feed.SubscribeAsync(stop.Token).GetAsyncEnumerator();
+        for (var i = 0; i < 101; i++)
+        {
+            var a = first.MoveNextAsync().AsTask();
+            var b = second.MoveNextAsync().AsTask();
+            var scan = new Scan(i.ToString(), "fixture", new(2026,1,1), Direction.In);
+            feed.Emit(scan);
+            Assert.True(await a);
+            Assert.True(await b);
+            Assert.Equal(scan, first.Current);
+            Assert.Equal(scan, second.Current);
+        }
+        var waiting = first.MoveNextAsync().AsTask();
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
     }
 
     private sealed class TestJournal : IPullJournal

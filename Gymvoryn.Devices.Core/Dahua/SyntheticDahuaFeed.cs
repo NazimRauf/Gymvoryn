@@ -1,5 +1,3 @@
-using System.Threading.Channels;
-
 namespace Gymvoryn.Devices.Core.Dahua;
 
 public enum DahuaSyntheticCategory { AttendanceTerminal, FaceAccessTerminal, MultiDoorController }
@@ -11,8 +9,7 @@ public sealed class SyntheticDahuaFeed : IDeviceEventSubscriber
 {
     private readonly object sync = new();
     private readonly List<Scan> history = [];
-    private readonly Channel<bool> wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
-    { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = false, SingleWriter = false });
+    private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly int capacity;
     private readonly Dictionary<string, Scan> events = [];
     private long rejected;
@@ -55,8 +52,9 @@ public sealed class SyntheticDahuaFeed : IDeviceEventSubscriber
             if (history.Count >= capacity) { rejected++; overflow = true; throw new InvalidOperationException("Synthetic event buffer overflow requires catch-up."); }
             events.Add(observation.EventId, observation);
             history.Add(observation);
+            changed.TrySetResult();
+            changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
-        wake.Writer.TryWrite(true);
     }
 
     /// <summary>Commits each page before the journal can advance its position.</summary>
@@ -82,12 +80,24 @@ public sealed class SyntheticDahuaFeed : IDeviceEventSubscriber
 
     public async IAsyncEnumerable<Scan> SubscribeAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation)
     {
-        while (await wake.Reader.WaitToReadAsync(cancellation))
-            while (wake.Reader.TryRead(out _))
+        var offset = 0;
+        while (true)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            Scan[] page;
+            Task notification;
+            lock (sync)
             {
-                Scan[] snapshot;
-                lock (sync) snapshot = history.ToArray();
-                foreach (var item in snapshot) { cancellation.ThrowIfCancellationRequested(); yield return item; }
+                notification = changed.Task;
+                page = history.Skip(offset).Take(100).ToArray();
             }
+            if (page.Length == 0) await notification.WaitAsync(cancellation);
+            foreach (var item in page)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                offset++;
+                yield return item;
+            }
+        }
     }
 }

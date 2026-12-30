@@ -1,5 +1,5 @@
 using System.Net;
-using System.Security.Authentication;
+
 using System.Text;
 using System.Text.Json;
 using System.Xml;
@@ -12,19 +12,17 @@ internal sealed record Reservation(DeviceScope Scope, string Address, int Port, 
 {
     internal Uri Validate(DeviceScope authorized,IPEndPoint endpoint)
     {
-        if(!Scope.Valid || Scope!=authorized || Address!=endpoint.Address.ToString() || Port!=endpoint.Port ||
-            Port is <1 or >65535 || !DeviceNetwork.IsPrivateHost(endpoint.Address) ||
-            ConnectSeconds is <1 or >30 || RequestSeconds is <1 or >60 || Retries is <0 or >3 ||
+        if(ConnectSeconds is <1 or >30 || RequestSeconds is <1 or >60 || Retries is <0 or >3 ||
             new[]{Model,Serial,Firmware}.Any(v=>string.IsNullOrWhiteSpace(v)||v.Length>128||v.Any(char.IsControl)))
             throw new InvalidDataException();
-        return new UriBuilder("https",Address,Port).Uri;
+        return DeviceNetwork.AuthorizedOrigin(Scope,authorized,Address,Port,endpoint);
     }
     public override string ToString()=>"Restricted device reservation";
 }
 
 internal static class Isapi
 {
-    internal const int Limit=65536;
+    internal const int Limit=DeviceNetwork.ResponseLimit;
     internal const string InfoPath="/ISAPI/System/deviceInfo";
     internal const string CountPath="/ISAPI/AccessControl/AcsEventTotalNum?format=json";
     internal static HttpRequestMessage Request(bool count)
@@ -92,12 +90,6 @@ internal static class Isapi
     internal static SocketsHttpHandler RestrictedHandler(Uri origin,NetworkCredential credential,TimeSpan timeout)
     {
         var cache=new CredentialCache { { origin,"Digest",credential } };
-        return new SocketsHttpHandler{
-            Credentials=cache,AllowAutoRedirect=false,UseProxy=false,UseCookies=false,PreAuthenticate=false,
-            ConnectTimeout=timeout,MaxConnectionsPerServer=1,MaxResponseHeadersLength=16,
-            PooledConnectionLifetime=TimeSpan.FromMinutes(2),AutomaticDecompression=DecompressionMethods.None,
-            SslOptions=new(){EnabledSslProtocols=SslProtocols.Tls12|SslProtocols.Tls13,
-                CertificateRevocationCheckMode=System.Security.Cryptography.X509Certificates.X509RevocationMode.Online}
-        };
+        return DeviceNetwork.RestrictedHandler(cache,timeout);
     }
 }
