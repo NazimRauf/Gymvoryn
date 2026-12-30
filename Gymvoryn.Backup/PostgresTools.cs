@@ -19,7 +19,7 @@ public sealed class PostgresTools(string directory,IReadOnlyDictionary<string,st
         return ["--host=127.0.0.1","--port="+e.Port,"--username="+Role(e),"--no-password","--dbname="+e.Database];
     }
 
-    private async Task Run(string tool,PgEndpoint endpoint,string[] args,Stream? input,Stream? output,CancellationToken ct)
+    private async Task Run(string tool,PgEndpoint endpoint,string[] args,Action<Stream,CancellationToken>? input,Stream? output,CancellationToken ct)
     {
         if(timeout<=TimeSpan.Zero || timeout>TimeSpan.FromHours(4) || !Path.IsPathFullyQualified(directory) ||
             !approved.TryGetValue(tool,out var digest)) throw new InvalidDataException();
@@ -50,7 +50,7 @@ public sealed class PostgresTools(string directory,IReadOnlyDictionary<string,st
         {
             try
             {
-                if(input!=null) await input.CopyToAsync(child.StandardInput.BaseStream,token);
+                if(input!=null) await Task.Run(()=>input(child.StandardInput.BaseStream,token),token);
                 child.StandardInput.Close();
             }
             catch { Stop(); throw; }
@@ -105,7 +105,7 @@ public sealed class PostgresTools(string directory,IReadOnlyDictionary<string,st
     }
 
     // Restricted to internally created, isolated, pre-migrated staging targets. No public cutover API.
-    internal async Task Restore(PgEndpoint target,Stream trusted,CancellationToken ct)
+    internal async Task Restore(PgEndpoint target,Action<Stream,CancellationToken> trusted,CancellationToken ct)
     {
         if(!target.Isolated) throw new InvalidDataException();
         await Probe(target,"pg_restore",ct);
