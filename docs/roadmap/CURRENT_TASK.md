@@ -2,7 +2,7 @@
 
 **Phase:** 12, advanced reporting and business analytics. Do not start Phase 13.
 
-**Current committed HEAD before the active checkpoint:** `7f102b3` (`Add capped receivable aging and continuity guidance`).
+**Current committed HEAD:** `f052264` (`Report active membership counts by package version`).
 
 ## In progress
 
@@ -17,9 +17,10 @@
 - Full `.slnx` Release wrapper: prior attempt failed because `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` was unavailable for `.esproj` projects. The test project Release build can verify backend compilation but does not replace a full solution build.
 - Preserve existing unrelated changes and private untracked login artifacts; do not read or stage them.
 
-## Active implementation checkpoint 12.8
+## Checkpoint 12.8 — `f052264`
 
 - Backend returns active membership counts by package code and historical `Code@vN`; the term snapshot supplies the version.
 - Gym Web shows an accessible table for the versioned counts and notes they are not invoice totals or collections.
 - Verification: backend Release test-project build passed, 0 warnings/errors. Focused VSTest returned exit 1 after testhost connection timeout (10 seconds), zero tests executed. Gym Web 31/31 tests/build/lint passed. SuperAdmin 18/18 tests/build/lint passed. No database test was executed.
-- Next: update all continuity files to the resulting commit, retain partial status and inspect staged file names before local commit.
+- Commit includes only reporting code, focused test, accessible UI/test, Phase 12 report/checklist/blockers and membership analytics documentation. Git status confirmed the unrelated launch/report files and private untracked files remain outside the commit.
+- Next: continue Phase 12 from this hash; xUnit and PostgreSQL qualification remain blockers.

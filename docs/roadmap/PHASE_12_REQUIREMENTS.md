@@ -163,6 +163,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 - [ ] Execute package-version regression test: **Deferred** because VSTest testhost failed to connect after 10 seconds; exit code 1, zero test cases executed.
 - [ ] Verify report against isolated PostgreSQL, forced RLS and authorized branch data: **Deferred** (no approved environment).
 - [ ] Continue remaining Phase 12 analytics, PDF/XLSX, scheduling and SuperAdmin scope: **Partially implemented / unavailable** as detailed above.
+- Checkpoint hash: `f052264` (`Report active membership counts by package version`).
 
 ### 43. Required documentation
 
