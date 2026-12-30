@@ -95,6 +95,9 @@ public sealed partial class PostgresTests
         feed.Emit(scan);
         Assert.Equal(1,await feed.CatchUp(devices,default));
         Assert.Equal(0,await feed.CatchUp(devices,default));
+        var wrongVendor = new Gymvoryn.Devices.Core.Dahua.SyntheticDahuaFeed(reader.Operation, SyntheticProfile.DahuaTerminal);
+        wrongVendor.Emit(scan);
+        await Assert.ThrowsAsync<LicenseDenied>(()=>wrongVendor.CatchUp(devices,default));
         var dahuaFeed = new Gymvoryn.Devices.Core.Dahua.SyntheticDahuaFeed(dahua.Operation, SyntheticProfile.DahuaTerminal);
         var dahuaScan = scan with { EventId = "1" };
         dahuaFeed.Emit(dahuaScan);

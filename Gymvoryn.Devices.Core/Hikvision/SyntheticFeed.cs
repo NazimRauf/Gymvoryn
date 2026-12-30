@@ -30,6 +30,7 @@ public sealed class SyntheticFeed
 
     public async Task<int> CatchUp(IPullJournal journal,CancellationToken token)
     {
+        journal=journal.ForVendor("Hikvision");
         var position=await journal.Position(device,token);
         int end;
         lock(history)end=history.Count;

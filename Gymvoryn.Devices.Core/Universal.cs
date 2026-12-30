@@ -41,6 +41,8 @@ public enum Verification { Unknown, Card, Fingerprint, Face, Pin }
 // Implementations must atomically persist the page and next offset or neither.
 public interface IPullJournal
 {
+    // Fixture-only journals may have no registration directory.
+    IPullJournal ForVendor(string vendor) => this;
     Task<long> Position(Guid device, CancellationToken token);
     Task Commit(Guid device, long expected, IReadOnlyList<Scan> page, bool simulated, CancellationToken token);
 }

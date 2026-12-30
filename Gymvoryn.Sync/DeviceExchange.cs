@@ -68,9 +68,26 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
 
     private sealed record ReadPosition(long Offset, DateTimeOffset Received, string Stream = "attendance");
 
-    private async Task<long> Position(GymContext db, Guid device, CancellationToken token)
+    public IPullJournal ForVendor(string vendor) => vendor is "Dahua" or "Hikvision" or "ZKTeco"
+        ? new RegisteredJournal(this,vendor) : throw new LicenseDenied();
+
+    private sealed class RegisteredJournal(DeviceExchange exchange,string vendor) : IPullJournal
+    {
+        public Task<long> Position(Guid device,CancellationToken token) =>
+            exchange.Local((db,ct)=>exchange.Position(db,device,ct,vendor),token);
+        public Task Commit(Guid device,long expected,IReadOnlyList<Scan> page,bool simulated,CancellationToken token) =>
+            exchange.CommitPage(device,expected,page,simulated,token,vendor);
+    }
+
+    private async Task<long> Position(GymContext db, Guid device, CancellationToken token,string? vendor=null)
     {
         await RequireDevice(db, device, token);
+        if(vendor!=null)
+        {
+            var registration=(await Catalog(db,token)).Select(x=>x.Event.Input).Last(x=>
+                x.Kind=="register" && x.Operation==device || x.Kind=="edit" && x.Device==device);
+            if(registration.Configuration?.Vendor!=vendor) throw new LicenseDenied();
+        }
         var latest = await db.Database.SqlQuery<string>($"""
             SELECT body::text AS "Value" FROM public.simulation_log
             WHERE tenant={scope.Tenant} AND branch={scope.Branch} AND installation={scope.Installation}
@@ -85,9 +102,12 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
         Local((db, ct) => Position(db, device, ct), token);
 
     public Task Commit(Guid device, long expected, IReadOnlyList<Scan> page, bool simulated, CancellationToken token) =>
+        CommitPage(device,expected,page,simulated,token,null);
+
+    private Task CommitPage(Guid device,long expected,IReadOnlyList<Scan> page,bool simulated,CancellationToken token,string? vendor) =>
         Local(async (db, ct) =>
         {
-            if (!simulated || page.Count is < 1 or > 100 || expected != await Position(db, device, ct))
+            if (!simulated || page.Count is < 1 or > 100 || expected != await Position(db, device, ct,vendor))
                 throw new InvalidDataException();
             foreach (var scan in page) await Capture(db, device, scan, ct);
             await Append(db, scope, device, Guid.NewGuid(), "health",

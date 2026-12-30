@@ -60,6 +60,7 @@ public sealed class SyntheticDahuaFeed : IDeviceEventSubscriber
     /// <summary>Commits each page before the journal can advance its position.</summary>
     public async Task<int> CatchUp(IPullJournal journal, CancellationToken token)
     {
+        journal = journal.ForVendor("Dahua");
         var position = await journal.Position(Identity.Device, token);
         int end;
         long failures;
