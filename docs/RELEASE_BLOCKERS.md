@@ -32,3 +32,10 @@ Only logical access and synthetic observations are available. See [continuation]
 ## Phase 10E
 
 Hikvision is planning and fixture only. Require exact firmware contracts, licensed native package validation if needed, trusted device authentication, production secret lifecycle, recovery and privacy review, hardware and separate physical safety qualification. All earlier blockers remain including offline staff authentication and disconnected financial posting.
+# Phase 10F Dahua blockers
+
+- Official model-specific HTTP/CGI endpoint and authentication contracts remain unverified. Dahua production network operations stay disabled.
+- NetSDK portal package access, dependencies, API documentation, commercial usage and redistribution terms remain unverified. Native SDK initialization is unavailable.
+- Generic synthetic categories and journal-boundary tests do not establish PostgreSQL persistence, cloud synchronization, physical interoperability, or physical safety qualification.
+- A vendor-neutral authorized destination transport foundation remains to be implemented and tested before any device network integration.
+

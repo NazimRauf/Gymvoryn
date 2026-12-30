@@ -38,6 +38,13 @@ public sealed class DeviceSimulator : IDevicePort
         SyntheticProfile.DahuaController => 4,
         _ => 0
     };
+    public string SyntheticModel => Profile switch
+    {
+        SyntheticProfile.DahuaTerminal => "Gymvoryn simulator DahuaTerminal synthetic attendance terminal",
+        SyntheticProfile.DahuaFaceTerminal => "Gymvoryn simulator DahuaFaceTerminal synthetic face access terminal",
+        SyntheticProfile.DahuaController => "Gymvoryn simulator DahuaController synthetic multi-door controller",
+        _ => $"Gymvoryn simulator {Profile}"
+    };
     public bool AuthenticationAccepted { get; set; } = true;
     public bool Reachable { get; set; } = true;
     public bool FailNext { get; set; }
@@ -88,7 +95,7 @@ public sealed class DeviceSimulator : IDevicePort
         State = LinkState.Connected;
         if (request.Action == DeviceAction.History)
             lock (history) return new(DeviceResult.Ok, true, Events: history.Skip((int)request.Offset).Take(request.Limit).ToArray());
-        return new(DeviceResult.Ok, true, $"Gymvoryn simulator {Profile}");
+        return new(DeviceResult.Ok, true, SyntheticModel);
     }
 }
 

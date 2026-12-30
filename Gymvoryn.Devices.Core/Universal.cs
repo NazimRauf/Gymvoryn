@@ -29,7 +29,7 @@ public static class DeviceCatalog
     }
 }
 
-public enum SyntheticProfile { ZkStandalone, ZkPush, ZkController, HikvisionTerminal, HikvisionController, DahuaTerminal, DahuaController }
+public enum SyntheticProfile { ZkStandalone, ZkPush, ZkController, HikvisionTerminal, HikvisionController, DahuaTerminal, DahuaFaceTerminal, DahuaController }
 public enum Verification { Unknown, Card, Fingerprint, Face, Pin }
 
 // Implementations must atomically persist the page and next offset or neither.
