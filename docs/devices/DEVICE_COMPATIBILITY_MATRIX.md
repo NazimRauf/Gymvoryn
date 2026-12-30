@@ -82,3 +82,32 @@ Reviewed 2026-12-29. Each row names a requested candidate. Linked features are d
 ## Standalone terminal evidence by candidate
 
 The first 20 rows above each inherit these independent results. Manufacturer evidence follows the linked feature column. SDK listing is documented only for F18, F21 and F22. SDK compatibility with exact firmware is unknown for all 20. Native adapter implementation, initialization verification, official fixture verification, model simulator verification, physical connection, attendance download, user management and enrollment verification are each absent for every row. No definitive vendor incompatibility is established. Runtime operations are unsupported pending qualification. See [source notes](ZKTECO_PULL_INTEGRATION.md).
+
+## Phase 10C • 2026-12-30
+
+Read each candidate with the manufacturer links in the inventory above. D means the manufacturer lists that feature at the indicated scope. U means unknown. The ADMS and TA Push labels are independent.
+
+|Candidate|ADMS|TA Push|Scope or firmware|
+|---|---|---|---|
+|K40|U|U|Unconfirmed|
+|K50|U|U|Unconfirmed|
+|K60|U|U|Unconfirmed|
+|K70|U|U|Unconfirmed|
+|F18|U|D|Optional TA firmware|
+|F21|U|U|Standalone listing only|
+|F22|D|U|[Feature listing](https://www.zkteco.com/en/HybridBiometric4ZM/f22)|
+|uFace 302|U|U|Unconfirmed|
+|uFace 800|U|U|Case study only|
+|SpeedFace V5L|D|D|Series|
+|SpeedFace V4L|U|U|Unconfirmed|
+|SpeedFace V3L|D|U|Series|
+|SenseFace 2A|D|D|Model|
+|SenseFace 3A|D|D|3 Series|
+|SenseFace 4A|D|D|4 Series|
+|SenseFace 7A|D|D|7 Series|
+|MB10|U|U|Do not infer from VL|
+|MB20|U|U|Do not infer from VL|
+|MB200|U|U|Unconfirmed|
+|MB360|U|U|TCP/IP only establishes transport availability|
+
+For every row, exact firmware build, wire protocol version, HTTP availability and verified HTTPS ingestion remain unknown independently. Vendor adapter implementation, official protocol fixture verification, model-specific simulation, physical connection, attendance retrieval, user management and enrollment verification are each absent. The common synthetic transport is tested separately. See [protocol evidence](ZKTECO_PUSH_PROTOCOL.md).

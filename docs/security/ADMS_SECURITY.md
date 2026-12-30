@@ -1,0 +1,7 @@
+# Push security boundary
+
+No production ingestion endpoint. The test mapper rejects non-development startup, plaintext, non-loopback peers, query strings, compressed requests, unsupported media types and unknown lengths. It accepts up to 64 KiB, 100 records and four active requests, with a ten-second cooperative deadline and a shared fixed window of 60 requests per minute. No queue. Unknown versions have no route. Exceptions return generic errors. Request credentials are never sent to the sync channel. Do not enable HTTP body or authorization-header logging.
+
+Each test sender uses a random device-specific token. Local ciphertext is purpose-bound. Secret comparison is constant time. Replayed accepted scans are idempotent. A stolen bearer token remains replayable until rotated. This fixture does not establish a vendor authentication scheme. The shared rate budget can starve peers. The in-process trusted approval method is not an operator login or a production authorization boundary.
+
+Review queue access requires branch permission and devices.configure. Filters use parameterized SQL and the original wall date. Mapping collisions retain the existing assignment. No automatic reassignment. Production requires independent operator auditing, service-account ACLs, dedicated roles, authenticated transport, key lifecycle, protected registration conflict adjudication, redacted error counters and retention policy. Preserve forced RLS, signed synchronization and all offline restrictions.

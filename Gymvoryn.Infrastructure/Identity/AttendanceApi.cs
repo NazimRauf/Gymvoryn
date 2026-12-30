@@ -53,6 +53,8 @@ internal static partial class MemberApi
 
     internal sealed record ProbeRow(Guid Device, DateTimeOffset Received, int State, double Duration);
     internal sealed record ReviewRow(Guid Installation, Guid Device, Guid Operation, string Code, string WallTime);
+    internal sealed record ReceptionRow(Guid Device, DateTimeOffset Recorded, DateTimeOffset Received,
+        DateTimeOffset? Occurred, string WallTime);
     internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported, int Push);
     internal static Task<DeviceCount[]> Inventory(IdentityWork w) => w.Db.Database.SqlQueryRaw<DeviceCount>("""
         SELECT installation AS "Installation", configuration->>'vendor' AS "Vendor", configuration->>'model' AS "Model",
@@ -108,6 +110,15 @@ internal static partial class MemberApi
                             SELECT count(*)::int AS "Value" FROM public.simulation_log WHERE branch={branch} AND kind='scan'
                             AND body->>'status'='1'
                             """).SingleAsync(ct) : (int?)null;
+                    var receptions = devices && p.Permissions.Contains("devices.configure") ?
+                        await w.Db.Database.SqlQuery<ReceptionRow>($"""
+                            SELECT device AS "Device", recorded AS "Recorded",
+                                   (body->>'receivedUtc')::timestamptz AS "Received",
+                                   (body->>'eventUtc')::timestamptz AS "Occurred",
+                                   body->'original'->>'wallTime' AS "WallTime"
+                            FROM public.simulation_log WHERE tenant={w.Scope} AND branch={branch}
+                            AND kind='scan' ORDER BY revision DESC LIMIT 25
+                            """).ToArrayAsync(ct) : [];
                     var probes = devices && p.Permissions.Contains("devices.configure") ?
                         await w.Db.Database.SqlQuery<ProbeRow>($"""
                             SELECT device AS "Device",recorded AS "Received",(body->>'state')::int AS "State",
@@ -127,7 +138,7 @@ internal static partial class MemberApi
                                 AND m.kind='map' AND m.code=s.body->'original'->>'user')
                             ORDER BY s.revision DESC LIMIT 26 OFFSET {((reviewPage ?? 1)-1)*25}
                             """).ToArrayAsync(ct) : [];
-                    return new { summary, simulated, probes, review = review.Take(25), moreReview = review.Length > 25,
+                    return new { summary, simulated, probes, receptions, review = review.Take(25), moreReview = review.Length > 25,
                         total = await rows.CountAsync(ct), items = items.Select(x => x.Decode()) };
                 }, ct, feature));
 

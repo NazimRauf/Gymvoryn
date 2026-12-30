@@ -5,3 +5,5 @@ The existing internal DeviceExchange.Rotate function requires a valid local serv
 No browser secret submission, password defaults or cloud recovery. A password field would be unsafe until local operator authorization and a trusted worker delivery path are available. Do not put credentials in fixture configuration, URLs or command arguments. A lost key or generation change requires trusted local reprovisioning.
 
 Production gates include dedicated OS and database accounts, protected persistent key ACLs, approved replacement authority and actor audit, revocation and retention policy, key rotation, restart and restoration tests. Append history is not tamper-proof against a database administrator. The installation role is still shared.
+
+Phase 10C uses a random 32-byte synthetic credential in the existing local store. The [fixture inbox](ADMS_SECURITY.md) checks the latest revision inside the same scoped transaction as ingestion. Rotation invalidates earlier approvals. The ordinary browser has no credential endpoint. Production provisioning and operator replacement remain blocked.

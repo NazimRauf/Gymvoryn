@@ -34,6 +34,7 @@
     "sdk": "Standalone SDK (model listing only)",
     "source": "https://www.zkteco.com/en/FSeries/F18",
     "features": [
+      "TA Push",
       "Fingerprint",
       "Access control"
     ]
@@ -52,6 +53,7 @@
     "sdk": "Standalone SDK (model listing only)",
     "source": "https://www.zkteco.com/en/FSeries/F22",
     "features": [
+      "ADMS",
       "Fingerprint",
       "Attendance",
       "Access control"
@@ -110,6 +112,7 @@
     "model": "SenseFace 2A",
     "source": "https://www.zkteco.com/en/SenseFaceSeries/SenseFace_2A",
     "features": [
+      "TA Push",
       "Fingerprint",
       "Face",
       "Card",
@@ -123,6 +126,8 @@
     "model": "SenseFace 3A",
     "source": "https://www.zkteco.com/en/SenseFaceSeries/SenseFace_3_Series",
     "features": [
+      "ADMS",
+      "TA Push",
       "Face",
       "Card"
     ],
@@ -134,6 +139,8 @@
     "model": "SenseFace 4A",
     "source": "https://www.zkteco.com/en/SenseFaceSeries/SenseFace_4_Series",
     "features": [
+      "ADMS",
+      "TA Push",
       "Face",
       "Card"
     ],

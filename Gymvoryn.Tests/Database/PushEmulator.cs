@@ -60,6 +60,8 @@ public sealed partial class PostgresTests
         var timer = Stopwatch.StartNew();
         await Send("attendance",batch);
         timer.Stop();
+        await Send("attendance",[PushTests.Row("rollback"), new { id="1", user="different",
+            time="2026-01-01T10:00:00", direction="in", method="card" }],expected:HttpStatusCode.Conflict);
         Assert.Equal(10,(await exchange.Pending(default)).Upload.Length);
         await server.StopAsync();
         var recovered = restart();
@@ -81,7 +83,12 @@ public sealed partial class PostgresTests
         Assert.NotNull(contact!.Ack);
         Assert.Equal("stale",contact.Health(now.AddHours(1),TimeSpan.FromMinutes(5)));
         Assert.Equal(1,await recovered.Position(device,default));
-        await recovered.Rotate(vault,device,System.Security.Cryptography.RandomNumberGenerator.GetBytes(32),default);
+        var replacement = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        await recovered.Rotate(vault,device,replacement,default);
+        await Send("hello",expected:HttpStatusCode.Forbidden,transport:retry);
+        retry.DefaultRequestHeaders.Authorization = new("Bearer",Convert.ToBase64String(replacement));
+        Assert.Equal("pending",(await Send("hello",transport:retry))!.State);
+        await recovered.DecideFixture(device,(await recovered.ReviewFixture(device,default))!,false,default);
         await Send("hello",expected:HttpStatusCode.Forbidden,transport:retry);
         for (var i = 0; i < 60; i++)
         {

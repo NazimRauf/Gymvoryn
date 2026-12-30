@@ -6,6 +6,7 @@ import profiles from './Catalog.json'
 
 type Config = { name:string; model:string; vendor:string; address:string; port:number; zone:string; serial?:string; firmware?:string; variant?:string; protocol:string }
 type Review = { installation:string; device:string; operation:string; code:string; wallTime:string }
+type Reception = { device:string; recorded:string; received:string; occurred?:string; wallTime:string }
 type Summary = {selectedDay:string;checkIns:number;unique:number;checkOuts:number;visits:number;last?:string;hours:{hour:number;count:number}[]}
 type Entry = {
   input: { operation: string; kind: string; code?: string; installation?: string; device?:string; enabled:boolean; configuration?: Config }
@@ -26,12 +27,20 @@ export default function Activity({ session, branch, devices, permissions, profil
   const [member, lookup] = useState('')
   const [editing, edit] = useState<Entry['input']>()
   const [reviewId, review] = useState('')
+  const [reviewPage, setReviewPage] = useState(1)
+  const [reviewDay, setReviewDay] = useState('')
+  const [reviewDevice, setReviewDevice] = useState('')
   const cfg = editing?.configuration
   const path = devices ? 'gym/devices' : 'gym/attendance'
   const params = new URLSearchParams({ branch, page: String(page), ...(profile && { member:profile }), ...(day && { day }) })
+  if (devices) {
+    params.set('reviewPage', String(reviewPage))
+    if (reviewDay) params.set('reviewDay', reviewDay)
+    if (reviewDevice) params.set('reviewDevice', reviewDevice)
+  }
   const history = useQuery({
-    queryKey: [path, branch, day, page, profile],
-    queryFn: ({ signal }) => session.organization<{items: Entry[]; total: number; summary?:Summary; simulated?:number; review?:Review[]; probes?:{device:string;received:string;state:number;duration:number}[]}>(path + '?' + params, undefined, signal),
+    queryKey: [path, branch, day, page, profile, reviewPage, reviewDay, reviewDevice],
+    queryFn: ({ signal }) => session.organization<{items: Entry[]; total: number; summary?:Summary; simulated?:number; review?:Review[]; moreReview?:boolean; receptions?:Reception[]; probes?:{device:string;received:string;state:number;duration:number}[]}>(path + '?' + params, undefined, signal),
     enabled: !!branch,
     refetchInterval: devices ? false : 30000,
     retry: false,
@@ -76,6 +85,16 @@ export default function Activity({ session, branch, devices, permissions, profil
       <p>{history.data.summary.visits} check-ins in selection · Last visit {history.data.summary.last ? new Date(history.data.summary.last).toLocaleString() : 'Unavailable'}</p>
       <p>Manual records only · Device connectivity and pending synchronization unavailable</p>
     </section>}
+    {devices && canWrite && history.data?.receptions && <details>
+      <summary>Simulator attendance reception</summary>
+      <p>Latest 25 simulated events for this branch. Timing includes clock differences.</p>
+      {!history.data.receptions.length && <p>No simulated attendance received</p>}
+      {history.data.receptions.map((x,i) => <p key={i}>
+        {x.device} · Device time {x.wallTime} · Local receipt {new Date(x.received).toLocaleString()}
+        {x.occurred && <> · Ingestion {Date.parse(x.received)-Date.parse(x.occurred)} ms</>}
+        {' · '}Cloud record {new Date(x.recorded).toLocaleString()} · Receipt to cloud {Date.parse(x.recorded)-Date.parse(x.received)} ms
+      </p>)}
+    </details>}
     {devices && history.data?.probes && <details>
       <summary>Simulator command history</summary>
       {!history.data.probes.length && <p>No simulator results reported</p>}
@@ -83,6 +102,20 @@ export default function Activity({ session, branch, devices, permissions, profil
     </details>}
     {devices && canWrite && history.data?.review && <details>
       <summary>Unknown user review</summary>
+      <div className="org-fields">
+        <label>Scan date on device<input type="date" value={reviewDay} onChange={e => {
+          setReviewDay(e.target.value); setReviewPage(1)
+        }} /></label>
+        <label>Review device ID<input placeholder="All devices" key={branch} onBlur={e => {
+          const id = e.target.value.trim()
+          if (!id || /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) {
+            setReviewDevice(id); setReviewPage(1); announce('')
+          } else announce('Enter a valid registered device ID')
+        }} /></label>
+      </div>
+      <Button disabled={reviewPage === 1} onClick={() => setReviewPage(reviewPage-1)}>Previous scans</Button>
+      <span> Page {reviewPage} </span>
+      <Button disabled={!history.data.moreReview} onClick={() => setReviewPage(reviewPage+1)}>Next scans</Button>
       <p>Simulator diagnostics · {history.data.simulated} scans originally unmatched. Mapping affects future events only.</p>
       {!history.data.review.length && <p>No pending simulator mappings</p>}
       {history.data.review.map(x => <p key={x.operation}>
@@ -107,7 +140,8 @@ export default function Activity({ session, branch, devices, permissions, profil
             {['ZKTeco','Hikvision','Dahua'].map(x => <option key={x}>{x}</option>)}
           </select></label>
           <label>Model<select name="model" defaultValue={cfg?.model}>{profiles.filter(x => x.vendor === vendor).map(x => <option key={x.model}>{x.model}</option>)}</select></label>
-          <label>Proposed protocol<select name="protocol" defaultValue={cfg?.protocol}>{(vendor === 'ZKTeco' ? ['Standalone','TA Push','AC Push','Controller SDK'] : vendor === 'Dahua' ? ['HTTP','NetSDK'] : ['ISAPI','HCNetSDK']).map(x => <option key={x}>{x}</option>)}</select></label>
+          <label>Proposed protocol<select name="protocol" defaultValue={cfg?.protocol}>{(vendor === 'ZKTeco' ? ['Standalone','TA Push','AC Push','Controller SDK'] : vendor === 'Dahua' ? ['HTTP','NetSDK'] : ['ISAPI','HCNetSDK']).map(x => <option key={x} value={x}>{x === 'TA Push' ? 'TA Push · ADMS candidate' : x}</option>)}</select></label>
+          {vendor === 'ZKTeco' && <p>TA Push requires the expected serial and firmware. Enter the planned private server address, port and device time zone. Registration reserves inventory only.</p>}
           {['variant','serial','firmware','address','port','zone'].map(x => <label key={x}>{x}<input name={x} type={x === 'port' ? 'number' : 'text'} defaultValue={cfg?.[x as keyof Config] ?? (x === 'zone' ? 'Asia/Karachi' : '')} required={['address','port','zone'].includes(x)} /></label>)}
           <p>Inventory only. No physical connections, credentials or enrollment.</p>
         </>}

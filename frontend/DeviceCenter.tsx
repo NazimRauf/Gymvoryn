@@ -18,6 +18,22 @@ export default function DeviceCenter() {
   return <motion.section initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }}>
     <Card>
       <details>
+        <summary>ADMS Device Center</summary>
+        <p role="status">Physical Push receiver disabled · Synthetic tests only</p>
+        <h3>Server configuration</h3>
+        <p>Choose TA Push in Device management for the selected branch. Confirm the installation, model, serial and firmware before saving. Keep public routing disabled.</p>
+        <p>Verify ADMS and HTTPS for the exact firmware with the manufacturer. No verified protocol version, listener address or default port is available.</p>
+        <h3>Incoming device approval</h3>
+        <p>No physical onboarding service is enabled. Serial numbers identify expected units but cannot authenticate them. Local credential replacement is unavailable here.</p>
+        <h3>Attendance reception and command queue</h3>
+        <p>Physical contact and synchronization times are unavailable. Review synthetic scans and read-only command history in branch diagnostics.</p>
+        <h3>Manufacturer evidence</h3>
+        {terminals.filter(p => p.features?.includes('ADMS') || p.features?.includes('TA Push')).map(p =>
+          <p key={p.model}><a href={p.source} target="_blank" rel="noopener noreferrer">{p.model}</a> · {p.features?.filter(x => x === 'ADMS' || x === 'TA Push').join(' · ')}</p>)}
+      </details>
+    </Card>
+    <Card>
+      <details>
         <summary>ZKTeco Pull configuration</summary>
         <p role="status">SDK unavailable · No physical session</p>
         <div className="org-fields">

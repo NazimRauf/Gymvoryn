@@ -7,3 +7,5 @@ Checked 2026-12-29. No packages obtained or installed. No binary version verifie
 - [Dahua release notes](https://materialfile.dahuasecurity.com/uploads/cpq/SWR/2802098/DH_Faraday_V3.146.0000000.32.R.240824_Release_Notes.pdf#page=8) mention a Win32 NetSDK dependency for another product. Target-specific SDK availability remains unknown.
 
 Phase 10B, 2026-12-29. Review [Standalone firmware evidence](ZKTECO_PULL_INTEGRATION.md) and [package acceptance criteria](ZKTECO_SDK_SETUP.md). Commercial use and redistribution remain unconfirmed. Do not ship binaries. Check each exact SKU, architecture and firmware independently.
+
+Phase 10C, 2026-12-30. [Attendance Push source review](ZKTECO_PUSH_PROTOCOL.md) and [model evidence](DEVICE_COMPATIBILITY_MATRIX.md). No verified licensed protocol distribution, document version, SDK package or redistribution authority obtained. Gymvoryn fixture v1 is independent.

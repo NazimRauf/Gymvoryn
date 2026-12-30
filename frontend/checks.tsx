@@ -10,6 +10,13 @@ import { Session, type PortalPath } from './client'
 
 export function portalTests(path: PortalPath) {
   const platform = path.includes('platform')
+  if (!platform) it('separates ADMS evidence from physical service availability', () => {
+    render(<DeviceCenter />)
+    fireEvent.click(screen.getByText('ADMS Device Center'))
+    expect(screen.getByText(/Physical Push receiver disabled/)).toBeVisible()
+    expect(screen.getByRole('link', {name:'F22'})).toBeVisible()
+    expect(screen.getByText('Incoming device approval')).toBeVisible()
+  })
   if (!platform) it('keeps all terminal candidates offline regardless of SDK listing', () => {
     render(<DeviceCenter />)
     fireEvent.click(screen.getByText('ZKTeco Pull configuration'))

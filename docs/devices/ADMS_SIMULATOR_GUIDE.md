@@ -1,0 +1,5 @@
+# Synthetic Push emulator
+
+Use the isolated database procedure in [synchronization testing](../development/SYNC_TESTING.md) and the Phase 10B prerequisites. Use temporary loopback PostgreSQL only. Run dotnet test Gymvoryn.Tests -c Release --filter FullyQualifiedName~MemberOfflineRoundtrip with the restricted test environment and detailed console logger. The test provisions synthetic machine and tenant state, registers and edits the terminal, rotates random keys, mounts an in-memory HTTP server and exercises the receiver. PushEmulator.cs is the client. No vendor traffic or real endpoints are involved.
+
+The test exercises unauthorized identity, bad serial, unsupported version, unknown registration, approval, invalid record, offline ingestion, server reconstruction, repeated and overlapping requests, read-only poll and duplicate ack, rotation and throttling. PushTransportTests uses a deliberately blocked store and checks rejection under load and failure. PushTests validates record count, timestamp and field constraints. Do not set the test flags against production databases. Destroy temporary data after testing.

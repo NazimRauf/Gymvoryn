@@ -171,6 +171,10 @@ public sealed partial class PostgresTests
             reader.Operation, vault, rotated, admin.Clock.Value);
         await restarted.Tick(deviceTransport.Send, default);
         Assert.Empty((await restarted.Pending(default)).Upload);
+        var history = await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(
+            Gym + "/gym/devices?branch=" + b + "&reviewPage=1&reviewDevice=" + reader.Operation + "&reviewDay=2026-01-01");
+        Assert.Equal(14, history.GetProperty("receptions").GetArrayLength());
+        Assert.Empty(history.GetProperty("review").EnumerateArray());
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await h.Client.GetAsync(url + "hips?branch=" + Guid.NewGuid())).StatusCode);
         await using var unrelated = Create(await NewGym());
         await unrelated.ExecuteAsync(async ct => Assert.Empty(await unrelated.Database.SqlQueryRaw<Guid>("SELECT operation FROM public.membership_events").ToArrayAsync(ct)));

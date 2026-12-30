@@ -20,3 +20,7 @@
 ## Phase 10B
 
 The [managed Pull boundary](devices/ZKTECO_PULL_INTEGRATION.md) is unavailable for physical use. Require authorized SDK acquisition, terms, verified bindings, crash isolation, production journal, callback reconciliation, local credential provisioning, service identity and physical qualification. Preserve offline staff login and disconnected financial posting blockers. See [remaining work](PHASE_10B_COMPLETION_REPORT.md).
+
+## Phase 10C
+
+[Push implementation](devices/ZKTECO_ADMS_INTEGRATION.md) is synthetic only. Require licensed protocol evidence, isolated authenticated reception, dedicated identities, real enrollment of trusted endpoints, worker restart and recovery qualification, safe command semantics, operating telemetry and per-firmware hardware qualification. Preserve previous offline login and financial restrictions. See [continuation](PHASE_10C_COMPLETION_REPORT.md).
