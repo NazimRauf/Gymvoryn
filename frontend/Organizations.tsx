@@ -1,3 +1,4 @@
+import { DahuaMonitoring } from './Dahua'
 import Licenses from './Licenses'
 import SyncCenter from './SyncCenter'
 import { useEffect, useState } from 'react'
@@ -755,6 +756,7 @@ function InstallationCenter({ session, user, tenant, back }: Props & { tenant: s
       <Card>
         <span className="eyebrow">Installation center</span>
         <h3>Device inventory</h3>
+        <DahuaMonitoring rows={inventory.data} />
         <h4>Hikvision monitoring</h4>
         {inventory.data && <p>{inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.count,0)} registrations · {inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.controllers,0)} controllers · {inventory.data.filter(r=>r.vendor==='Hikvision').reduce((n,r)=>n+r.doors,0)} logical doors</p>}
         <p>Planning only · HCNetSDK is unavailable · No verified device health, errors or sync reports</p>

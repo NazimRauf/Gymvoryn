@@ -143,6 +143,7 @@ export default function Activity({ session, branch, devices, permissions, profil
           </select></label>
           <label>Model<select name="model" defaultValue={cfg?.model}>{profiles.filter(x => x.vendor === vendor).map(x => <option key={x.model}>{x.model}</option>)}</select></label>
           <label>Proposed protocol<select name="protocol" defaultValue={cfg?.protocol}>{(vendor === 'ZKTeco' ? ['Standalone','TA Push','AC Push','Controller SDK'] : vendor === 'Dahua' ? ['HTTP','NetSDK'] : ['ISAPI','HCNetSDK']).map(x => <option key={x} value={x}>{x === 'TA Push' ? 'TA Push · ADMS candidate' : x}</option>)}</select></label>
+          {vendor === 'Dahua' && <p>HTTP/CGI documentation pending. NetSDK unavailable. Register an ASC candidate for logical access planning only.</p>}
           {vendor === 'Hikvision' && <>
             <p>Plan ISAPI over HTTPS with a private address and trusted certificate. HCNetSDK is unavailable. Record the exact variant and firmware. Secrets stay on the local worker.</p>
             <label>Optional master controller ID for DS-K27M modules<input name="masterController" defaultValue={cfg?.masterController ?? ''} readOnly={action==='edit'} /></label>

@@ -1,3 +1,4 @@
+import { DahuaCenter } from './Dahua'
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Card } from './ui'
@@ -19,6 +20,7 @@ export default function DeviceCenter() {
   const results = candidates.filter(p => (!family || family === p.family) &&
     p.model.toLowerCase().includes(query.trim().toLowerCase()))
   return <motion.section initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }}>
+    <Card><DahuaCenter /></Card>
     <Card>
       <details>
         <summary>Hikvision Device Center</summary>

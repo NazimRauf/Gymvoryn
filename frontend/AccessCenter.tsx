@@ -46,7 +46,7 @@ export default function AccessCenter({session,branch,owner,profile}:Props) {
       <div className="eyebrow">Logical access · No physical commands</div>
       <h2>Access Control Center</h2>
       {directory.isError ? <p>Controller inventory unavailable</p> : !data ? <p>Loading controllers…</p> : !panel ?
-        <p>Register a ZKTeco or Hikvision panel in Device management. No controllers in this branch.</p> : <>
+        <p>Register a ZKTeco, Hikvision or Dahua ASC panel in Device management. No controllers in this branch.</p> : <>
         <label>Controller directory<select value={panel.controller} onChange={e=>select(e.target.value)}>
           {data.panels.map(p=><option key={p.controller} value={p.controller}>{p.name} · {p.model}</option>)}
         </select></label>
@@ -61,6 +61,7 @@ export default function AccessCenter({session,branch,owner,profile}:Props) {
         <p>Desired revision {panel.plan?.version ?? 0} · Permission deployment unsupported</p>
         {catalog.filter(c=>c.model===panel.model).map(c=><p key={c.model}>
           {c.features?.join(' · ')} {c.doors && ' · '+c.doors+' access points'} {c.readers && ' · '+c.readers+' readers'} {c.source && <a href={c.source} target="_blank" rel="noopener noreferrer">Manufacturer evidence</a>}</p>)}
+        {panel.model.startsWith('ASC') && <p>Synthetic planning only. Four logical doors and eight readers maximum. A grant does not confirm entry.</p>}
         <Editor key={panel.controller+'-'+panel.plan?.version} panel={panel} branch={branch} session={session} owner={owner}/>
       </>}
       <details>
@@ -76,6 +77,7 @@ export default function AccessCenter({session,branch,owner,profile}:Props) {
 }
 
 function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
+  const fixture = catalog.some(p=>p.vendor==='Dahua' && p.model===panel.model)
   const client=useQueryClient()
   const [message,notify]=useState('')
   const [busy,setBusy]=useState(false)
@@ -143,11 +145,11 @@ function Editor({session,branch,owner,panel}:Props & {panel:Panel}) {
     {edit && <details><summary>Configure logical door</summary>
       <form onSubmit={door}><fieldset disabled={busy} className="org-fields">
         <legend>Existing numbers replace their logical mapping</legend>
-        <label>Door number<input name="number" type="number" min="1" max="32" required/></label>
+        <label>Door number<input name="number" type="number" min="1" max={fixture?4:32} required/></label>
         <label>Door label<input name="label" maxLength={80} required/></label>
         <label>Access area<input name="area" maxLength={80} required/></label>
-        <label>Entry reader<input name="entry" type="number" min="1" max="64" required/></label>
-        <label>Exit reader<input name="exit" type="number" min="1" max="64"/></label>
+        <label>Entry reader<input name="entry" type="number" min="1" max={fixture?8:64} required/></label>
+        <label>Exit reader<input name="exit" type="number" min="1" max={fixture?8:64}/></label>
         <label><input type="checkbox" name="attendance"/>Classify mapped entry for attendance review</label>
         <Button type="submit">Save logical door</Button>
       </fieldset></form>

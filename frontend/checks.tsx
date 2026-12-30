@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest'
 import axios from 'axios'
 import { formatAmount, formatDate } from './region'
 import Portal from './Portal'
+import { DahuaMonitoring } from './Dahua'
 import DeviceCenter from './DeviceCenter'
 import AccessCenter from './AccessCenter'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -12,6 +13,33 @@ import { Session, type PortalPath } from './client'
 
 export function portalTests(path: PortalPath) {
   const platform = path.includes('platform')
+  if (!platform) it('separates Dahua variants from exact model evidence', () => {
+    render(<DeviceCenter />)
+    fireEvent.click(screen.getByText('Dahua Device Center'))
+    const choice = screen.getByLabelText('Dahua candidate') as HTMLSelectElement
+    expect(choice.options).toHaveLength(17)
+    fireEvent.change(choice,{target:{value:'ASC1202B'}})
+    expect(screen.getByText('Exact model evidence pending')).toBeVisible()
+    expect(screen.getByText(/Fixture limits/)).toBeVisible()
+    fireEvent.change(choice,{target:{value:'ASC1202B-S'}})
+    expect(screen.getByRole('link',{name:/Manufacturer evidence available.*ASC1202B-S/})).toBeVisible()
+    expect(screen.getByText(/HTTP\/CGI documentation pending.*NetSDK is unavailable/)).toBeVisible()
+  })
+  if (platform) it('isolates Dahua aggregates and unavailable inventory', () => {
+    const view = render(<DahuaMonitoring />)
+    expect(screen.getByText('Dahua inventory unavailable')).toBeVisible()
+    const row = {vendor:'Dahua',model:'ASC3202B',count:2,controllers:2,doors:3}
+    view.rerender(<DahuaMonitoring rows={[row,{...row,vendor:'Hikvision'}]} />)
+    expect(screen.getByText(/2 registrations.*2 controllers.*3 logical doors/)).toBeVisible()
+    expect(screen.getByText(/Production adapter disabled/)).toBeVisible()
+  })
+  if (platform) it('does not request inventory without installations.view', async () => {
+    location.hash = '#/installations'
+    ui()
+    await signIn()
+    expect(screen.queryByText('Dahua monitoring')).toBeNull()
+    expect(calls.some(c=>c.includes('/inventory'))).toBe(false)
+  })
   if (!platform) it('previews a saved door without issuing a command', async () => {
     const organization=vi.fn(async (route:string) => {
       if(route.startsWith('gym/members?'))return {items:[{id:'member',number:'001',name:'Fixture'}]}
