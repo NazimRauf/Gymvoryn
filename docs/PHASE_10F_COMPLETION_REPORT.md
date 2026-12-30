@@ -10,4 +10,10 @@ Registration persists Dahua `HTTP`. The compatibility fix maps that existing val
 
 Manufacturer research remains incomplete. The 74-entry catalog includes 17 Dahua candidates. A dated model-by-model evidence review is in [DAHUA_HTTP_CGI_RESEARCH.md](devices/DAHUA_HTTP_CGI_RESEARCH.md). Official pages establish selected product and hardware facts, but do not establish HTTP/CGI endpoints or message contracts. Exact ASA1222E/ASA1222EL equivalence is unverified. NetSDK availability, version, license, and redistribution remain unverified. No physical device testing has occurred.
 
-Remaining Phase 10F work includes compatibility verification, model evidence, documented secure transport contracts, synthetic event processing, attendance/controller integration, PostgreSQL recovery tests, portal integration, and full regression verification. Phase 10F is incomplete.
+## Catalog evidence checkpoint
+
+The catalog now has descriptive manufacturer evidence fields for documented hardware, Ethernet, USB attendance import/export, related variants, and evidence limitations. Catalog counts remain 36 ZKTeco, 21 Hikvision, and 17 Dahua, 74 total. Exact ASA1222E and related ASA1222EL applicability remains unverified. Dahua HTTP/CGI, event retrieval, remote door operations, and NetSDK model support remain unverified and unavailable.
+
+The new classification test initially expected 25 Hikvision entries. Comparing the current catalog with the committed baseline showed the approved count is 21. The expectation was corrected. Focused command `dotnet test Gymvoryn.Tests -c Release --no-restore --filter "FullyQualifiedName~UniversalTests|FullyQualifiedName~DahuaTests" -v:q` passed 10/10, zero skipped. The isolated classification test passed 1/1. Device Core and full solution Release builds both succeeded with zero warnings and zero errors. These are focused results, not a full regression run.
+
+Next Phase 10F work is the secure transport foundation and generic synthetic Dahua processing, followed by attendance/controller integration, PostgreSQL recovery, portal integration, and full regression verification. NetSDK portal package access, terms, and native qualification remain blocked. Physical interoperability and safety qualification have not occurred. Phase 10F is incomplete.

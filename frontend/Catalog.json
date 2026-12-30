@@ -567,7 +567,11 @@
     "vendor": "Dahua",
     "family": "ASA",
     "model": "ASA1222E",
-    "source": "https://www.dahuasecurity.com/products/network-products/explosion-proof-%26-anti-corrosion/time-attendance/asa1222e",
+    "source": "https://www.dahuasecurity.com/ceen/products/network-products/explosion-proof-%26-anti-corrosion/Time-Attendance/ASA1222E",
+    "evidenceModel": "ASA1222E",
+    "hardwareEvidence": "Attendance standalone; 2,000 fingerprints; 1,000 passwords; 100,000 attendance records; USB import/export; local attendance",
+    "usbAttendanceImportExport": true,
+    "evidenceLimitations": "No network event retrieval contract. ASA1222EL equivalence unverified.",
     "features": [
       "Attendance",
       "Fingerprint",
@@ -577,12 +581,23 @@
   {
     "vendor": "Dahua",
     "family": "ASA",
-    "model": "ASA1222G"
+    "model": "ASA1222G",
+    "source": "https://www.dahuasecurity.com/tr/products/All-Products/Access-Control--Time-Attendance/Time-Attendance/ASA1222G--ASA1222G-D",
+    "evidenceModel": "ASA1222G / ASA1222G-D",
+    "relatedVariantEvidence": "Shared product page and datasheet cover ASA1222G and ASA1222G-D",
+    "hardwareEvidence": "Fingerprint attendance terminal; standalone and network attendance wording; USB attendance import/export",
+    "usbAttendanceImportExport": true,
+    "evidenceLimitations": "Shared variant page. Exact G network behavior and API contract unknown."
   },
   {
     "vendor": "Dahua",
     "family": "ASA",
-    "model": "ASA2212A"
+    "model": "ASA2212A",
+    "source": "https://www.dahuasecurity.com/ceen/products/Access-Control/Time-Attendance/ASA2212A",
+    "evidenceModel": "ASA2212A",
+    "ethernetDocumented": true,
+    "hardwareEvidence": "Attendance terminal; exit input; relay output; Ethernet; SmartPSS listed",
+    "evidenceLimitations": "Ethernet does not establish an integration API or attendance retrieval contract."
   },
   {
     "vendor": "Dahua",
@@ -593,63 +608,99 @@
       "Access control",
       "Face"
     ],
-    "variant": "Indonesia listing"
+    "variant": "Indonesia listing",
+    "evidenceModel": "ASI3213G-MW",
+    "ethernetDocumented": true,
+    "hardwareEvidence": "Face access terminal; Ethernet; local door-lock control",
+    "evidenceLimitations": "No host API contract verified."
   },
   {
     "vendor": "Dahua",
     "family": "ASI6",
-    "model": "ASI6213J-MW"
+    "model": "ASI6213J-MW",
+    "source": "https://www.dahuasecurity.com/in/products/network-products/explosion-proof-%26-anti-corrosion/ai/standalone/asi6213j-mw",
+    "evidenceModel": "ASI6213J-MW",
+    "ethernetDocumented": true,
+    "hardwareEvidence": "Face access terminal; Ethernet; local storage",
+    "evidenceLimitations": "Listed as discontinued in some regions. No host API contract verified."
   },
   {
     "vendor": "Dahua",
     "family": "ASI6",
-    "model": "ASI6214J-MFW"
+    "model": "ASI6214J-MFW",
+    "source": "https://www.dahuasecurity.com/products/Access-ControlTime-Attendance/AI/Standalone/ASI6214J-MFW",
+    "evidenceModel": "ASI6214J-MFW",
+    "hardwareEvidence": "Face access terminal; web configuration; local lock control",
+    "evidenceLimitations": "Web configuration does not establish an integration API."
   },
   {
     "vendor": "Dahua",
     "family": "ASI7",
-    "model": "ASI7213X"
+    "model": "ASI7213X",
+    "source": "https://previous.dahuasecurity.com/products/All-Products/Discontinued-Products/Access-Control/ASI7213X",
+    "evidenceModel": "ASI7213X",
+    "ethernetDocumented": true,
+    "hardwareEvidence": "Face access terminal; local lock; 300,000 records; Ethernet protocols listed",
+    "evidenceLimitations": "Protocol listing does not establish an integration API. Discontinued listing."
   },
   {
     "vendor": "Dahua",
     "family": "ASI7",
-    "model": "ASI7213X-V1"
+    "model": "ASI7213X-V1",
+    "evidenceLimitations": "Exact candidate variant not verified. Related ASI7213X-V1-T1 evidence is not transferred."
   },
   {
     "vendor": "Dahua",
     "family": "ASI8",
-    "model": "ASI8213Y-V3"
+    "model": "ASI8213Y-V3",
+    "source": "https://www.dahuasecurity.com/es/products/Access-Control/AI/Standalone/ASI8213Y-V3",
+    "evidenceModel": "ASI8213Y-V3",
+    "ethernetDocumented": true,
+    "hardwareEvidence": "Face access terminal; Ethernet; local lock; record capacity",
+    "evidenceLimitations": "No host API contract verified."
   },
   {
     "vendor": "Dahua",
     "family": "ASC1",
-    "model": "ASC1202B"
+    "model": "ASC1202B",
+    "evidenceLimitations": "Exact unsuffixed candidate not verified. ASC1202B-S and ASC1202B-D evidence is not transferred."
   },
   {
     "vendor": "Dahua",
     "family": "ASC1",
-    "model": "ASC1202B-S"
+    "model": "ASC1202B-S",
+    "source": "https://www.dahuasecurity.com/uk/products/discontinued-products/access-control/asc1202b-s",
+    "evidenceModel": "ASC1202B-S",
+    "hardwareEvidence": "Two-door controller variant; reader, relay and schedule hardware/functions",
+    "evidenceLimitations": "Related suffix model evidence does not establish host API operations. Discontinued listing."
   },
   {
     "vendor": "Dahua",
     "family": "ASC1",
-    "model": "ASC1204B"
+    "model": "ASC1204B",
+    "evidenceLimitations": "Exact candidate model page not verified."
   },
   {
     "vendor": "Dahua",
     "family": "ASC2",
-    "model": "ASC2202B"
+    "model": "ASC2202B",
+    "evidenceLimitations": "Exact unsuffixed candidate not verified. ASC2202B-S and ASC2202B-D evidence is not transferred."
   },
   {
     "vendor": "Dahua",
     "family": "ASC2",
-    "model": "ASC2204B"
+    "model": "ASC2204B",
+    "evidenceLimitations": "Exact unsuffixed candidate not verified. ASC2204B-S evidence is not transferred."
   },
   {
     "vendor": "Dahua",
     "family": "ASC3",
     "model": "ASC3202B",
-    "source": "https://material.dahuasecurity.com/uploads/soft/20220926/ASC3202B_datasheet.pdf#page=1",
+    "source": "https://www.dahuasecurity.com/be/products/Access-Control/Access-Control/Controllers/ASC3202B",
+    "evidenceModel": "ASC3202B / DHI-ASC3202B",
+    "ethernetDocumented": true,
+    "hardwareEvidence": "Ethernet controller; two-door logical capacity; controller hardware and access-record capacity",
+    "evidenceLimitations": "No host API contract verified.",
     "features": [
       "Access controller"
     ],
@@ -658,11 +709,13 @@
   {
     "vendor": "Dahua",
     "family": "ASC3",
-    "model": "ASC3204B"
+    "model": "ASC3204B",
+    "evidenceLimitations": "Exact candidate model page not verified."
   },
   {
     "vendor": "Dahua",
     "family": "ASC4",
-    "model": "ASC4204"
+    "model": "ASC4204",
+    "evidenceLimitations": "Exact candidate model page not verified."
   }
 ]

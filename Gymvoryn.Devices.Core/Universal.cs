@@ -6,7 +6,9 @@ public enum Compatibility { Unknown, Documented, AdapterImplemented, SimulatorVe
 public record DeviceProfile(string Vendor, string Family, string Model, string? Variant = null,
     string? Source = null, IReadOnlyList<string>? Features = null, string? Firmware = null,
     int? Doors = null, string? Sdk = null, int? Readers = null, string? EvidenceModel = null,
-    string? EvidenceUrl = null, bool? IsapiListed = null)
+    string? EvidenceUrl = null, bool? IsapiListed = null, string? EvidenceLimitations = null,
+    bool? EthernetDocumented = null, bool? UsbAttendanceImportExport = null,
+    string? RelatedVariantEvidence = null, string? HardwareEvidence = null)
 {
     public bool HikvisionPanel => Vendor=="Hikvision" && Family is "Controller" or "Distributed";
     public bool SupportsPlanning(string protocol) => Controller && protocol=="Controller SDK" ||

@@ -15,6 +15,27 @@ public class UniversalTests
     }
 
     [Fact]
+    public void DahuaCatalogEvidenceDoesNotBecomeProtocolSupport()
+    {
+        var all = DeviceCatalog.Profiles;
+        var dahua = all.Where(x => x.Vendor == "Dahua").ToArray();
+        Assert.Equal(74, all.Count);
+        Assert.Equal(17, dahua.Length);
+        Assert.All(dahua, x => Assert.NotNull(x.EvidenceLimitations));
+        Assert.Contains(dahua, x => x.Model == "ASA1222E" && x.UsbAttendanceImportExport == true);
+        Assert.Contains(dahua, x => x.Model == "ASA1222E" && x.EthernetDocumented != true);
+        Assert.Contains(dahua, x => x.Model == "ASI3213G-MW" && x.EthernetDocumented == true && x.Doors is null);
+        Assert.Contains(dahua, x => x.Model == "ASC1202B" && x.EvidenceModel is null);
+        Assert.Contains(dahua, x => x.Model == "ASC1202B-S" && x.EvidenceModel == "ASC1202B-S");
+        Assert.Contains(dahua, x => x.Model == "ASI7213X-V1" && x.EvidenceModel is null);
+        Assert.Contains(dahua, x => x.Model == "ASA1222E" && x.Sdk is null && !x.SupportsPlanning("HTTP"));
+        Assert.Equal(36, all.Count(x => x.Vendor == "ZKTeco"));
+        Assert.Equal(21, all.Count(x => x.Vendor == "Hikvision"));
+        Assert.Contains(all, x => x.Model == "C3-100" && x.Controller);
+        Assert.Contains(all, x => x.Model == "DS-K27M04" && x.HikvisionPanel);
+    }
+
+    [Fact]
     public async Task AllSimulatorProfilesRejectFailedAuthentication()
     {
         foreach (var profile in Enum.GetValues<SyntheticProfile>())

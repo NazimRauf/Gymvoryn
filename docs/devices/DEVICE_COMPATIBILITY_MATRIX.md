@@ -121,3 +121,27 @@ Each row separately retains unknown firmware, host API/SDK compatibility, protoc
 ## Phase 10E
 
 [All 21 Hikvision classifications](HIKVISION_ISAPI_RESEARCH.md) distinguish suffix evidence, ISAPI and controller capacities. For every row the adapter is planning only. Message fixtures and generic simulator results apply to software only. Native initialization, connection, attendance, access events, permission writes, enrollment and safety are individually unverified.
+
+## Phase 10F — Dahua evidence classification
+
+| Candidate | Evidence model | Documented hardware evidence | Limitations |
+|---|---|---|---|
+| ASA1222E | Exact | Attendance terminal, USB import/export | No network event retrieval evidence; ASA1222EL equivalence unknown |
+| ASA1222G | G / G-D shared listing | Standalone/network attendance wording, USB import/export | Exact variant behavior/API unknown |
+| ASA2212A | Exact | Ethernet, attendance terminal, input and relay | No API contract |
+| ASI3213G-MW | Exact | Ethernet, face terminal, local lock | No host API |
+| ASI6213J-MW | Exact | Ethernet, local storage, access terminal | No host API; discontinued in some regions |
+| ASI6214J-MFW | Exact | Web configuration, local lock | Web configuration is not an integration API |
+| ASI7213X | Exact | Ethernet protocols listed, local lock, record capacity | No host API; discontinued listing |
+| ASI7213X-V1 | Unverified | None transferred | V1-T1 evidence is a different identifier |
+| ASI8213Y-V3 | Exact | Ethernet, local lock, record capacity | No host API |
+| ASC1202B | Unverified | None transferred | S/D suffix evidence is not transferred |
+| ASC1202B-S | Exact suffix | Two-door controller hardware | No host API; discontinued listing |
+| ASC1204B | Unverified | None | Exact model page not verified |
+| ASC2202B | Unverified | None transferred | S/D suffix evidence is not transferred |
+| ASC2204B | Unverified | None transferred | S suffix evidence is not transferred |
+| ASC3202B | Exact | Ethernet, two-door controller hardware | No host API |
+| ASC3204B | Unverified | None | Exact model page not verified |
+| ASC4204 | Unverified | None | Exact model page not verified |
+
+Evidence fields are descriptive manufacturer evidence only. HTTP/CGI, attendance retrieval, event subscription, remote permissions and door operations remain unavailable. Generic SDK portal listings do not establish model support or native initialization. See [Dahua source review](DAHUA_HTTP_CGI_RESEARCH.md).
