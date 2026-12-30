@@ -8,9 +8,11 @@ using static Gymvoryn.Sync.Protocol;
 
 namespace Gymvoryn.Sync;
 
-internal sealed record DeviceBatch(Guid Lease, long After, AttendanceObservation[] Upload, ProbeReport[] Reports);
+internal sealed record DeviceBatch(Guid Lease, long After, AttendanceObservation[] Upload, ProbeReport[] Reports,
+    long PlanAfter=0, PanelObservation[]? Access=null);
 internal sealed record ProbeReport(Guid Device, Guid Id, Outcome Result);
-internal sealed record DevicePage(DeviceDelta[] Rows, Guid[] Accepted);
+internal sealed record DevicePage(DeviceDelta[] Rows, Guid[] Accepted, PlanDelta[]? Plans=null);
+internal sealed record PlanDelta(long Revision, AccessPlan Plan);
 internal sealed record DeviceDelta(long Revision, ActivityResult Event);
 internal sealed record DeviceLog(Guid Device, Guid Operation, string Kind, string Body, long Revision);
 
@@ -127,7 +129,8 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
             .OrderBy(x => x.Revision).Take(20).ToArrayAsync(token);
         return new DeviceBatch(lease.Id, (await Catalog(db, token)).LastOrDefault()?.Revision ?? 0,
             events.Select(x => Decode<AttendanceObservation>(x.Body)).ToArray(),
-            reports.Select(x => new ProbeReport(x.Device, x.Operation, Decode<Outcome>(x.Body))).ToArray());
+            reports.Select(x => new ProbeReport(x.Device, x.Operation, Decode<Outcome>(x.Body))).ToArray(),
+            await PlanPosition(db,token),await PendingAccess(db,token));
     }, ct);
 
     internal async Task Tick(Func<Transfer, CancellationToken, Task<Reply>> send, CancellationToken ct)
@@ -135,7 +138,8 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
         var batch = await Pending(ct);
         var reply = await send(new Transfer("devices", Devices: batch), ct);
         if (reply.Scope != scope || reply.Result != "accepted" || reply.Devices is not {} page ||
-            !batch.Upload.Select(x => Id(x.Scope.Device, x.Original)).Concat(batch.Reports.Select(x => x.Id)).SequenceEqual(page.Accepted)) throw new LicenseDenied();
+            !batch.Upload.Select(x => Id(x.Scope.Device, x.Original)).Concat(batch.Reports.Select(x => x.Id))
+                .Concat((batch.Access??[]).Select(x=>PanelId(x.Original))).SequenceEqual(page.Accepted)) throw new LicenseDenied();
         await Local(async (db, token) =>
         {
             var last = batch.After;
@@ -151,6 +155,17 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
                 await Append(db, scope, report.Device, report.Id, "ack", "{}", token);
             foreach (var item in batch.Upload)
                 await Append(db, scope, item.Scope.Device, Id(item.Scope.Device, item.Original), "ack", "{}", token);
+            var cursor=batch.PlanAfter;
+            foreach(var delta in page.Plans??[])
+            {
+                var plan=delta.Plan;
+                if(delta.Revision<=cursor || plan.Installation!=scope.Installation || plan.Branch!=scope.Branch)
+                    throw new LicenseDenied();
+                await Journal(db,scope,plan.Controller,plan.Operation,"policy",plan.Version,Encode(plan),token,delta.Revision);
+                cursor=delta.Revision;
+            }
+            foreach(var item in batch.Access??[])
+                await Journal(db,scope,item.Scope.Device,PanelId(item.Original),"receipt",item.Version,"{}",token);
             return true;
         }, ct);
     }
@@ -193,6 +208,15 @@ internal sealed partial class DeviceExchange(string connection, Lease lease, ECD
         var page = await MemberApi.Activities(db).Where(x => x.Branch == s.Branch &&
             (x.Installation == s.Installation || x.Installation == null) && x.Revision > batch.After)
             .OrderBy(x => x.Revision).Take(25).ToArrayAsync(ct);
-        return new Reply(s, "accepted", Devices: new(page.Select(x => new DeviceDelta(x.Revision, x.Decode())).ToArray(), accepted.ToArray()));
+        if(batch.PlanAfter<0 || batch.Access is {Length:>20}) throw new AccessDenied();
+        foreach(var observation in batch.Access??[])
+        {
+            await AcceptAccess(db,s,observation,ct);
+            accepted.Add(PanelId(observation.Original));
+        }
+        var plans=await JournalRows(db,s).Where(x=>x.Kind=="policy" && x.Revision>batch.PlanAfter)
+            .OrderBy(x=>x.Revision).Take(2).ToArrayAsync(ct);
+        return new Reply(s, "accepted", Devices: new(page.Select(x => new DeviceDelta(x.Revision, x.Decode())).ToArray(),
+            accepted.ToArray(),plans.Select(x=>new PlanDelta(x.Revision,Decode<AccessPlan>(x.Body))).ToArray()));
     }
 }

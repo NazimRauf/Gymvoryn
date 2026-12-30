@@ -1,6 +1,7 @@
 ﻿using Gymvoryn.Infrastructure.Identity;
 using Gymvoryn.Domain.Members;
 using Gymvoryn.Sync;
+using Gymvoryn.Devices.Core;
 using Gymvoryn.Licensing;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
@@ -163,7 +164,7 @@ public sealed partial class PostgresTests
         var original = scan with { EventId = "2", User = "99" };
         Assert.Null((await restarted.Capture(reader.Operation, original, default)).Member);
         Assert.Equal(matched.Id, (await restarted.Capture(reader.Operation, original with { EventId = "3" }, default)).Member);
-        await h.Post<ActivityResult>(Gym + "/gym/devices", new ActivityInput(Guid.NewGuid(), b, "edit",
+        var pushRegistration = await h.Post<ActivityResult>(Gym + "/gym/devices", new ActivityInput(Guid.NewGuid(), b, "edit",
             Installation: desk.Id, Device: reader.Operation, Expected: reader.Operation,
             Configuration: new("ZKTeco", "F22", "Synthetic Push", "192.168.1.20", 443, "TA Push", "Asia/Karachi", "FIX01", "test.1")));
         await restarted.Tick(deviceTransport.Send, default);
@@ -175,6 +176,32 @@ public sealed partial class PostgresTests
             Gym + "/gym/devices?branch=" + b + "&reviewPage=1&reviewDevice=" + reader.Operation + "&reviewDay=2026-01-01");
         Assert.Equal(14, history.GetProperty("receptions").GetArrayLength());
         Assert.Empty(history.GetProperty("review").EnumerateArray());
+        await h.Post<ActivityResult>(Gym + "/gym/devices",new ActivityInput(Guid.NewGuid(),b,"edit",
+            Installation:desk.Id,Device:reader.Operation,Expected:pushRegistration.Input.Operation,
+            Configuration:new("ZKTeco","C3-100","Fixture panel","192.168.1.20",443,"Controller SDK","Asia/Karachi")));
+        var accessPlan=ControllerTestsPolicy.Plan(b,desk.Id,reader.Operation,id);
+        await h.Post<object>(Gym+"/gym/access",accessPlan);
+        await restarted.Tick(deviceTransport.Send,default);
+        var entry=new PanelEvent(reader.Operation,1,1,"first",new(2026,1,5,23,0,0),AccessSignal.Entry,"100");
+        var observed=await restarted.CaptureSynthetic(entry,default);
+        Assert.True(observed.AttendanceCandidate);
+        Assert.Equal(observed,await restarted.CaptureSynthetic(entry,default));
+        await Assert.ThrowsAsync<InvalidDataException>(()=>restarted.CaptureSynthetic(entry with {User="99"},default));
+        Assert.False((await restarted.CaptureSynthetic(entry with {EventId="second", Signal=AccessSignal.Granted},default)).AttendanceCandidate);
+        Assert.Empty((await restarted.Pending(default)).Upload);
+        foreach(var step in new[]{PermissionStep.Processing,PermissionStep.Delivered,PermissionStep.Acknowledged})
+            await restarted.ReconcileSynthetic(reader.Operation,1,step,default);
+        Assert.Equal(1,(await restarted.ReconcileSynthetic(reader.Operation,1,PermissionStep.Completed,default)).Verified);
+        await Assert.ThrowsAsync<HttpRequestException>(()=>restarted.Tick(async (request,ct)=>{
+            await deviceTransport.Send(request,ct);
+            throw new HttpRequestException();
+        },default));
+        var recoveredPanel=new DeviceExchange(runtime,lease,key,admin.Clock);
+        Assert.Equal(2,(await recoveredPanel.Pending(default)).Access!.Length);
+        await recoveredPanel.Tick(deviceTransport.Send,default);
+        Assert.Empty((await recoveredPanel.Pending(default)).Access!);
+        var panelHistory=await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(Gym+"/gym/access?branch="+b);
+        Assert.Equal(2,panelHistory.GetProperty("events").GetArrayLength());
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await h.Client.GetAsync(url + "hips?branch=" + Guid.NewGuid())).StatusCode);
         await using var unrelated = Create(await NewGym());
         await unrelated.ExecuteAsync(async ct => Assert.Empty(await unrelated.Database.SqlQueryRaw<Guid>("SELECT operation FROM public.membership_events").ToArrayAsync(ct)));

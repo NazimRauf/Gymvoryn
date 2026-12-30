@@ -15,6 +15,7 @@ public sealed class LocalAccessJournal : Migration
             kind text NOT NULL CHECK(kind IN ('policy','event','receipt','reconcile')),
             version int NOT NULL CHECK(version>0), actor uuid NOT NULL,
             revision bigint GENERATED ALWAYS AS IDENTITY, body jsonb NOT NULL,
+            source_revision bigint NOT NULL DEFAULT 0 CHECK(source_revision>=0),
             recorded timestamptz NOT NULL DEFAULT clock_timestamp(),
             PRIMARY KEY(tenant,installation,kind,operation),
             FOREIGN KEY(tenant,branch,installation) REFERENCES public."Installations"("TenantId","BranchId","Id"),

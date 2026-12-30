@@ -46,6 +46,29 @@ public class ControllerTestsPolicy
         Assert.Equal("revoked",denied.Evaluate(plan.Branch,Member,null,1,"Main",at,reason));
     }
     [Fact]
+    public void InterruptedDeploymentCannotBecomeVerified()
+    {
+        var state=new PermissionProgress(3).Move(3,PermissionStep.Processing)
+            .Move(3,PermissionStep.Delivered).Move(3,PermissionStep.UnknownOutcome);
+        Assert.Equal(0,state.Verified);
+        Assert.Throws<InvalidDataException>(()=>state.Move(3,PermissionStep.Completed));
+        Assert.Throws<InvalidDataException>(()=>state.Move(2,PermissionStep.Acknowledged));
+    }
+    [Theory]
+    [InlineData(AccessSignal.Denied)]
+    [InlineData(AccessSignal.Opened)]
+    [InlineData(AccessSignal.Granted)]
+    [InlineData(AccessSignal.UnknownCredential)]
+    public void StatusIsNotAttendance(AccessSignal signal)
+    {
+        var scope=new DeviceScope(Guid.NewGuid(),plan.Branch,plan.Installation,plan.Controller);
+        var e=new PanelEvent(plan.Controller,1,1,"test",new(2026,1,1),signal,"100");
+        var item=PanelObservation.Normalize(scope,plan,e,Member,TimeZoneInfo.Utc,DateTimeOffset.UtcNow);
+        Assert.False(item.AttendanceCandidate);
+        Assert.Throws<InvalidDataException>(()=>PanelObservation.Normalize(scope with {Branch=Guid.NewGuid()},
+            plan,e,Member,TimeZoneInfo.Utc,DateTimeOffset.UtcNow));
+    }
+    [Fact]
     public void StalePolicyFailsClosed()
     {
         var now=DateTimeOffset.UtcNow;
