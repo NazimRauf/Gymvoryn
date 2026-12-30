@@ -94,6 +94,7 @@ internal sealed class BackupWorker(BackupRegistry registry,IServiceScopeFactory 
 {
     protected override async Task ExecuteAsync(CancellationToken token)
     {
+        var failed=new System.Collections.Concurrent.ConcurrentDictionary<Owner,bool>();
         var limit=Math.Clamp(config.GetValue("Backup:Concurrency",1),1,4);
         while(!token.IsCancellationRequested)
         {
@@ -110,9 +111,10 @@ internal sealed class BackupWorker(BackupRegistry registry,IServiceScopeFactory 
                         var job=await new BackupRunner(storage,keys,clock).Tick(new BranchExport(database,binding.Owner),deadline.Token);
                         if(job?.Stage==Stage.Completed && binding.Settings.GetValue<bool>("ApplyRetention"))
                             await storage.Retain(keys,deadline.Token);
+                        failed.TryRemove(binding.Owner,out _);
                     }
                     catch(OperationCanceledException) when(ct.IsCancellationRequested) {}
-                    catch(Exception) { logger.LogWarning("Backup scan unavailable. Check storage, license and recovery key configuration."); }
+                    catch(Exception) { if(failed.TryAdd(binding.Owner,true)) logger.LogWarning("Backup scan unavailable. Check storage, license and recovery key configuration."); }
                 });
             await Task.Delay(TimeSpan.FromMinutes(1),token);
         }
@@ -139,7 +141,7 @@ internal static partial class MemberApi
                         .Select(j=>new {j.Id,j.At,j.Code,j.DurationMs,j.Bytes,stage=j.Stage.ToString(),purpose=j.Purpose.ToString()});
                     return Task.FromResult<object>(new {configured=true,state.Policy,state.Next,history=recent,
                         overdue=state.Overdue(clock.GetUtcNow()),bytes=state.Jobs.Sum(j=>j.Bytes),
-                        last=state.Jobs.LastOrDefault(j=>j.Stage==Stage.Completed)?.At,
+                        last=state.Jobs.LastOrDefault(j=>j.Stage==Stage.Completed && j.Code!="integrity_failure")?.At,
                         verified=state.Events.LastOrDefault(e=>e.Code is "integrity_verified" or "completed")?.At,
                         alerts=state.Events.TakeLast(10).Select(e=>new {e.Code,e.At})});
                 }
@@ -171,14 +173,19 @@ internal static partial class MemberApi
                 try
                 {
                     var manifest=await storage.Verify(id,binding.Owner,keys,ct);
+                    long? records=input.Action=="plan"?storage.InspectBranch(manifest,BranchExport.Describe(binding.Owner),keys,ct):null;
+                    var index=state.Jobs.FindIndex(j=>j.Id==id);
+                    state.Jobs[index]=state.Jobs[index] with {Code="integrity_verified"};
                     state.Notify(input.Operation,"integrity_verified",clock.GetUtcNow());
                     if(input.Action=="plan") state.Notify(input.Operation,"restore_requested",clock.GetUtcNow());
                     storage.Save(state);
                     var plan=RecoveryPlan.Evaluate(manifest,new(Guid.Empty,BranchExport.Describe(binding.Owner),0,false,false,true,false));
-                    return new {verified=true,plan.RequiredBytes,plan.Blockers,plan.CutoverAllowed};
+                    return new {verified=true,records,plan.RequiredBytes,plan.Blockers,plan.CutoverAllowed};
                 }
                 catch(Exception e) when(e is IOException or CryptographicException or InvalidDataException or System.Text.Json.JsonException)
                 {
+                    var index=state.Jobs.FindIndex(j=>j.Id==id);
+                    state.Jobs[index]=state.Jobs[index] with {Code="integrity_failure"};
                     state.Notify(id,"integrity_failure",clock.GetUtcNow());
                     if(input.Action=="plan") state.Notify(input.Operation,"restore_rejected",clock.GetUtcNow());
                     storage.Save(state);
@@ -203,8 +210,8 @@ internal static partial class MemberApi
                 }
                 return new {branches=branches.Length,reported=states.Count,
                     overdue=states.Count(s=>s.Overdue(clock.GetUtcNow())),
-                    failed=states.Sum(s=>s.Jobs.Count(j=>j.Stage==Stage.Failed)),
-                    last=states.SelectMany(s=>s.Jobs).Where(j=>j.Stage==Stage.Completed).Max(j=>(DateTimeOffset?)j.At)};
+                    failed=states.Sum(s=>s.Jobs.Count(j=>j.Stage==Stage.Failed || j.Code=="integrity_failure")),
+                    last=states.SelectMany(s=>s.Jobs).Where(j=>j.Stage==Stage.Completed && j.Code!="integrity_failure").Max(j=>(DateTimeOffset?)j.At)};
             },ct);
         }).WithMetadata(new Realm(true)).RequireAuthorization("tenants.configure");
     }

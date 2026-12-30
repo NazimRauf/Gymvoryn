@@ -52,7 +52,7 @@ public sealed class LocalStore : IBackupStorage,IBackupCatalog
     {
         var file=FileName("catalog.json");
         if(!File.Exists(file)) return new(new BackupPolicy(Destination:Kind));
-        using var stream=File.OpenRead(file);
+        using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
         if(stream.Length>16*1024*1024) throw new InvalidDataException();
         var state=JsonSerializer.Deserialize<Catalog>(stream)??throw new InvalidDataException();
         state.Policy.Validate();
@@ -64,6 +64,7 @@ public sealed class LocalStore : IBackupStorage,IBackupCatalog
         state.Policy.Validate();
         if(state.Policy.Destination!=Kind) throw new InvalidDataException();
         var temp=FileName(Guid.NewGuid().ToString("N")+".pending");
+        bool published=false;
         using var stage=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None);
         try
         {
@@ -72,8 +73,9 @@ public sealed class LocalStore : IBackupStorage,IBackupCatalog
             stage.Flush(true);
             stage.Close();
             File.Move(temp,FileName("catalog.json"),true);
+            published=true;
         }
-        finally { stage.Dispose(); File.Delete(temp); }
+        finally { stage.Dispose(); if(!published) File.Delete(temp); }
     }
     private void Space(int maxPercent)
     {
@@ -87,6 +89,7 @@ public sealed class LocalStore : IBackupStorage,IBackupCatalog
         var policy=Read().Policy;
         Space(policy.MaxUsagePercent);
         var temp=FileName(Guid.NewGuid().ToString("N")+".partial");
+        bool published=false;
         using var stage=new FileStream(temp,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None);
         try
         {
@@ -100,9 +103,10 @@ public sealed class LocalStore : IBackupStorage,IBackupCatalog
             progress(Stage.Publishing);
             ct.ThrowIfCancellationRequested();
             File.Move(temp,Artifact(request.Id),false);
+            published=true;
             return manifest;
         }
-        finally { stage.Dispose(); File.Delete(temp); }
+        finally { stage.Dispose(); if(!published) File.Delete(temp); }
     }
     internal FileStream Open(Guid id)=>new(Artifact(id),FileMode.Open,FileAccess.Read,FileShare.None);
     public Task<Manifest> Verify(Guid id,Owner expected,IRecoveryKeys keys,CancellationToken ct)
@@ -110,6 +114,16 @@ public sealed class LocalStore : IBackupStorage,IBackupCatalog
         if(expected!=owner) throw new UnauthorizedAccessException();
         using var file=Open(id);
         return Task.FromResult(Envelope.Verify(file,id,owner,keys,ct));
+    }
+    public long InspectBranch(Manifest manifest,Snapshot expected,IRecoveryKeys keys,CancellationToken token)
+    {
+        if(owner.Boundary!=Boundary.Branch || expected.Owner!=owner || expected.Format!="branch-jsonl-v1" ||
+            manifest.Request.Source.Owner!=owner || manifest.Request.Source.Format!=expected.Format)
+            throw new UnauthorizedAccessException();
+        using var file=Open(manifest.Request.Id);
+        using var inspection=new BranchInspection(expected);
+        Envelope.CopyVerified(file,manifest,keys,inspection,token);
+        return inspection.Finish();
     }
     public async Task<int> Retain(IRecoveryKeys keys,CancellationToken ct)
     {

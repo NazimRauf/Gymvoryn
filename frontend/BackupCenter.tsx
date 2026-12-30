@@ -11,7 +11,7 @@ type Policy={enabled:boolean;zone:string;hours:number;minute:number;weekday:numb
 type Job={id:string;stage:string;at:string;bytes:number;durationMs:number;purpose:string;code?:string}
 type Report={configured:false;reason:string}|{configured:true;policy:Policy;last?:string;verified?:string;
   next?:string;overdue:boolean;history:Job[];bytes:number;alerts:{at:string;code:string}[]}
-type Plan={verified:boolean;requiredBytes:number;blockers:string[]}
+type Plan={verified:boolean;records:number;requiredBytes:number;blockers:string[]}
 const date=(s?:string)=>s?new Date(s).toLocaleString():'No report'
 const size=(n:number)=>new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(n/1048576)+' MiB'
 const readable=(s:string)=>s.replaceAll('_',' ')
@@ -111,6 +111,7 @@ export function BackupCenter({session,branch,permissions}:{session:Session;branc
       </select></label>
       <Button disabled={busy||!selected} onClick={()=>submit('plan',{id:selected})}>2. Check ownership, key and compatibility</Button>
       {plan && <div role="status"><h4>3. Review staging requirements</h4>
+        <p>Records inspected {plan.records.toLocaleString()} ? No data imported</p>
         <p>Estimated free space {size(plan.requiredBytes)}</p>
         <ul>{plan.blockers.map(b=><li key={b}>{readable(b)}</li>)}</ul>
         <p>No branch importer is qualified. An authorized operator must arrange isolated recovery and reconciliation. Live cutover is disabled.</p>

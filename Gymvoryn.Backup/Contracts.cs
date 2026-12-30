@@ -103,7 +103,7 @@ public sealed record Catalog(BackupPolicy Policy,DateTimeOffset? Next=null,int A
         Events.Add(new(id,code,now));
     }
     public bool Overdue(DateTimeOffset now) => !Jobs.Any(j=>j.Stage is Stage.Completed or Stage.RestoreTested &&
-        j.At<=now && now-j.At<=TimeSpan.FromHours(Policy.LocalRpoHours));
+        j.Code!="integrity_failure" && j.At<=now && now-j.At<=TimeSpan.FromHours(Policy.LocalRpoHours));
     public Catalog Finish(DateTimeOffset now,bool success) =>
         !success && Attempts<Policy.Retries ? this with {Next=now.AddMinutes(Policy.RetryMinutes),Attempts=Attempts+1} :
             this with {Next=Policy.Enabled?Policy.Next(now):null,Attempts=0};
