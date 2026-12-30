@@ -8,7 +8,8 @@ import './business-reports.css'
 type Report={from:string;to:string;currency:string;
   members:{registered:number;active:number;newMembers:number}|null;
   memberships:{active:number;frozen:number;suspended:number;expired:number;scheduled:number;cancelled:number;
-    assignments:number;renewals:number;activeByPlan:Record<string,number>}|null;
+    assignments:number;renewals:number;expiringWithin7Days:number;expiringWithin15Days:number;
+    expiringWithin30Days:number;activeByPlan:Record<string,number>}|null;
   attendance:{confirmedEntries:number;uniqueVisitors:number}|null;
   finance:{cashReceived:number;refunds:number;collections:number;invoicedCharges:number;otherIncome:number;
     expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number}|null;
@@ -95,6 +96,9 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
         <div>Cancelled<strong>{data.memberships.cancelled.toLocaleString()}</strong></div>
         <div>Assignments in period<strong>{data.memberships.assignments.toLocaleString()}</strong></div>
         <div>Renewals in period<strong>{data.memberships.renewals.toLocaleString()}</strong></div>
+        <div>Expiring within 7 days<strong>{data.memberships.expiringWithin7Days.toLocaleString()}</strong></div>
+        <div>Expiring within 15 days<strong>{data.memberships.expiringWithin15Days.toLocaleString()}</strong></div>
+        <div>Expiring within 30 days<strong>{data.memberships.expiringWithin30Days.toLocaleString()}</strong></div>
       </div>
       {!!Object.keys(data.memberships.activeByPlan).length&&<ul aria-label="Active memberships by package">
         {Object.entries(data.memberships.activeByPlan).sort(([a],[b])=>a.localeCompare(b)).map(([plan,count])=><li key={plan}>{plan} · {count.toLocaleString()}</li>)}

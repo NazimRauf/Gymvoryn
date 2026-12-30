@@ -57,6 +57,25 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void CountsExpiryWindowsFromVersionedActiveMembershipEnds()
+    {
+        var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));
+        var summary=MembershipAnalyticsBuilder.Build(range,
+            [new("Active","BASIC",new(2026,12,1),new(2027,1,7)),
+             new("Active","PLUS",new(2026,12,1),new(2027,1,15)),
+             new("Active","PLUS",new(2026,12,1),new(2027,1,30)),
+             new("Expired","BASIC",new(2026,1,1),new(2026,12,31)),
+             new("Frozen","BASIC",new(2026,12,1),new(2027,1,2))],[]);
+
+        Assert.Equal(3,summary.Active);
+        Assert.Equal(1,summary.Frozen);
+        Assert.Equal(1,summary.ExpiringWithin7Days);
+        Assert.Equal(2,summary.ExpiringWithin15Days);
+        Assert.Equal(3,summary.ExpiringWithin30Days);
+        Assert.Equal(2,summary.ActiveByPlan["PLUS"]);
+    }
+
+    [Fact]
     public void SeparatesInvoiceBasisCollectionsIncomeExpensesAndExternalCashMovement()
     {
         var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));

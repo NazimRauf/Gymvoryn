@@ -61,7 +61,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 
 ### 13–16. Membership, retention, growth and packages
 
-- [ ] Registered, active, expired, frozen, suspended, cancelled, archived members; new registrations/memberships, renewals, expiries, duration, package distribution: **Partially implemented** (basic current account and membership statuses, assignments, renewals, active package counts; no archived-member or upcoming expiry metrics).
+- [ ] Registered, active, expired, frozen, suspended, cancelled, archived members; new registrations/memberships, renewals, expiries, duration, package distribution: **Partially implemented**; current account and membership statuses, assignments, renewals, active package counts and cumulative 7/15/30 day expiry counts from active versioned term dates exist; archived-member/duration metrics remain unavailable and new expiry test is not yet executed.
 - [ ] Member-vs-membership counts and unique identity rules: **Partially implemented** (accounts and periods are separate; broader analysis incomplete).
 - [ ] Expiry 7/15/30 days, renewal/retention/churn, returning/reactivated members and cohorts: **Unavailable**. Denominators, zero denominator, observation windows and non-equivalence of expiry/churn must be defined.
 - [ ] Growth by period/branch/package and net growth: **Partially implemented** (new registrations by day only; no branch comparison/net growth).
@@ -187,5 +187,6 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 | 12.1 recovered reporting foundation | `a95ab64` | Branch-scoped accounts/memberships/attendance/finance summaries, CSV, daily chart; tests and build passed; PostgreSQL skipped | Initial implementation only |
 | 12.1 verification note | `6d9764a` | Baseline verification documented | Prompt #50 supersedes prior partial checklist |
 | 12.2 financial aggregation | `7dd447b` | Backend Release test-project build passed (0 warnings/errors); Gym Web 31/31 tests and lint passed; SuperAdmin 18/18 tests and lint passed. Full solution wrapper build failed because `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` is unavailable; focused xUnit host did not return a result. | Journal-based management P&L/cash movement service and API/UI, unit tests added but not executed; finance scope and documentation updated. Aging/account/method and accounting qualification remain open. |
+| 12.3 membership expiry metrics | pending | Exact 7/15/30 day boundaries and active term source implemented; verification pending | Added versioned term expiry counts to branch summary and UI. Retention/renewal denominators are still deferred. |
 
 Update this table and corresponding status bullets at every subsequent local checkpoint.
