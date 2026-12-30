@@ -58,7 +58,8 @@ internal sealed partial class DeviceExchange
         await RequireDevice(db,controller,ct);
         var config=(await Catalog(db,ct)).Select(x=>x.Event.Input).Last(x=>
             x.Operation==controller && x.Kind=="register" || x.Device==controller && x.Kind=="edit").Configuration;
-        if(config is not {Vendor:"ZKTeco",Protocol:"Controller SDK"}) throw new LicenseDenied();
+        if(config==null || !DeviceCatalog.Profiles.Any(x=>x.Vendor==config.Vendor &&
+            x.Model==config.Model && x.SupportsPlanning(config.Protocol))) throw new LicenseDenied();
         var latest=await JournalRows(db,scope).Where(x=>x.Kind=="policy" && x.Device==controller)
             .OrderByDescending(x=>x.Revision).FirstOrDefaultAsync(ct) ?? throw new LicenseDenied();
         var plan=Decode<AccessPlan>(latest.Body);

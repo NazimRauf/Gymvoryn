@@ -12,7 +12,7 @@ public partial class HikvisionTests
         Assert.Equal(21,profiles.Length);
         Assert.Equal(10,profiles.Count(x=>x.HikvisionPanel));
         Assert.Equal(14,profiles.Count(x=>x.IsapiListed==true));
-        Assert.All(profiles,x=>Assert.True(new Uri(x.EvidenceUrl!).Host.EndsWith(".hikvision.com",StringComparison.Ordinal)));
+        Assert.All(profiles,x=>Assert.EndsWith(".hikvision.com",new Uri(x.EvidenceUrl!).Host,StringComparison.Ordinal));
     }
 
     [Theory]

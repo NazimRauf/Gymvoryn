@@ -15,6 +15,19 @@ namespace Gymvoryn.Sync;
 
 public static class DeviceHost
 {
+    [SupportedOSPlatform("windows")]
+    public static async Task ReplaceHikvisionSecret(IServiceProvider services,Guid device,byte[] bytes,CancellationToken ct)
+    {
+        using var identity=System.Security.Principal.WindowsIdentity.GetCurrent();
+        var principal=new System.Security.Principal.WindowsPrincipal(identity);
+        if(!services.GetRequiredService<IHostEnvironment>().IsDevelopment() ||
+            !principal.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator) ||
+            identity.User==null || device==Guid.Empty) throw new LicenseDenied();
+        var pump=ActivatorUtilities.CreateInstance<DevicePump>(services);
+        using(pump)
+            await pump.WithExchange((exchange,_,_,_,_)=>exchange.ReplaceHikvision(services.GetRequiredService<IDataProtectionProvider>(),
+                device,bytes,identity.User.Value,ct),ct);
+    }
     public static void Register(IServiceCollection services, IConfiguration settings, IHostEnvironment environment)
     {
         if (!environment.IsDevelopment() || !settings.GetValue<bool>("Devices:Simulator") ||
@@ -51,7 +64,7 @@ internal sealed class DevicePump(IConfiguration config, OfflineLicenses licensin
         }
     }
 
-    private async Task Poll(CancellationToken ct)
+    internal async Task WithExchange(Func<DeviceExchange,string,Binding,ECDsa,LicenseScope,Task> action,CancellationToken ct)
     {
         var connection = config.GetConnectionString("LocalDatabase") ?? throw new LicenseDenied();
         if (new NpgsqlConnectionStringBuilder(connection).Username != "gym_local") throw new LicenseDenied();
@@ -77,6 +90,11 @@ internal sealed class DevicePump(IConfiguration config, OfflineLicenses licensin
         var binding = new LicenseScope(tenant, installation, scope.Branch, scope.Generation, CommercialSignature.Thumbprint(pub));
         var grant = await licensing.Check(connection, binding, ct) ?? throw new LicenseDenied();
         var exchange = new DeviceExchange(connection, grant, key, TimeProvider.System);
+        await action(exchange,connection,scope,key,binding);
+    }
+
+    private Task Poll(CancellationToken ct) => WithExchange(async (exchange,connection,scope,key,binding) =>
+    {
         if (!Uri.TryCreate(config["Activation:CloudOrigin"], UriKind.Absolute, out var uri) ||
             uri.Scheme != "https" || uri.UserInfo != "" || uri.PathAndQuery != "/" || uri.Fragment != "") throw new LicenseDenied();
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
@@ -124,5 +142,5 @@ internal sealed class DevicePump(IConfiguration config, OfflineLicenses licensin
                 }
             }
         }
-    }
+    },ct);
 }

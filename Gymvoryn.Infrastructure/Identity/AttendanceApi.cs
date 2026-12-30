@@ -8,7 +8,8 @@ using System.Text.Json;
 namespace Gymvoryn.Infrastructure.Identity;
 
 internal sealed record Terminal(string Vendor, string Model, string Name, string Address, int Port,
-    string Protocol, string Zone, string? Serial = null, string? Firmware = null, string? Variant = null);
+    string Protocol, string Zone, string? Serial = null, string? Firmware = null, string? Variant = null,
+    Guid? MasterController = null);
 internal sealed record ActivityInput(Guid Operation, Guid Branch, string Kind, Guid? Member = null,
     Guid? Installation = null, Guid? Device = null, string? Code = null, Terminal? Configuration = null,
     Guid? Target = null, string? Reason = null, bool Override = false, bool Enabled = true, Guid? Expected = null);
@@ -29,6 +30,8 @@ internal static partial class MemberApi
 
     internal static void ValidateTerminal(Terminal c)
     {
+        if(c.MasterController.HasValue && (c.Vendor!="Hikvision" ||
+            c.Model is not ("DS-K27M01" or "DS-K27M02" or "DS-K27M04"))) throw new InvalidInput();
         if(c.Protocol=="Controller SDK" && !DeviceCatalog.Profiles.Any(p=>p.Controller && p.Model==c.Model))
             throw new InvalidInput();
         if (c.Protocol == "TA Push" &&
@@ -59,12 +62,14 @@ internal static partial class MemberApi
         DateTimeOffset? Occurred, string WallTime);
     internal sealed record DeviceCount(Guid Installation, string Vendor, string Model, int Count, DateTimeOffset Reported,
         int Push, int Controllers, int Doors);
-    internal static Task<DeviceCount[]> Inventory(IdentityWork w) => w.Db.Database.SqlQueryRaw<DeviceCount>("""
+    internal static async Task<DeviceCount[]> Inventory(IdentityWork w)
+    {
+        var rows=await w.Db.Database.SqlQueryRaw<DeviceCount>("""
         SELECT installation AS "Installation", configuration->>'vendor' AS "Vendor", configuration->>'model' AS "Model",
         count(*)::int AS "Count",max(at_utc) AS "Reported",
         (count(*) FILTER (WHERE configuration->>'protocol'='TA Push'))::int AS "Push",
         (count(*) FILTER (WHERE configuration->>'protocol'='Controller SDK'))::int AS "Controllers",
-        coalesce(sum(configured.n) FILTER (WHERE configuration->>'protocol'='Controller SDK'),0)::int AS "Doors" FROM (
+        coalesce(sum(configured.n),0)::int AS "Doors" FROM (
           SELECT DISTINCT ON (coalesce(device,operation)) installation,coalesce(device,operation) AS panel,at_utc,payload->'input'->'configuration' AS configuration
           FROM public.device_activity WHERE kind IN ('register','edit') ORDER BY coalesce(device,operation),revision DESC
         ) current_devices LEFT JOIN LATERAL (
@@ -73,6 +78,9 @@ internal static partial class MemberApi
           ORDER BY j.version DESC LIMIT 1
         ) configured ON true GROUP BY 1,2,3
         """).ToArrayAsync(w.Ct);
+        return rows.Select(row=>DeviceCatalog.Profiles.Any(x=>x.HikvisionPanel && x.Vendor==row.Vendor && x.Model==row.Model)
+            ? row with {Controllers=row.Count}:row).ToArray();
+    }
 
     private static void MapAttendance(WebApplication app)
     {
@@ -184,6 +192,12 @@ internal static partial class MemberApi
                             AND i."Status"=1 AND k.valid_until>{now}
                             """).ToArrayAsync(ct);
                         if (active.Length != 1) throw new AccessDenied();
+                        if(input.Configuration?.MasterController is Guid master)
+                        {
+                            if(master==input.Device || master==input.Operation ||
+                                !(await Panels(w,b)).Any(x=>x.Controller==master && x.Model=="DS-K2700" &&
+                                    x.Installation==id && x.Enabled)) throw new AccessDenied();
+                        }
                         if (input.Configuration is { Protocol: "TA Push" } push)
                         {
                             ValidateTerminal(push);
@@ -217,9 +231,14 @@ internal static partial class MemberApi
                             {
                                 if (current.Operation != input.Expected) throw new DbUpdateConcurrencyException();
                                 if (input.Configuration == null || input.Code != null || input.Member != null) throw new InvalidInput();
-                                if(current.Configuration is {Protocol:"Controller SDK"} existing &&
-                                    (input.Configuration.Model!=existing.Model || input.Configuration.Serial!=existing.Serial ||
-                                     input.Configuration.Protocol!=existing.Protocol || input.Configuration.Vendor!=existing.Vendor) &&
+                                if(current.Configuration is {} existing &&
+                                    (existing.Model=="DS-K2700" || existing.MasterController!=input.Configuration.MasterController) &&
+                                    (existing.Model!=input.Configuration.Model || existing.MasterController!=input.Configuration.MasterController))
+                                    throw new DbUpdateConcurrencyException();
+                                if(current.Configuration is {} priorPanel &&
+                                    DeviceCatalog.Profiles.Any(x=>x.Model==priorPanel.Model && x.Vendor==priorPanel.Vendor && x.SupportsPlanning(priorPanel.Protocol)) &&
+                                    (input.Configuration.Model!=priorPanel.Model || input.Configuration.Serial!=priorPanel.Serial ||
+                                     input.Configuration.Protocol!=priorPanel.Protocol || input.Configuration.Vendor!=priorPanel.Vendor) &&
                                     await w.Db.Database.SqlQuery<bool>($"""
                                         SELECT EXISTS(SELECT FROM public.access_journal WHERE tenant={w.Scope}
                                         AND controller={input.Device} AND kind='policy') AS "Value"

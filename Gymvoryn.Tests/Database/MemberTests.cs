@@ -27,7 +27,7 @@ public sealed partial class PostgresTests
         var snapshot = await admin.Post<Snapshot>(MachineRoot + "activate", Sign(proof, key));
         await LocalActivation.Bind(await SetupTarget(false, members: true), snapshot, "Synthetic", default);
         await admin.LoginAs(fixture.ConsoleRoot!);
-        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships", "finance", "devices", "attendance"], Members = 2 });
+        await admin.Post<Gymvoryn.Billing.Plan>(Platform + "/billing/plans", ExamplePlan() with { Code = "OFFLINE", Features = ["members", "staff", "memberships", "finance", "devices", "attendance"], Members = 2, Devices = 3 });
         await admin.Post<Gymvoryn.Billing.Statement>(Platform + "/billing/accounts/" + t, new Gymvoryn.Billing.Command("trial", Guid.NewGuid(), 0, Monthly() with { Code = "OFFLINE" }));
         var route = Platform + "/licenses/" + t;
         await admin.Post<object>(route, new LicenseControl(0, "policy", Policy: new(2, 10, 0, true, true, 3, ["members", "staff", "memberships", "finance", "devices", "attendance"])));
@@ -87,7 +87,10 @@ public sealed partial class PostgresTests
         Assert.Equal(0, await devices.Position(reader.Operation, default));
         Assert.Single((await devices.Pending(default)).Upload);
         await Assert.ThrowsAsync<InvalidDataException>(() => devices.Commit(reader.Operation, 0, [scan], false, default));
-        await devices.Commit(reader.Operation, 0, [scan], true, default);
+        var feed=new Gymvoryn.Devices.Core.Hikvision.SyntheticFeed(reader.Operation,SyntheticProfile.HikvisionTerminal);
+        feed.Emit(scan);
+        Assert.Equal(1,await feed.CatchUp(devices,default));
+        Assert.Equal(0,await feed.CatchUp(devices,default));
         Assert.Equal(Gymvoryn.Devices.Core.Review.UnknownUser, (await devices.Capture(reader.Operation, scan with { EventId = "2", User = "99" }, default)).Status);
         await Assert.ThrowsAsync<HttpRequestException>(() => devices.Tick(async (req, ct) => { await deviceTransport.Send(req, ct); throw new HttpRequestException(); }, default));
         var restarted = new DeviceExchange(runtime, lease, key, admin.Clock);
@@ -103,7 +106,7 @@ public sealed partial class PostgresTests
         await devices.Rotate(vault, reader.Operation, secret, default);
         Assert.Equal(secret, await restarted.ReadSecret(vault, reader.Operation, default));
         var rotated = RandomNumberGenerator.GetBytes(32);
-        await restarted.Rotate(vault, reader.Operation, rotated, default);
+        await restarted.ReplaceHikvision(vault,reader.Operation,rotated,"fixture-operator",default);
         Assert.Equal(rotated, await devices.ReadSecret(vault, reader.Operation, default));
         await Assert.ThrowsAsync<LicenseDenied>(() => devices.Rotate(vault, Guid.NewGuid(), rotated, default));
         await Assert.ThrowsAsync<CryptographicException>(() => devices.ReadSecret(
@@ -202,6 +205,26 @@ public sealed partial class PostgresTests
         Assert.Empty((await recoveredPanel.Pending(default)).Access!);
         var panelHistory=await h.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(Gym+"/gym/access?branch="+b);
         Assert.Equal(2,panelHistory.GetProperty("events").GetArrayLength());
+        await Assert.ThrowsAsync<LicenseDenied>(()=>recoveredPanel.ReplaceHikvision(vault,reader.Operation,
+            rotated,"fixture-operator",default));
+        var master=new ActivityInput(Guid.NewGuid(),b,"register",Installation:desk.Id,Code:"MASTER",
+            Configuration:new("Hikvision","DS-K2700","Master fixture","192.168.1.21",443,"ISAPI","Asia/Karachi"));
+        var module=new ActivityInput(Guid.NewGuid(),b,"register",Installation:desk.Id,Code:"MODULE",
+            Configuration:new("Hikvision","DS-K27M02","Module fixture","192.168.1.22",443,"ISAPI","Asia/Karachi",
+                MasterController:master.Operation));
+        Assert.False((await h.Client.PostAsJsonAsync(Gym+"/gym/devices",module)).IsSuccessStatusCode);
+        await h.Post<ActivityResult>(Gym+"/gym/devices",master);
+        await h.Post<ActivityResult>(Gym+"/gym/devices",module);
+        var desired=ControllerTestsPolicy.Plan(b,desk.Id,module.Operation,id);
+        await h.Post<object>(Gym+"/gym/access",desired);
+        await recoveredPanel.Tick(deviceTransport.Send,default);
+        var unknown=await recoveredPanel.CaptureSynthetic(entry with {Controller=module.Operation},default);
+        Assert.Equal("unmapped",unknown.Review);
+        Assert.False(unknown.AttendanceCandidate);
+        await recoveredPanel.ReconcileSynthetic(module.Operation,1,PermissionStep.Processing,default);
+        Assert.Equal(0,(await recoveredPanel.ReconcileSynthetic(module.Operation,1,PermissionStep.Rejected,default)).Verified);
+        await recoveredPanel.Tick(deviceTransport.Send,default);
+        Assert.Empty((await recoveredPanel.Pending(default)).Access!);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await h.Client.GetAsync(url + "hips?branch=" + Guid.NewGuid())).StatusCode);
         await using var unrelated = Create(await NewGym());
         await unrelated.ExecuteAsync(async ct => Assert.Empty(await unrelated.Database.SqlQueryRaw<Guid>("SELECT operation FROM public.membership_events").ToArrayAsync(ct)));

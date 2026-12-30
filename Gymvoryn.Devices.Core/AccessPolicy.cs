@@ -28,7 +28,7 @@ public sealed record AccessPlan(Guid Operation, Guid Branch, Guid Installation, 
     public bool Valid(DeviceProfile candidate)
     {
         static bool Text(string? x) => !string.IsNullOrWhiteSpace(x) && x.Length <= 80 && !x.Any(char.IsControl);
-        if (!candidate.Controller || new[] { Operation,Branch,Installation,Controller }.Contains(Guid.Empty) ||
+        if (!(candidate.Controller || candidate.HikvisionPanel) || new[] { Operation,Branch,Installation,Controller }.Contains(Guid.Empty) ||
             Version < 1 || Doors is not { Length: > 0 and <= 32 } || Groups is not { Length: <= 64 } ||
             Doors.Any(d => d == null || !Text(d.Name) || !Text(d.Area) || d.Number < 1 ||
                 d.Number > (candidate.Doors ?? 32)) || Doors.DistinctBy(d=>d.Number).Count()!=Doors.Length) return false;

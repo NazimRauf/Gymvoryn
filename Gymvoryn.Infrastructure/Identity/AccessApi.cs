@@ -33,8 +33,8 @@ internal static partial class MemberApi
             FROM public.access_journal WHERE tenant={w.Scope} AND branch={branch} AND kind='policy'
             ORDER BY controller,version DESC
             """).ToArrayAsync(w.Ct);
-        return rows.Where(x=>x.Configuration is {Vendor:"ZKTeco", Protocol:"Controller SDK"} c &&
-            DeviceCatalog.Profiles.Any(p=>p.Controller && p.Model==c.Model))
+        return rows.Where(x=>x.Configuration is {} c &&
+            DeviceCatalog.Profiles.Any(p=>p.Vendor==c.Vendor && p.Model==c.Model && p.SupportsPlanning(c.Protocol)))
             .Select(x=>{
                 var id=x.Device ?? x.Operation;
                 var saved=plans.SingleOrDefault(p=>p.Controller==id);
@@ -68,7 +68,7 @@ internal static partial class MemberApi
                 var panel=(await Panels(w,input.Branch)).SingleOrDefault(x=>x.Controller==input.Controller);
                 if(panel==null || !panel.Enabled || panel.Installation!=input.Installation) throw new AccessDenied();
                 await ActivePanelInstallation(w,input.Branch,panel.Installation,clock.GetUtcNow());
-                var profile=DeviceCatalog.Profiles.Single(x=>x.Controller && x.Model==panel.Model);
+                var profile=DeviceCatalog.Profiles.Single(x=>(x.Controller || x.HikvisionPanel) && x.Model==panel.Model);
                 if(!input.Valid(profile)) throw new InvalidInput();
                 var data=JsonSerializer.Serialize(input,Json);
                 if(System.Text.Encoding.UTF8.GetByteCount(data)>32768) throw new InvalidInput();

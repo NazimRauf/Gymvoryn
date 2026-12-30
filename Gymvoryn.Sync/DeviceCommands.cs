@@ -10,7 +10,10 @@ namespace Gymvoryn.Sync;
 internal enum CommandState { Pending, Processing, Completed, Failed, Expired, Cancelled, Unsupported, UnknownOutcome }
 internal sealed record Probe(Guid Device, Guid Id, DeviceAction Action, DateTimeOffset Created, DateTimeOffset Expires);
 internal sealed record Outcome(CommandState State, DeviceResult Result, DateTimeOffset At, double DurationMs);
-internal sealed record ProtectedVersion(long Generation, DateTimeOffset Changed, string Ciphertext);
+internal sealed record ProtectedVersion(long Generation, DateTimeOffset Changed, string Ciphertext,string? Actor=null)
+{
+    public override string ToString()=>"Protected local device credential";
+}
 
 internal sealed partial class DeviceExchange
 {
@@ -25,12 +28,21 @@ internal sealed partial class DeviceExchange
         provider.CreateProtector("Gymvoryn.DeviceSecret.v1", Digest(scope), device.ToString("N"));
 
     internal Task Rotate(IDataProtectionProvider provider, Guid device, byte[] credential, CancellationToken ct) =>
+        RotateCore(provider,device,credential,null,ct);
+
+    internal Task ReplaceHikvision(IDataProtectionProvider provider, Guid device, byte[] credential,string actor,CancellationToken ct) =>
+        !string.IsNullOrWhiteSpace(actor) ? RotateCore(provider,device,credential,actor,ct) : throw new LicenseDenied();
+
+    private Task RotateCore(IDataProtectionProvider provider, Guid device, byte[] credential,string? actor,CancellationToken ct) =>
         Local(async (db, token) =>
         {
             await RequireDevice(db, device, token);
+            if(actor!=null && (await Catalog(db,token)).Select(x=>x.Event.Input).Last(x=>
+                x.Kind=="register" && x.Operation==device || x.Kind=="edit" && x.Device==device)
+                .Configuration?.Vendor!="Hikvision") throw new LicenseDenied();
             if (credential.Length is < 1 or > 2048) throw new InvalidDataException();
             var version = new ProtectedVersion(scope.Generation, clock.GetUtcNow(),
-                Convert.ToBase64String(Protector(provider, device).Protect(credential)));
+                Convert.ToBase64String(Protector(provider, device).Protect(credential)),actor);
             await Append(db, scope, device, Guid.NewGuid(), "secret", Encode(version), token);
             return true;
         }, ct);
