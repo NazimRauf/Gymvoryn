@@ -1,6 +1,6 @@
-﻿# Current task — Phase 12 source closeout and authorized Phase 13 start
+# Current task - Phase 13 appearance, UX, installer and update workstreams
 
-**Resume checkpoint:** `c0a1e3263368bdd8d69cbc21faad0bc6f3e59035` (`c0a1e32`), branch `main`. Prompt 68 explicitly authorizes beginning Phase 13 after Phase 12 source closeout. Do not push. Preserve unrelated `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` changes and private untracked files; do not read or stage private files.
+**Resume checkpoint:** 2527af48c626f2d19d64aa9f5ef9d5d2f18431d0 (2527af4), branch main; Prompt 69 explicitly authorizes Phase 13. Prompt 69 implementation source is pending a local checkpoint; see the current-source correction at the end of this file. Do not push. Preserve unrelated Gymvoryn.slnLaunch and docs/PHASE_10F_COMPLETION_REPORT.md changes and private untracked files; do not read or stage private files.
 
 ## Implemented in this source batch
 
@@ -72,3 +72,23 @@ Review the eventual checkpoint hash and exact staged filenames in Git. Preserve 
 Run current-source tests from normal Developer PowerShell using the exact command above; build the Web/SuperAdmin React applications with `npm.cmd run build` and run `npm.cmd run lint` from each app directory. Keep PostgreSQL/forced-RLS and production/deployment gates open.
 
 Prompt 68 source checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` (`Close branch-local reporting and start theme gallery`). It includes branch-local current/comparison windows, the corrected CTE alias, stable scheduled retry windows, explicit recorded-observation labels and the initial theme gallery slice. Source verification limits remain as stated above.
+
+## Prompt 69 current-source continuation
+
+Base commit: 2527af48c626f2d19d64aa9f5ef9d5d2f18431d0. Phase 13 is active by explicit authorization. Current source adds cloud account/tenant/branch appearance preference APIs and migration, independent SuperAdmin appearance, three built-in gym logo marks, account animation modes, cache isolation/reset, shared motion policy, and a signed update manifest validator. No appearance migration was applied to a database.
+
+Verification on the current frontend source: Gym Web 39/39, SuperAdmin 24/24; both production builds and both app ESLint checks passed; shared frontend ESLint passed. Full solution Release build passed with 0 errors and 5 NU1900 advisory-service connectivity warnings. Current backend focused xUnit matched the test assembly but stalled before discovery/results; it was interrupted with exit 1 and 0 tests counted. Diagnostic: %TEMP%\gymvoryn-prompt69-current-source.diag.log.
+
+Current build outputs observed: Gym Web main JavaScript 467.23 kB raw / 154.89 kB gzip; SuperAdmin 467.24 kB / 154.89 kB gzip. Vite build phases reported 1.02 and 1.26 seconds. These are build observations, not startup, runtime-memory, API or database performance measurements.
+
+Appearance is source implemented but PostgreSQL/RLS unverified. Local appearance fallback is a scoped non-secret browser cache, not offline protocol sync. Built-in logo marks work; custom logo upload does not. Theme/branding controls are a menu, not a dedicated settings page. Animation integration covers existing motion wrappers/login/menu/workspace; complete business-state/chart/skeleton coverage and browser accessibility qualification remain. Installer source/tooling was not found (no WXS/ISS project; candle.exe, light.exe and ISCC.exe absent from PATH). Signed manifest validation is not integrated into acquisition/install/rollback and has no production trust anchor.
+
+Normal Visual Studio 2026 Developer PowerShell backend verification command:
+
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --logger 'console;verbosity=normal'
+$testExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES
+"Backend xUnit exit: $testExit"
+
+Retain actual xUnit discovered/executed/passed/failed/skipped counts. Do not use the sandbox build or historical counts as test evidence. Do not provision PostgreSQL or install services without approval. Preserve unrelated modified files and private untracked files; do not read private login files or push.

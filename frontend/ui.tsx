@@ -1,17 +1,22 @@
-﻿import { Component, useEffect, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import type { Session } from './client'
 import { appearanceModes, premiumThemes } from './theme'
+import { animationModes, getAnimationMode, setAnimationMode, subscribeAnimationMode } from './motion'
+import { useSyncExternalStore } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   ChevronDown,
+  Dumbbell,
   Eye,
   EyeOff,
   Inbox,
   LoaderCircle,
   Monitor,
+  Mountain,
   Moon,
   Search,
   Sun,
@@ -19,9 +24,17 @@ import {
 } from 'lucide-react'
 
 export function Brand() {
+  const [mark, setMark] = useState(() => document.documentElement.dataset.brandLogo ?? 'monogram')
+  useEffect(() => {
+    const update = () => setMark(document.documentElement.dataset.brandLogo ?? 'monogram')
+    window.addEventListener('gymvoryn-appearance', update)
+    return () => window.removeEventListener('gymvoryn-appearance', update)
+  }, [])
   return (
     <div className="brand">
-      <img width="43" height="38" alt="" src="/favicon.svg" />
+      {mark === 'mountain' ? <Mountain width="43" height="38" aria-hidden="true" /> :
+        mark === 'strength' ? <Dumbbell width="43" height="38" aria-hidden="true" /> :
+          <img width="43" height="38" alt="" src="/favicon.svg" />}
       <span>GYMVORYN</span>
     </div>
   )
@@ -287,12 +300,166 @@ export function Menu({
     </div>
   )
 }
-export function Theme() {
+type AppearanceView = {
+  effectiveTheme: string
+  themeSource: string
+  accountTheme: string | null
+  branchTheme: string | null
+  tenantTheme: string | null
+  brandColors: Record<string, string>
+  brandSource: string
+  tenantColors: Record<string, string>
+  branchColors: Record<string, string>
+  accountVersion: number
+  branchVersion: number | null
+  tenantVersion: number
+  logoId: 'monogram' | 'mountain' | 'strength' | null
+  animationMode: typeof animationModes[number]
+}
+type ThemeCache = { effectiveTheme: string; brandColors: Record<string, string>; logoId?: string | null; animationMode?: string }
+const brandProperties: Record<string, string> = {
+  background: '--bg', surface: '--surface', text: '--text', muted: '--muted', accent: '--accent',
+  brand: '--brand', brandInk: '--brand-ink', success: '--ok', warning: '--warning', danger: '--bad', info: '--info',
+}
+function applyBrandColors(colors: Record<string, string>) {
+  for (const [name, property] of Object.entries(brandProperties)) {
+    const value = colors[name]
+    if (/^#[\da-f]{6}$/i.test(value ?? '')) document.documentElement.style.setProperty(property, value!)
+    else document.documentElement.style.removeProperty(property)
+  }
+}
+function applyThemeDocument(theme: string) {
+  document.documentElement.dataset.theme = theme
+}
+function applyBrandLogo(value: string | null | undefined) {
+  document.documentElement.dataset.brandLogo = value === 'mountain' || value === 'strength' ? value : 'monogram'
+  window.dispatchEvent(new Event('gymvoryn-appearance'))
+}
+function validTheme(value: unknown): value is string {
+  return typeof value === 'string' && [...premiumThemes.map((theme) => theme.id), ...appearanceModes].includes(value)
+}
+export function Theme({ session, branch }: { session?: Session; branch?: string }) {
   const [selected, setSelected] = useState(() => document.documentElement.dataset.theme ?? 'dark')
+  const appliedCacheKey = useRef<string | null | undefined>(undefined)
+  const selectedAnimation = useSyncExternalStore(subscribeAnimationMode, getAnimationMode, getAnimationMode)
+  const [appearance, setAppearance] = useState<AppearanceView>()
+  const [brandColors, setBrandColors] = useState<Record<string, string>>({})
+  const [brandTarget, setBrandTarget] = useState<'tenant' | 'branch'>('tenant')
+  const [saveStatus, setSaveStatus] = useState('')
   const [preview, setPreview] = useState<string | null>(null)
-  const apply = (id: string) => {
-    document.documentElement.dataset.theme = id
+  const identity = session?.snapshot().user
+  const cacheKey = identity ? `gymvoryn-appearance-v1:${identity.tenantId ?? 'platform'}:${identity.userId}:${branch ?? 'all'}` : null
+  const remember = useCallback((value: ThemeCache) => {
+    if (!cacheKey) return
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify(value))
+      window.dispatchEvent(new Event('gymvoryn-appearance-cache'))
+    } catch { /* Appearance cache is optional. */ }
+  }, [cacheKey])
+  const refreshAppearance = async () => {
+    if (!session || session.local) return
+    const route = session.platform ? 'appearance' : `gym/appearance${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`
+    const value = await session.appearance<AppearanceView>(route)
+    setAppearance(value)
+    setBrandColors(brandTarget === 'branch' ? value.branchColors : value.tenantColors)
+    setSelected(value.effectiveTheme)
+    applyThemeDocument(value.effectiveTheme)
+    applyBrandColors(value.brandColors)
+    applyBrandLogo(value.logoId)
+    setAnimationMode(value.animationMode)
+    remember({ effectiveTheme: value.effectiveTheme, brandColors: value.brandColors, logoId: value.logoId, animationMode: value.animationMode })
+    return value
+  }
+  useEffect(() => {
+    if (appliedCacheKey.current !== cacheKey) {
+      appliedCacheKey.current = cacheKey
+      applyThemeDocument('system')
+      // Reset account/branch scope before its asynchronous refresh.
+      setSelected('system')
+      applyBrandColors({})
+      applyBrandLogo('monogram')
+      setAnimationMode('Smooth')
+    }
+    if (!session || !cacheKey) return
+    let active = true
+    try {
+      const raw = localStorage.getItem(cacheKey)
+      if (raw) {
+        const cached = JSON.parse(raw) as Partial<ThemeCache>
+        if (validTheme(cached.effectiveTheme)) {
+          applyThemeDocument(cached.effectiveTheme)
+          // Hydrate the cached selection before the asynchronous preference request.
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setSelected(cached.effectiveTheme)
+          applyBrandColors(cached.brandColors ?? {})
+          setBrandColors(cached.brandColors ?? {})
+          applyBrandLogo(cached.logoId)
+          if (animationModes.includes(cached.animationMode as typeof animationModes[number]))
+            setAnimationMode(cached.animationMode as typeof animationModes[number])
+        }
+      }
+    } catch { /* Ignore a damaged or unavailable non-sensitive theme cache. */ }
+    if (!session.local) {
+      const route = session.platform
+        ? 'appearance'
+        : `gym/appearance${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`
+      void session.appearance<AppearanceView>(route).then((value) => {
+        if (!active || !validTheme(value.effectiveTheme)) return
+        setAppearance(value)
+        setBrandColors(brandTarget === 'branch' ? value.branchColors : value.tenantColors)
+        setSelected(value.effectiveTheme)
+        applyThemeDocument(value.effectiveTheme)
+        applyBrandColors(value.brandColors)
+        applyBrandLogo(value.logoId)
+        setAnimationMode(value.animationMode)
+        remember({ effectiveTheme: value.effectiveTheme, brandColors: value.brandColors, logoId: value.logoId, animationMode: value.animationMode })
+      }).catch(() => { if (active) setSaveStatus('Using the last saved appearance on this device.') })
+    }
+    return () => { active = false }
+  }, [session, branch, cacheKey, brandTarget, remember])
+  const apply = async (id: string) => {
+    applyThemeDocument(id)
     setSelected(id)
+    if (!session || !identity || !cacheKey) return
+    if (session.local) {
+      remember({ effectiveTheme: id, brandColors: appearance?.brandColors ?? {}, logoId: appearance?.logoId, animationMode: selectedAnimation })
+      setSaveStatus('This theme is active on this device. Account changes require an online session.')
+      return
+    }
+    setSaveStatus('Saving your account preference…')
+    const route = session.platform ? 'appearance/account' : 'gym/appearance/account'
+    try {
+      const result = await session.appearance<{ version: number }>(route, {
+        themeId: id, animationMode: selectedAnimation, version: appearance?.accountVersion ?? 0,
+      })
+      setAppearance((current) => current ? { ...current, effectiveTheme: id, themeSource: 'account', accountTheme: id,
+        accountVersion: result.version, animationMode: selectedAnimation } : current)
+      applyBrandColors(appearance?.brandColors ?? {})
+      remember({ effectiveTheme: id, brandColors: appearance?.brandColors ?? {}, logoId: appearance?.logoId, animationMode: selectedAnimation })
+      setSaveStatus('Account appearance saved.')
+    } catch {
+      remember({ effectiveTheme: id, brandColors: appearance?.brandColors ?? {}, logoId: appearance?.logoId, animationMode: selectedAnimation })
+      setSaveStatus('This theme is active on this device. Sign in online to save the account preference.')
+    }
+  }
+  const saveAnimationMode = async (mode: typeof animationModes[number]) => {
+    setAnimationMode(mode)
+    const cached = { effectiveTheme: selected, brandColors: appearance?.brandColors ?? {}, logoId: appearance?.logoId, animationMode: mode }
+    remember(cached)
+    if (!session || !identity || session.local) {
+      if (session?.local) setSaveStatus('Animation preference is saved on this device. Account sync requires an online session.')
+      return
+    }
+    const route = session.platform ? 'appearance/account' : 'gym/appearance/account'
+    try {
+      const result = await session.appearance<{ version: number }>(route, {
+        themeId: appearance?.accountTheme ?? null, animationMode: mode, version: appearance?.accountVersion ?? 0,
+      })
+      setAppearance((current) => current ? { ...current, animationMode: mode, accountVersion: result.version } : current)
+      setSaveStatus('Animation preference saved to your account.')
+    } catch {
+      setSaveStatus('Animation preference is active on this device. Account sync requires an online session.')
+    }
   }
   const previewTheme = premiumThemes.find((theme) => theme.id === preview) ??
     premiumThemes.find((theme) => theme.id === selected)
@@ -312,7 +479,13 @@ export function Theme() {
   } as CSSProperties : undefined
   const restorePreview = () => {
     setPreview(null)
-    document.documentElement.dataset.theme = selected
+    applyThemeDocument(selected)
+    applyBrandColors(appearance?.brandColors ?? {})
+  }
+  const showPreview = (id: string) => {
+    setPreview(id)
+    applyThemeDocument(id)
+    applyBrandColors({})
   }
   return (
     <Menu label="Theme" trigger={<Sun size={19} />}>
@@ -326,8 +499,8 @@ export function Theme() {
               className="theme-choice"
               aria-label={theme.name}
               aria-pressed={selected === theme.id}
-              onPointerEnter={() => { setPreview(theme.id); document.documentElement.dataset.theme = theme.id }}
-              onFocus={() => { setPreview(theme.id); document.documentElement.dataset.theme = theme.id }}
+              onPointerEnter={() => showPreview(theme.id)}
+              onFocus={() => showPreview(theme.id)}
               onClick={() => apply(theme.id)}
             >
               <span className="theme-swatches" aria-hidden="true">
@@ -349,12 +522,107 @@ export function Theme() {
             </div>
           </div>
         )}
+        {appearance && <small>Effective source: {appearance.themeSource}. Tenant branding source: {appearance.brandSource}.</small>}
+        {saveStatus && <small role="status">{saveStatus}</small>}
+        {identity && !session?.platform && appearance && (identity.permissions.includes('settings.configure') ||
+            (identity.role === 'GymOwner' && identity.permissions.includes('branches.configure') && branch)) && (
+          <div className="theme-classic" role="group" aria-label="Brand defaults">
+            {identity.role === 'GymOwner' && branch && <label className="brand-color-target">Brand scope
+              <select aria-label="Brand scope" value={brandTarget} onChange={(event) => {
+                const target = event.target.value === 'branch' ? 'branch' : 'tenant'
+                setBrandTarget(target)
+                const colors = target === 'branch' ? appearance.branchColors : appearance.tenantColors
+                setBrandColors(colors)
+                applyBrandColors({ ...appearance.tenantColors, ...colors })
+              }}>
+                <option value="tenant">Gym</option><option value="branch">This branch</option>
+              </select>
+            </label>}
+            {['brand','brandInk','background','surface','text','muted'].map((name) => {
+              const theme = premiumThemes.find((item) => item.id === selected)
+              const fallback = name === 'brandInk' ? theme?.tokens.brandInk :
+                name === 'brand' ? theme?.tokens.brand : name === 'background' ? theme?.tokens.bg :
+                  name === 'surface' ? theme?.tokens.surface : name === 'text' ? theme?.tokens.text : theme?.tokens.muted
+              return <label key={name} className="brand-color-field">{name}
+                <input aria-label={`${name} brand color`} type="color" value={brandColors[name] ?? fallback ?? '#222222'}
+                  onChange={(event) => {
+                    const next = { ...brandColors, [name]: event.target.value.toUpperCase() }
+                    setBrandColors(next)
+                    applyBrandColors(next)
+                  }} />
+              </label>
+            })}
+            {brandTarget === 'tenant' && <label className="brand-color-field">Gym logo mark
+              <select aria-label="Gym logo mark" value={appearance.logoId ?? 'monogram'} onChange={(event) => {
+                const logoId = event.target.value === 'mountain' || event.target.value === 'strength' ? event.target.value : 'monogram'
+                applyBrandLogo(logoId)
+                setAppearance((current) => current ? { ...current, logoId } : current)
+              }}>
+                <option value="monogram">Gymvoryn monogram</option>
+                <option value="mountain">Mountain</option>
+                <option value="strength">Strength</option>
+              </select>
+            </label>}
+            {brandTarget === 'tenant' && identity.permissions.includes('settings.configure') && <Button onClick={() => {
+              void session.appearance<{ version: number }>('gym/appearance/tenant', { themeId: selected, brandColors, logoId: appearance.logoId,
+                version: appearance.tenantVersion }).then((result) => {
+                  setAppearance((current) => current ? { ...current, tenantVersion: result.version, tenantTheme: selected,
+                    tenantColors: brandColors, brandColors: { ...brandColors, ...current.branchColors }, brandSource: 'tenant', logoId: appearance.logoId } : current)
+                  const effectiveColors = { ...brandColors, ...appearance.branchColors }
+                  applyBrandColors(effectiveColors)
+                  applyBrandLogo(appearance.logoId)
+                  remember({ effectiveTheme: selected, brandColors: effectiveColors, logoId: appearance.logoId,
+                    animationMode: appearance.animationMode })
+                  setSaveStatus('Gym default saved.')
+                }).catch(() => setSaveStatus('Could not save the gym default.'))
+            }}>Save gym defaults</Button>}
+            {brandTarget === 'branch' && identity.role === 'GymOwner' && identity.permissions.includes('branches.configure') && branch && <Button onClick={() => {
+              void session.appearance<{ version: number }>(`gym/appearance/branches/${encodeURIComponent(branch)}`, {
+                themeId: selected, brandColors, version: appearance.branchVersion ?? 0,
+              }).then((result) => {
+                const effectiveColors = { ...appearance.tenantColors, ...brandColors }
+                setAppearance((current) => current ? { ...current, branchVersion: result.version, branchTheme: selected,
+                  branchColors: brandColors, brandColors: effectiveColors, brandSource: 'branch' } : current)
+                applyBrandColors(effectiveColors)
+                remember({ effectiveTheme: selected, brandColors: effectiveColors, logoId: appearance.logoId,
+                  animationMode: appearance.animationMode })
+                setSaveStatus('Branch default saved.')
+              }).catch(() => setSaveStatus('Could not save the branch default.'))
+            }}>Save branch defaults</Button>}
+            {brandTarget === 'tenant' && identity.permissions.includes('settings.configure') && <Button onClick={() => {
+              void session.appearance('gym/appearance/tenant', { reset: true, version: appearance.tenantVersion })
+                .then(async () => { await refreshAppearance(); setSaveStatus('Gym appearance reset.') })
+                .catch(() => setSaveStatus('Could not reset the gym appearance.'))
+            }}>Reset gym defaults</Button>}
+            {brandTarget === 'branch' && identity.role === 'GymOwner' && identity.permissions.includes('branches.configure') && branch && <Button onClick={() => {
+              void session.appearance(`gym/appearance/branches/${encodeURIComponent(branch)}`, {
+                reset: true, version: appearance.branchVersion ?? 0,
+              }).then(async () => { await refreshAppearance(); setSaveStatus('Branch appearance reset.') })
+                .catch(() => setSaveStatus('Could not reset the branch appearance.'))
+            }}>Reset branch default</Button>}
+          </div>
+        )}
+        {identity && <Button onClick={() => {
+          const route = session?.platform ? 'appearance/account' : 'gym/appearance/account'
+          void session?.appearance(route, { themeId: null, reset: true, version: appearance?.accountVersion ?? 0 })
+            .then(async () => {
+              await refreshAppearance()
+              setSaveStatus('Account override reset to the effective inherited appearance.')
+            })
+            .catch(() => setSaveStatus('Could not reset the account appearance.'))
+        }}>Reset account to inherited appearance</Button>}
         <small>Classic appearance</small>
         <div className="theme-classic" role="group" aria-label="Classic appearance modes">
           {appearanceModes.map((mode) => {
             const Icon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor
             return <Button key={mode} aria-pressed={selected === mode} onClick={() => apply(mode)}>{<Icon size={16} />}{mode}</Button>
           })}
+        </div>
+        <small>Animation</small>
+        <div className="theme-classic" role="group" aria-label="Animation intensity">
+          {animationModes.map((mode) => (
+            <Button key={mode} aria-pressed={selectedAnimation === mode} onClick={() => void saveAnimationMode(mode)}>{mode}</Button>
+          ))}
         </div>
       </section>
     </Menu>

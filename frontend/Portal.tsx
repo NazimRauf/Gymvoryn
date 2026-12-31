@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react'
 import LoginPage from './Login'
 import { Session, type PortalPath } from './client'
 import { Boundary, Skeleton } from './ui'
+import { getAnimationMode, resolveMotionPolicy, subscribeAnimationMode } from './motion'
 import './portal.css'
 
 const Workspace = lazy(() => import('./Workspace'))
@@ -48,10 +49,22 @@ function Content({ session }: { session: Session }) {
 
 export default function Portal({ path, local }: { path: PortalPath; local: boolean }) {
   const [session] = useState(() => new Session(path, local))
+  const mode = useSyncExternalStore(subscribeAnimationMode, getAnimationMode, getAnimationMode)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setPrefersReducedMotion(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  const motionPolicy = resolveMotionPolicy(mode, prefersReducedMotion)
   return (
     <Boundary reset={session.clear}>
       <QueryClientProvider client={session.query}>
-        <MotionConfig reducedMotion="user">
+        <MotionConfig reducedMotion={motionPolicy.reducedMotion} transition={motionPolicy.transition}>
           <Content session={session} />
         </MotionConfig>
       </QueryClientProvider>

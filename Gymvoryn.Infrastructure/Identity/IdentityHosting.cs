@@ -199,7 +199,9 @@ public static class IdentityHosting
         {
             root.MapMachines();
             PlatformOperationalAnalytics.Map(root);
+            AppearanceApi.MapPlatform(app);
         }
+        else AppearanceApi.Map(app);
         if (platform)
             root.MapPost("/tenants", (GymRegistration input, IdentityService service, CancellationToken ct) =>
                 service.Onboard(input, ct)).RequireAuthorization("tenants.create");

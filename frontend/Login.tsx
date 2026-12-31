@@ -169,7 +169,7 @@ export default function LoginPage({ session, live }: { session: Session; live?: 
           <div className="mobileLogo">
             <Brand />
           </div>
-          <Theme />
+          <Theme session={session} />
         </header>
         <div className="center">
           {local ? (

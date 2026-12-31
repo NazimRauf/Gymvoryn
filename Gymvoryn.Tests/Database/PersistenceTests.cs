@@ -27,7 +27,7 @@ public sealed class PersistenceTests
         using GymContext db = local ? new LocalFactory().CreateDbContext([]) : new CloudFactory().CreateDbContext([]);
         Assert.False(db.Database.HasPendingModelChanges());
         var migrations = db.Database.GetMigrations().ToArray();
-        Assert.Equal(local ? 12 : 19, migrations.Length);
+        Assert.Equal(local ? 12 : 20, migrations.Length);
         Assert.EndsWith(local ? "_IdentityLocal" : "_IdentityCloud", migrations[1]);
         if (!local) Assert.EndsWith("_Onboarding", migrations[2]);
         Assert.EndsWith(local ? "_LocalActivation" : "_Activation", migrations[local ? 2 : 3]);
@@ -48,6 +48,7 @@ public sealed class PersistenceTests
             Assert.EndsWith("CloudScheduledReportExecution", migrations[16]);
             Assert.EndsWith("CloudReportWorkerRole", migrations[17]);
             Assert.EndsWith("CloudBranchTimeZones", migrations[18]);
+            Assert.EndsWith("CloudAppearancePreferences", migrations[19]);
             Assert.DoesNotContain(migrations, x => x.Contains("_Local", StringComparison.Ordinal));
         }
         var sql = db.GetService<IMigrator>().GenerateScript();
@@ -80,6 +81,11 @@ public sealed class PersistenceTests
             Assert.DoesNotContain("GRANT SELECT ON public.\"Accounts\" TO gym_report_worker", sql);
             Assert.Contains("rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb", sql);
             Assert.Contains("GRANT SELECT (\"Id\",\"TenantId\",\"Status\",\"Name\",time_zone_id) ON public.\"Branches\" TO gym_report_worker", sql);
+            Assert.Contains("CREATE TABLE public.appearance_preferences",sql);
+            Assert.Contains("ALTER TABLE public.appearance_preferences FORCE ROW LEVEL SECURITY",sql);
+            Assert.Contains("CREATE TABLE public.platform_appearance_preferences",sql);
+            Assert.Contains("ALTER TABLE public.platform_appearance_preferences FORCE ROW LEVEL SECURITY",sql);
+            Assert.Contains("current_setting('gym.account_id',true)",sql);
         }
         else
         {
@@ -88,8 +94,8 @@ public sealed class PersistenceTests
             Assert.DoesNotContain("public.report_schedules", sql);
             Assert.DoesNotContain("public.report_runs", sql);
         }
-        Assert.Equal(local ? 23 : 32, sql.Split("FORCE ROW LEVEL SECURITY").Length - 1);
-        Assert.Equal(local ? 23 : 32, sql.Split("CREATE POLICY tenant_scope").Length - 1);
+        Assert.Equal(local ? 23 : 34, sql.Split("FORCE ROW LEVEL SECURITY").Length - 1);
+        Assert.Equal(local ? 23 : 33, sql.Split("CREATE POLICY tenant_scope").Length - 1);
         Assert.Contains(local ? "GRANT USAGE ON SCHEMA public TO gym_local_setup;" :
             "GRANT USAGE ON SCHEMA public TO gym_console;", sql);
         Assert.Contains("WITH CHECK", sql);

@@ -2,8 +2,8 @@
 
 ## Current source checkpoint
 
-- Resume source checkpoint 12.15: `38ef1c7` on `main`. Phase 12 remains incomplete; preserve unrelated and private files.
-- Phase: 12 active; partial implementation and partial verification.
+- Resume commit: 2527af4 on main. Prompt 69 is active; current implementation source is pending a local checkpoint.
+- Phase: 13 active by explicit owner authorization. Phase 12 database and inherited release qualification remain open.
 - Preserved unrelated workspace state: `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` modified; private handover/login files remain untracked and unread.
 
 ## Phase 12 checkpoints
@@ -275,3 +275,17 @@ Current run: full solution Release build succeeded with 0 errors and 5 NU1900 Nu
 - Branch-window implementation checkpoint and theme checkpoint hashes are recorded in the Prompt 68 section of `docs/PHASE_12_COMPLETION_REPORT.md` after reviewed commits.
 
 Prompt 68 checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` — `Close branch-local reporting and start theme gallery`. This single source checkpoint contains the Phase 12 branch calendar work and the first authorized Phase 13 theme UI slice; exact verification limits are in `CURRENT_TASK.md` and `PHASE_12_COMPLETION_REPORT.md`.
+
+## Prompt 69 — Phase 13 current source
+
+- Base: 2527af4. Source is pending its reviewed local checkpoint.
+- Appearance: ten themes, classic modes, account > branch > tenant > system theme resolution, cloud tenant/branch/account endpoints, separate platform preference, authorized brand colors, built-in monogram/mountain/strength marks, account animation modes, live preview, and scoped non-secret cache source exist.
+- Animation: Disabled/Minimal/Smooth/Premium and reduced-motion override implemented. Login/menu/dialog/workspace transitions use current motion foundation. Full chart/counter/skeleton/business-confirmation coverage and real-browser low-spec/accessibility qualification remain.
+- Update: signed manifest validator source and test source exist; no current-source xUnit result, production trust anchor, installer integration or rollback.
+- Windows installer: not implemented. Repository has no WXS/ISS or installer project and no candle.exe/light.exe/ISCC.exe on PATH.
+- Gym Web: 39 passed, 0 failed. SuperAdmin: 24 passed, 0 failed.
+- Both React production builds and app ESLint passed; shared frontend ESLint passed.
+- Full solution Release build: 0 errors, 5 NU1900 advisory-feed connectivity warnings.
+- Backend VSTest: one assembly matched, no discovery/results, bounded run interrupted exit 1, 0 cases counted. PostgreSQL was not used.
+- Measured output only: Web main JS 467.23 kB raw / 154.89 kB gzip; SuperAdmin 467.24 kB / 154.89 kB; Vite phases 1.02/1.26s. No runtime startup/memory/API/database performance claim.
+- Preserve Phase 12/PostgreSQL, backup/recovery, accounting, device/vendor/synchronization, offline-access, security, installer and update gates. Continue from the current source and run backend xUnit in normal Developer PowerShell using CURRENT_TASK.md instructions.

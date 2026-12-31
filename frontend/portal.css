@@ -24,6 +24,17 @@
 :root {
   --info: #7fb4ff;
 }
+:root[data-motion-mode='disabled'] { --speed: 0s; }
+:root[data-motion-mode='minimal'] { --speed: 0.08s; }
+:root[data-motion-mode='smooth'] { --speed: 0.18s; }
+:root[data-motion-mode='premium'] { --speed: 0.3s; }
+:root[data-motion-mode='disabled'] *,
+:root[data-motion-mode='disabled'] *::before,
+:root[data-motion-mode='disabled'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
 :root[data-theme='light'] {
   color-scheme: light;
   --bg: #f5f7fa;

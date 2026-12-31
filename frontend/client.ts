@@ -218,6 +218,15 @@ export class Session {
     if (!this.ticket) throw new ApiError(401)
     return this.send<T>(this.path.slice(0, -4) + resource, data, this.ticket.accessToken, signal)
   }
+  async appearance<T>(resource: string, data?: unknown, signal?: AbortSignal) {
+    if (!(resource === 'appearance' || resource === 'appearance/account' ||
+      /^gym\/appearance(?:\?branch=[a-f\d-]{36})?$/i.test(resource) ||
+      resource === 'gym/appearance/account' || resource === 'gym/appearance/tenant' ||
+      /^gym\/appearance\/branches\/[a-f\d-]{36}$/i.test(resource))) throw new ApiError(400)
+    await this.renew
+    if (!this.ticket) throw new ApiError(401)
+    return this.send<T>(this.path.slice(0, -4) + resource, data, this.ticket.accessToken, signal)
+  }
   async organizationBlob(resource: string) {
     if (!/^(gym|tenants|billing|licenses)([/?]|$)/.test(resource) || resource.includes('..'))
       throw new ApiError(400)

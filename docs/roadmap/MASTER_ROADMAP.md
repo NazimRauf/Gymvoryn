@@ -6,8 +6,8 @@ Product: **GYMVORYN — Power Your Fitness Business.**
 
 - Phases 1–10G: prior work exists; hardware, offline and database qualification blockers remain in `docs/RELEASE_BLOCKERS.md`.
 - Phase 11: backup/recovery software foundation has partial verification; real PostgreSQL backup/restore and recovery qualification remain open.
-- **Phase 12: Advanced reporting and business analytics — active, incomplete, partial verification.** Continue from `docs/roadmap/CURRENT_TASK.md`; requirements are in `docs/roadmap/PHASE_12_REQUIREMENTS.md`.
-- Phase 13: not started. Theme, account personalization and animation acceptance requirements are preserved in `docs/roadmap/THEME_AND_ANIMATION_REQUIREMENTS.md` and await explicit authorization.
+- **Phase 12: Advanced reporting and business analytics — source closeout in progress; external database and release qualification remain open.** Requirements/evidence are in `docs/roadmap/PHASE_12_REQUIREMENTS.md` and `docs/PHASE_12_COMPLETION_REPORT.md`.
+- **Phase 13: authorized and active.** Appearance source now has cloud persistence, theme and brand selection, built-in logo marks, account/platform animation modes, reduced-motion handling and frontend coverage. Windows installer and integrated updater are not implemented. See `docs/roadmap/PHASE_13_REQUIREMENTS.md` and `docs/PHASE_13_IMPLEMENTATION_REPORT.md`.
 - Phase 14 onward: no implementation authorization recorded here.
 
 ## Cross-phase commercial release requirements

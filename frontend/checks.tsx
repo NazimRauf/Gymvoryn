@@ -17,6 +17,8 @@ import {Commercial} from './Billing'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Session, type PortalPath } from './client'
 import { hasReadableThemeText, premiumThemes } from './theme'
+import { animationModes, resolveMotionPolicy, setAnimationMode } from './motion'
+import { Brand, Theme } from './ui'
 
 export function portalTests(path: PortalPath) {
   const platform = path.includes('platform')
@@ -26,6 +28,71 @@ export function portalTests(path: PortalPath) {
       'Cyber Neon', 'Arctic White', 'Luxury Rose', 'Titanium Gray', 'Sunset Orange',
     ])
     for (const theme of premiumThemes) expect(hasReadableThemeText(theme), theme.name).toBe(true)
+  })
+  it('uses bounded animation modes and lets reduced motion override Premium', () => {
+    expect(animationModes).toEqual(['Disabled', 'Minimal', 'Smooth', 'Premium'])
+    expect(resolveMotionPolicy('Disabled', false)).toEqual({ reducedMotion: 'always', transition: { duration: 0 } })
+    expect(resolveMotionPolicy('Minimal', false).transition.duration).toBeLessThan(resolveMotionPolicy('Smooth', false).transition.duration)
+    expect(resolveMotionPolicy('Premium', false).transition.duration).toBeGreaterThan(resolveMotionPolicy('Smooth', false).transition.duration)
+    expect(resolveMotionPolicy('Premium', true)).toEqual({ reducedMotion: 'always', transition: { duration: 0 } })
+  })
+  it('loads and persists account appearance through the authorized realm while caching only appearance values', async () => {
+    const identity = { userId: crypto.randomUUID(), tenantId: platform ? null : crypto.randomUUID(), role: platform ? 'SupportOperator' : 'Trainer',
+      name: 'Synthetic operator', permissions: ['dashboard.view'], branches: [], installationId: null }
+    const appearance = vi.fn(async (_resource: string, data?: unknown) => data ? { version: 1 } : ({
+      effectiveTheme: 'midnight-gold', themeSource: 'tenant', accountTheme: null, branchTheme: null, tenantTheme: 'midnight-gold',
+      brandColors: {}, brandSource: 'system', tenantColors: {}, branchColors: {}, accountVersion: 0, branchVersion: null,
+      tenantVersion: 1, logoId: 'monogram', animationMode: 'Smooth',
+    }))
+    const session = { local: false, platform, appearance, snapshot: () => ({ user: identity }) } as unknown as Session
+    const key = `gymvoryn-appearance-v1:${identity.tenantId ?? 'platform'}:${identity.userId}:${platform ? 'all' : 'branch-id'}`
+    render(<><Brand/><Theme session={session} branch={platform ? undefined : 'branch-id'}/></>)
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('midnight-gold'))
+    expect(document.documentElement.dataset.brandLogo).toBe('monogram')
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ocean Blue' }))
+    await waitFor(() => expect(appearance).toHaveBeenCalledWith(platform ? 'appearance/account' : 'gym/appearance/account',
+      { themeId: 'ocean-blue', animationMode: 'Smooth', version: 0 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Premium' }))
+    await waitFor(() => expect(appearance).toHaveBeenCalledWith(platform ? 'appearance/account' : 'gym/appearance/account',
+      { themeId: 'ocean-blue', animationMode: 'Premium', version: 1 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Premium' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(document.documentElement.dataset.theme).toBe('ocean-blue')
+    const cached = JSON.parse(localStorage.getItem(key) ?? '{}')
+    expect(cached.effectiveTheme).toBe('ocean-blue')
+    expect(cached.logoId).toBe('monogram')
+    expect(cached.animationMode).toBe('Premium')
+    expect(JSON.stringify(cached)).not.toContain('accessToken')
+    localStorage.removeItem(key)
+  })
+  it('uses account-scoped cached appearance while offline without sending a request', async () => {
+    const identity = { userId: crypto.randomUUID(), tenantId: crypto.randomUUID(), role: 'Trainer',
+      name: 'Synthetic operator', permissions: [], branches: [], installationId: null }
+    const key = `gymvoryn-appearance-v1:${identity.tenantId}:${identity.userId}:branch-id`
+    localStorage.setItem(key, JSON.stringify({ effectiveTheme: 'emerald-fitness', brandColors: { brand: '#118844' }, logoId: 'strength', animationMode: 'Minimal' }))
+    const appearance = vi.fn()
+    const session = { local: true, platform: false, appearance, snapshot: () => ({ user: identity }) } as unknown as Session
+    render(<><Brand/><Theme session={session} branch="branch-id"/></>)
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }))
+    expect(await screen.findByRole('button', { name: 'Emerald Fitness' })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement.dataset.brandLogo).toBe('strength')
+    expect(screen.getByRole('button', { name: 'Minimal' })).toHaveAttribute('aria-pressed', 'true')
+    expect(appearance).not.toHaveBeenCalled()
+    localStorage.removeItem(key)
+  })
+  it('clears a previous tenant appearance before loading an account with no cached record', async () => {
+    const identity = { userId: crypto.randomUUID(), tenantId: crypto.randomUUID(), role: 'Trainer',
+      name: 'Synthetic operator', permissions: [], branches: [], installationId: null }
+    const session = { local: true, platform: false, appearance: vi.fn(), snapshot: () => ({ user: identity }) } as unknown as Session
+    document.documentElement.dataset.theme = 'sunset-orange'
+    document.documentElement.dataset.brandLogo = 'strength'
+    document.documentElement.style.setProperty('--brand', '#FF5500')
+    render(<Theme session={session} branch="branch-id" />)
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('system'))
+    expect(document.documentElement.dataset.brandLogo).toBe('monogram')
+    expect(document.documentElement.style.getPropertyValue('--brand')).toBe('')
   })
   if (!platform) it('requests enrollment only for an existing mapping and never submits a PIN', async () => {
     const organization=vi.fn(async (route:string,body?:unknown) => {
@@ -449,6 +516,9 @@ export function portalTests(path: PortalPath) {
   })
   afterEach(() => {
     cleanup()
+    localStorage.clear()
+    sessionStorage.clear()
+    setAnimationMode('Smooth')
     axios.defaults.adapter = old
     vi.useRealTimers()
     vi.unstubAllGlobals()
@@ -599,6 +669,9 @@ export function portalTests(path: PortalPath) {
     click('Theme')
     click('system')
     expect(document.documentElement.dataset.theme).toBe('system')
+    click('Theme')
+    click('Disabled')
+    expect(document.documentElement.dataset.motionMode).toBe('disabled')
   })
   it('does not persist tokens and clears private cache on logout', async () => {
     const api = new Session(path, false)

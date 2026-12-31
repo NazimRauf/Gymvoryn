@@ -743,7 +743,7 @@ export default function Workspace({
               ))}
             </Select>
           )}
-          <Theme />
+          <Theme session={session} branch={selected} />
           <Menu
             label="Notifications"
             trigger={
