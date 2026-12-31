@@ -20,6 +20,7 @@ internal static partial class MemberApi
         decimal? OtherIncome,decimal? OperatingExpenses,decimal? ManagementOperatingResult);
     private static void MapReports(WebApplication app)
     {
+        MapSavedReportPreferences(app);
         app.MapGet("/api/v1/gym/reports", (Guid branch,DateOnly? from,DateOnly? to,string currency,bool? export,string? format,
             IdentityStore store,RequestIdentity user,TimeProvider clock,CancellationToken ct)=>
             Run<IResult>(store,user,clock,false,async(w,p,allowed)=>

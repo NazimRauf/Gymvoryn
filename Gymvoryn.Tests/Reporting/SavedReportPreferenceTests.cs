@@ -1,0 +1,85 @@
+using System.Text.Json;
+using Gymvoryn.Infrastructure.Identity;
+
+namespace Gymvoryn.Tests.Reporting;
+
+public sealed class SavedReportPreferenceTests
+{
+    private static SavedReportCommand Input(string range = "custom", DateOnly? from = null, DateOnly? to = null,
+        string comparison = "previous-equivalent") =>
+        new(" Monthly Finance ", "business", [Guid.NewGuid()], range, from, to, comparison,
+            "PKR", "xlsx", JsonDocument.Parse("{}" ).RootElement.Clone());
+
+    [Fact]
+    public void ValidPreferenceNormalizesNameAndBranchOrder()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var value = SavedReportRules.Validate(Input() with
+        {
+            Branches = [second, first],
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 1, 31)
+        });
+
+        Assert.Equal("Monthly Finance", value.Name);
+        Assert.Equal(new[] { first, second }.Order().ToArray(), value.Branches);
+        Assert.Equal("previous-equivalent", value.Comparison);
+    }
+
+    [Fact]
+    public void PreferenceRejectsDuplicateBranchesAndOversizedParameters()
+    {
+        var branch = Guid.NewGuid();
+        Assert.Throws<InvalidInput>(() => SavedReportRules.Validate(Input() with
+        {
+            Branches = [branch, branch],
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 1, 31)
+        }));
+
+        var oversized = JsonDocument.Parse("{\"value\":\"" + new string('x', 17_000) + "\"}").RootElement.Clone();
+        Assert.Throws<InvalidInput>(() => SavedReportRules.Validate(Input() with
+        {
+            Parameters = oversized,
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 1, 31)
+        }));
+    }
+
+    [Fact]
+    public void DateRangesResolveCalendarBoundariesAndLeapYear()
+    {
+        var today = new DateOnly(2028, 3, 1);
+        Assert.Equal((new DateOnly(2028, 2, 1), new DateOnly(2028, 2, 29)),
+            SavedReportRules.Resolve("last-month", today, null, null));
+        Assert.Equal((new DateOnly(2028, 2, 1), today),
+            SavedReportRules.Resolve("last-30-days", today, null, null));
+        Assert.Equal((new DateOnly(2028, 2, 28), new DateOnly(2028, 3, 5)),
+            SavedReportRules.Resolve("custom", today, new DateOnly(2028, 2, 28), new DateOnly(2028, 3, 5)));
+    }
+
+    [Fact]
+    public void ScheduleUsesTimezoneAndClampsMonthlyDay()
+    {
+        var monthly = new SavedReportScheduleCommand("monthly", new TimeOnly(9, 30), "UTC",
+            null, 31, true);
+        Assert.Equal(new DateTimeOffset(2028, 2, 29, 9, 30, 0, TimeSpan.Zero),
+            SavedReportScheduleRules.Next(monthly, new DateTimeOffset(2028, 2, 1, 0, 0, 0, TimeSpan.Zero)));
+
+        var weekly = new SavedReportScheduleCommand("weekly", new TimeOnly(9, 0), "Asia/Karachi",
+            1, null, true);
+        Assert.Equal(new DateTimeOffset(2026, 12, 28, 4, 0, 0, TimeSpan.Zero),
+            SavedReportScheduleRules.Next(weekly, new DateTimeOffset(2026, 12, 27, 0, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void ScheduleRejectsInvalidCadenceTimezoneAndAttempts()
+    {
+        var valid = new SavedReportScheduleCommand("daily", new TimeOnly(9, 0), "UTC", null, null, true);
+        Assert.Throws<InvalidInput>(() => SavedReportScheduleRules.Validate(valid with { Cadence = "hourly" }));
+        Assert.Throws<InvalidInput>(() => SavedReportScheduleRules.Validate(valid with { TimeZone = "No/Such_Zone" }));
+        Assert.Throws<InvalidInput>(() => SavedReportScheduleRules.Validate(valid with { MaxAttempts = 6 }));
+        Assert.Throws<InvalidInput>(() => SavedReportScheduleRules.Validate(valid with { Weekday = 1 }));
+    }
+}

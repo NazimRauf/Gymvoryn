@@ -171,6 +171,25 @@ export function portalTests(path: PortalPath) {
     expect(screen.getByRole('button',{name:'Export XLSX'})).toBeVisible()
     expect(organization).toHaveBeenCalledWith(expect.stringContaining('gym/reports?branch=branch&currency=PKR'),undefined,expect.anything())
   })
+  if (!platform) it('creates account-scoped saved report preferences without storing report data',async()=>{
+    const organization=vi.fn(async (route:string,data?:unknown) => {
+      if(route==='gym/reports/saved')return {total:0,items:[]}
+      if(route.startsWith('gym/reports?branch='))return {from:'2026-12-01',to:'2026-12-30',currency:'PKR',
+        members:null,attendance:null,memberships:null,finance:null,daily:[]}
+      return {id:'saved-1',version:1}
+    })
+    render(<QueryClientProvider client={new QueryClient()}><BusinessReports
+      session={{organization} as unknown as Session} branch="branch" locale="en-PK" permissions={['reports.view']}/></QueryClientProvider>)
+    await screen.findByText('Daily activity')
+    fireEvent.change(screen.getByLabelText('Saved report name'),{target:{value:'Month close'}})
+    fireEvent.change(screen.getByLabelText('Preferred date range'),{target:{value:'last-month'}})
+    fireEvent.change(screen.getByLabelText('Comparison preference'),{target:{value:'previous-year'}})
+    fireEvent.click(screen.getByRole('button',{name:'Save current report'}))
+    await waitFor(()=>expect(organization).toHaveBeenCalledWith('gym/reports/saved',expect.objectContaining({
+      name:'Month close',type:'business',branches:['branch'],dateRange:'last-month',comparison:'previous-year',
+      currency:'PKR',format:'xlsx',parameters:{},version:0})))
+    expect(JSON.stringify(organization.mock.calls)).not.toContain('memberName')
+  })
   if (!platform) it('withholds financial report metrics without finance.reports',async()=>{
     const organization=vi.fn(async ()=>({from:'2026-12-01',to:'2026-12-01',currency:'PKR',
       members:null,attendance:null,
