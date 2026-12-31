@@ -80,7 +80,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
       `gym/reports/saved/${selectedSaved!.id}/schedule`,undefined,signal)})
   const runs=useQuery({queryKey:['saved-business-report-runs',selectedSaved?.id],retry:false,
     enabled:!!selectedSaved && !session.local && permissions.includes('reports.view'),
-    queryFn:({signal})=>session.organization<{total:number;items:ReportRun[]}>(
+    queryFn:({signal})=>session.organization<{page:number;pageSize:number;hasMore:boolean;items:ReportRun[]}>(
       `gym/reports/saved/${selectedSaved!.id}/runs`,undefined,signal)})
   useEffect(()=>{
     const value=schedule.data?.schedule

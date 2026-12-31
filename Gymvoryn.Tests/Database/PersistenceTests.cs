@@ -68,6 +68,7 @@ public sealed class PersistenceTests
             Assert.Contains("GRANT SELECT,INSERT,UPDATE ON public.report_schedules TO gym_cloud;", sql);
             Assert.Contains("GRANT SELECT,INSERT,UPDATE ON public.report_runs TO gym_cloud;", sql);
             Assert.Contains("CREATE INDEX report_runs_retry_due", sql);
+            Assert.Contains("CREATE INDEX report_runs_report_owner", sql);
             Assert.Contains("protected_content bytea", sql);
             Assert.Contains("parameters jsonb NOT NULL DEFAULT '{}'::jsonb", sql);
             Assert.Contains("UNIQUE(tenant,schedule_id,due_at)", sql);

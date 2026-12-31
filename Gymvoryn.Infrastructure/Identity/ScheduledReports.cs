@@ -509,11 +509,6 @@ internal static partial class MemberApi
         {
             if(!p.Permissions.Contains("reports.view")||id==Guid.Empty||page is <1 or >10000) throw new AccessDenied();
             var offset=((page??1)-1)*50;
-            var total=await w.Db.Database.SqlQuery<int>($"""
-                SELECT count(*)::int AS "Value" FROM public.report_runs WHERE tenant={w.Scope} AND report_id={id}
-                  AND account={p.UserId} AND branch=ANY({allowed})
-                  AND (NOT contains_financial_data OR {p.Permissions.Contains("finance.reports")})
-                """).SingleAsync(ct);
             var rows=await w.Db.Database.SqlQuery<ReportRunView>($"""
                 SELECT id AS "Id",schedule_id AS "Schedule",report_id AS "Report",account AS "Account",
                   branch AS "Branch",due_at AS "DueAt",state AS "State",from_day AS "From",to_day AS "To",
@@ -522,9 +517,9 @@ internal static partial class MemberApi
                   expires_at AS "ExpiresAt",contains_financial_data AS "ContainsFinancialData"
                 FROM public.report_runs WHERE tenant={w.Scope} AND report_id={id} AND account={p.UserId}
                   AND branch=ANY({allowed}) AND (NOT contains_financial_data OR {p.Permissions.Contains("finance.reports")})
-                  ORDER BY created_at DESC,id LIMIT 50 OFFSET {offset}
+                  ORDER BY created_at DESC,id LIMIT 51 OFFSET {offset}
                 """).ToArrayAsync(ct);
-            return new {total,page=page??1,pageSize=50,items=rows};
+            return new {page=page??1,pageSize=50,hasMore=rows.Length>50,items=rows.Take(50).ToArray()};
         },ct,"reports"));
 
         app.MapGet(root+"/runs/{run:guid}/download",(Guid run,IdentityStore store,RequestIdentity user,

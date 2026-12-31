@@ -50,6 +50,7 @@ public sealed class CloudScheduledReportExecution : Migration
           WHERE state='running';
         CREATE INDEX report_runs_expiry_due ON public.report_runs(expires_at)
           WHERE state='completed';
+        CREATE INDEX report_runs_report_owner ON public.report_runs(tenant,report_id,account,created_at DESC,id);
 
         REVOKE ALL ON public.report_runs FROM PUBLIC,gym_cloud,gym_console,gym_platform;
         GRANT SELECT,INSERT,UPDATE ON public.report_runs TO gym_cloud;

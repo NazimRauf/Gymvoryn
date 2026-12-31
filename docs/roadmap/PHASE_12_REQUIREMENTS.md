@@ -298,3 +298,5 @@ Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tr
 - **Partially implemented / deferred:** shared `gym_cloud` runtime role is used for worker tenant-scoped operations; a separately provisioned worker-only role and grants are not available. Data Protection key-ring persistence across deployment hosts is not configured. XLSX/PDF synchronous rendering cannot be interrupted mid-render. Multi-branch schedules remain disabled by the existing execution contract. No external email/SMS/WhatsApp provider.
 
 Checkpoint status: `fbd5c9c` committed the worker/run-history increment. Frontend verified; backend source compiled; backend xUnit and all database-backed requirements remain deferred as stated above.
+
+Run-history query status: implemented bounded 50-row pagination (51-row lookahead) and a tenant/report/account/time index. Unit/database execution is still deferred; compilation and frontend tests/build/lint passed.

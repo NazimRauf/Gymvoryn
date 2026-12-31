@@ -186,3 +186,5 @@ Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tr
 - Deferred: PostgreSQL migration, forced RLS, atomic claim concurrency, worker restart and artifact/download database tests; the sandbox backend xUnit command matched DLL but executed 0 cases. Data Protection key-ring persistence, a dedicated worker role and cancellable rendering remain deployment/security gates. See CURRENT_TASK and RELEASE_BLOCKERS.
 
 Checkpoint `fbd5c9c` is committed. It includes hosted worker, report-run migration/API/UI, retry tests and verification notes. No backend xUnit or PostgreSQL run is claimed. Existing unrelated/private files remain outside.
+
+Follow-up source increment: bounded run history to 51 rows per page, added the report-owner index, and kept schedule writes gated by `reports.export`. Verification: test-project build succeeded; Gym Web 33/33, production build and lint succeeded. xUnit still did not execute.

@@ -130,3 +130,5 @@ Local Phase 12 checkpoints: fef6d48 PDF backend and 88389a8 PDF UI. Neither remo
 - PDF `PdfCheck.exe` 0xe0434352 origin is unresolved. A previous temporary harness threw `TypeLoadException` due to a reflection target mismatch and later direct PDF creation/reopen succeeded; no matching Application event was present. This does not prove the owner's executable crash is fixed.
 
 Checkpoint `fbd5c9c` adds implementation source but does not close any database, xUnit, worker identity, Data Protection key custody, or recovery blockers listed above.
+
+Run-history pagination/index hardening is source-implemented but must be verified against PostgreSQL and fresh xUnit. It does not close worker/RLS/authorization/performance blockers.

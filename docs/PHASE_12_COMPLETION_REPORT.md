@@ -267,3 +267,5 @@ Focused backend xUnit did not execute cases. VSTest matched the test DLL; diagno
 Still unverified: cloud migration and forced RLS execution; concurrent claims, leases, retries, service restart, cancellation, actual artifacts and downloads; cross-tenant/branch/permission denial; key-ring persistence across hosts; dedicated least-privilege worker role; synchronous render cancellation; desktop PDF reader issue; all inherited PostgreSQL, accounting, backup, hardware, device synchronization, offline and Phase 13 blockers. No commercial readiness claim.
 
 Checkpoint `fbd5c9c` contains the Prompt 62 scheduled report source. The working tree still preserves prior unrelated/private files outside this commit.
+
+A follow-up hardening increment bounds generated-run history reads with 50-row pages and a 51-row lookahead, backed by a report-owner index. Schedule write actions now require export permission at the API and UI. Source compiles and Gym Web tests/build/lint pass; no backend xUnit cases ran.

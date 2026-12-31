@@ -199,7 +199,7 @@ export function portalTests(path: PortalPath) {
       if(route==='gym/reports/saved')return {total:1,items:[report]}
       if(route.startsWith('gym/reports?branch='))return {from:'2026-12-01',to:'2026-12-30',currency:'PKR',members:null,attendance:null,memberships:null,finance:null,daily:[]}
       if(route.endsWith('/schedule'))return {schedule:null,automaticDelivery:false,execution:'hosted-worker'}
-      if(route.endsWith('/runs'))return {total:0,items:[]}
+      if(route.endsWith('/runs'))return {page:1,pageSize:50,hasMore:false,items:[]}
       if(body)return {id:'schedule-1',version:1,next:'2027-01-04T04:00:00Z'}
       return {}
     })
