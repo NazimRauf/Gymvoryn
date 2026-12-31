@@ -1,26 +1,26 @@
-# Theme, account personalization and animation requirements
+﻿# Theme, account personalization and animation requirements
 
-**Acceptance phase:** Phase 13. The owner added this requirement after Phase 12 began and explicitly deferred implementation until Phase 13 is authorized. This document preserves acceptance scope; it does not imply that any requirement below is implemented or verified.
+**Acceptance phase:** Phase 13. Prompt 68 explicitly authorized Phase 13 after Phase 12 source closeout. The initial theme-gallery slice is now in source; this checklist remains the acceptance baseline.
 
-**Current status:** Deferred. No Phase 13 implementation is authorized by this document. Preserve existing light/dark behavior and existing animation foundations while Phase 12 continues.
+**Current status:** Premium theme selection and preview are implemented in the shared frontend and covered by current Web/SuperAdmin tests. User/account/database persistence, tenant/branch branding and animation settings remain unimplemented.
 
 ## 1. Premium theme gallery
 
 Provide at least these ten selectable professional themes:
 
-- [ ] Midnight Gold
-- [ ] Ocean Blue
-- [ ] Emerald Fitness
-- [ ] Crimson Power
-- [ ] Royal Purple
-- [ ] Cyber Neon
-- [ ] Arctic White
-- [ ] Luxury Rose
-- [ ] Titanium Gray
-- [ ] Sunset Orange
+- [x] Midnight Gold
+- [x] Ocean Blue
+- [x] Emerald Fitness
+- [x] Crimson Power
+- [x] Royal Purple
+- [x] Cyber Neon
+- [x] Arctic White
+- [x] Luxury Rose
+- [x] Titanium Gray
+- [x] Sunset Orange
 
-- [ ] Preserve existing light and dark modes.
-- [ ] Use reusable semantic design tokens instead of page-specific hardcoded palettes.
+- [x] Preserve existing light and dark modes; retain the classic system mode.
+- [x] Use reusable semantic design tokens instead of page-specific hardcoded palettes.
 - [ ] Apply tokens consistently to every page, chart, table, form, dialog, navigation surface and dashboard.
 - [ ] Verify readable, accessible foreground/background contrast for every theme and state.
 
@@ -87,3 +87,9 @@ Provide at least these ten selectable professional themes:
 - **Phase 12:** No appearance implementation is implied. Continue Phase 12 reporting work; do not start Phase 13.
 - **Phase 13:** The complete checklist above is required before the appearance scope can be considered complete.
 - **Release blocker:** Multi-tenant premium themes, durable account preferences, tenant/branch branding, appearance settings, and accessible configurable animations remain unimplemented and unverified until source implementation and the applicable tests pass.
+
+## Prompt 68 implementation status update
+
+Prompt 68 authorizes Phase 13 after Phase 12 source closeout; this supersedes the original â€œdeferred/no authorizationâ€ phrasing above. The frontend first slice now contains the ten named selectable themes and preserves classic light/dark/system modes. Shared semantic tokens and theme palettes are covered by frontend tests; the contrast helper checks text, muted text and accent against the three primary surfaces and brand ink/accent. A preview is marked as sample-only and does not claim live business figures. Existing CSS reduced-motion support is retained.
+
+Still unimplemented: backend/database-backed account persistence, tenant default, branch override, gym logo and colors, preference precedence and offline synchronization. No user preference persistence or tenant isolation can be claimed. Animation setting modes and complete page/operation animation coverage are not implemented. Installer, secure update and rollback support remain absent. Full responsive/accessibility/low-spec production qualification is outstanding.

@@ -20,15 +20,16 @@ using PdfSharp.Pdf.IO;
 namespace Gymvoryn.Infrastructure.Identity;
 
 internal sealed record ScheduledReportJob(Guid Tenant, Guid Run, Guid Schedule, Guid Report, Guid Account,
-    Guid[] Branches, Guid Branch, DateTimeOffset DueAt, int ScheduleVersion, int ReportVersion, DateOnly From, DateOnly To, string Currency,
+    Guid[] Branches,BranchReportingWindow[] BranchWindows,Guid Branch,DateTimeOffset DueAt,
+    int ScheduleVersion,int ReportVersion,DateOnly From,DateOnly To,string DateRange,string Currency,
     string Format, string Comparison, int Attempts, Guid Lease);
 internal sealed record DueSchedule(Guid Id, Guid Report, Guid Account, DateTimeOffset DueAt, int Version,
     int ReportVersion,string Cadence, TimeOnly LocalTime, string TimeZone, int? Weekday, int? MonthDay,
     Guid[] Branches, string DateRange, DateOnly? From, DateOnly? To, string Currency, string Format,
     string Comparison, string Parameters);
 internal sealed record RetryReport(Guid Id, Guid Schedule, Guid Report, Guid Account, Guid[] Branches, Guid Branch,
-    DateTimeOffset DueAt, int ScheduleVersion,int ReportVersion,DateOnly From, DateOnly To, string Currency,
-    string Format, string Comparison, int Attempts);
+    DateTimeOffset DueAt, int ScheduleVersion,int ReportVersion,DateOnly From, DateOnly To,string Parameters,
+    string Currency,string Format,string Comparison,int Attempts);
 internal sealed record GeneratedScheduledReport(byte[] Bytes, string ContentType, string FileName, bool ContainsFinancialData);
 internal sealed record ReportRunView(Guid Id, Guid Schedule, Guid Report, Guid Account, Guid Branch,
     DateTimeOffset DueAt, string State, DateOnly From, DateOnly To, string Currency, string Format,
@@ -161,7 +162,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                 SELECT id AS "Id",schedule_id AS "Schedule",report_id AS "Report",account AS "Account",
                     branch AS "Branch",coalesce((SELECT array_agg(v::uuid ORDER BY v::uuid) FROM jsonb_array_elements_text(parameters->'branches') AS b(v)),ARRAY[branch]::uuid[]) AS "Branches",
                     due_at AS "DueAt",schedule_version AS "ScheduleVersion",coalesce((parameters->>'reportVersion')::int,0) AS "ReportVersion",from_day AS "From",
-                    to_day AS "To",currency AS "Currency",output_format AS "Format",
+                    to_day AS "To",parameters::text AS "Parameters",currency AS "Currency",output_format AS "Format",
                     coalesce(parameters->>'comparison','none') AS "Comparison",attempts AS "Attempts"
                 FROM public.report_runs WHERE tenant={tenant} AND state='retry_wait' AND next_attempt_at<={now}
                 ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -180,8 +181,10 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                         updated_at=clock_timestamp()
                     WHERE tenant={tenant} AND id={retry.Schedule}
                     """, w.Ct);
-                return new(tenant,retry.Id,retry.Schedule,retry.Report,retry.Account,retry.Branches,retry.Branch,retry.DueAt,
-                    retry.ScheduleVersion,retry.ReportVersion,retry.From,retry.To,retry.Currency,retry.Format,retry.Comparison,retry.Attempts+1,lease);
+                var retryWindows=ReadBranchWindowSnapshot(retry.Parameters,retry.Branches,retry.From,retry.To,retry.Comparison);
+                return new(tenant,retry.Id,retry.Schedule,retry.Report,retry.Account,retry.Branches,retryWindows,retry.Branch,retry.DueAt,
+                    retry.ScheduleVersion,retry.ReportVersion,retry.From,retry.To,
+                    ReadDateRange(retry.Parameters),retry.Currency,retry.Format,retry.Comparison,retry.Attempts+1,lease);
             }
 
             var due = await w.Db.Database.SqlQuery<DueSchedule>($"""
@@ -201,12 +204,26 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                 throw new InvalidDataException("Saved report branch scope is invalid.");
             if (!ScheduledReportFormatRules.IsSupported(due.Format))
                 throw new InvalidDataException("Unsupported stored report format.");
-            var zone = TimeZoneInfo.FindSystemTimeZoneById(due.TimeZone);
-            var rangeToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-            var range = SavedReportRules.Resolve(due.DateRange, rangeToday, due.From, due.To);
+            var tenantZoneId=await w.Db.Database.SqlQuery<string>($"""
+                SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants" WHERE "Id"={tenant}
+                """).SingleAsync(w.Ct);
+            var branchZones=await w.Db.Database.SqlQuery<ReportBranchTimeZone>($"""
+                SELECT "Id" AS "Branch",time_zone_id AS "TimeZoneId" FROM public."Branches"
+                WHERE "TenantId"={tenant} AND "Id"=ANY({due.Branches}) AND "Status"=1
+                """).ToArrayAsync(w.Ct);
+            if(branchZones.Length!=due.Branches.Length) throw new ReportExecutionRejected("branch_scope_unavailable");
+            Func<DateOnly,(DateOnly From,DateOnly To)>? resolveSavedRange=due.DateRange is "custom"
+                ? null : today=>SavedReportRules.Resolve(due.DateRange,today,null,null);
+            var branchWindows=BranchReportingWindowBuilder.Build(branchZones,tenantZoneId,due.From,due.To,
+                now,due.Comparison,resolveSavedRange).ToArray();
+            var range=new AnalyticsRange(branchWindows.Min(x=>x.Current.From),branchWindows.Max(x=>x.Current.To));
             var runId = Guid.NewGuid();
             var leaseToken = Guid.NewGuid();
-            var runParameters=JsonSerializer.Serialize(new { comparison=due.Comparison, branches=due.Branches, reportVersion=due.ReportVersion });
+            var runParameters=JsonSerializer.Serialize(new
+            {
+                comparison=due.Comparison,branches=due.Branches,reportVersion=due.ReportVersion,dateRange=due.DateRange,
+                branchWindows
+            },JsonSerializerOptions.Web);
             // Coalesce missed occurrences after an outage into one catch-up run, then resume from now.
             var next = SavedReportScheduleRules.Next(new(due.Cadence,due.LocalTime,due.TimeZone,due.Weekday,due.MonthDay,true),now);
             await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -222,9 +239,33 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                 WHERE tenant={tenant} AND id={due.Id} AND version={due.Version} AND enabled AND deleted_at IS NULL
                 """, w.Ct);
             if (advanced != 1) throw new DbUpdateConcurrencyException();
-            return new(tenant,runId,due.Id,due.Report,due.Account,due.Branches,due.Branches[0],due.DueAt,due.Version,due.ReportVersion,
-                range.From,range.To,due.Currency,due.Format,due.Comparison,1,leaseToken);
+            return new(tenant,runId,due.Id,due.Report,due.Account,due.Branches,branchWindows,due.Branches[0],due.DueAt,
+                due.Version,due.ReportVersion,range.From,range.To,due.DateRange,due.Currency,due.Format,due.Comparison,1,leaseToken);
         },ct);
+
+    private static string ReadDateRange(string parameters)
+    {
+        using var json=JsonDocument.Parse(parameters);
+        return json.RootElement.TryGetProperty("dateRange",out var range)&&range.ValueKind==JsonValueKind.String
+            ? range.GetString()! : "custom";
+    }
+
+    private static BranchReportingWindow[] ReadBranchWindowSnapshot(string parameters,Guid[] branches,
+        DateOnly from,DateOnly to,string comparison)
+    {
+        using var json=JsonDocument.Parse(parameters);
+        if(json.RootElement.TryGetProperty("branchWindows",out var windowsElement))
+        {
+            var windows=windowsElement.Deserialize<BranchReportingWindow[]>(JsonSerializerOptions.Web);
+            if(windows is { Length: >0 and <=32 } && windows.Select(x=>x.Branch).Distinct().Count()==windows.Length &&
+                windows.Select(x=>x.Branch).Order().SequenceEqual(branches.Order())) return windows;
+            throw new InvalidDataException("Stored branch calendar snapshot is invalid.");
+        }
+        // Pre-snapshot runs keep their original shared date bounds when retried.
+        var current=new AnalyticsRange(from,to);
+        var (previous,reason)=ReportComparisonBuilder.Resolve(current,comparison);
+        return branches.Select(branch=>new BranchReportingWindow(branch,"UTC",current,previous,reason)).ToArray();
+    }
 
     private async Task Execute(IdentityStore store, ScheduledReportJob job, CancellationToken ct)
     {
@@ -452,15 +493,24 @@ internal static class ScheduledBusinessReportGenerator
     internal static async Task<GeneratedScheduledReport> Generate(IdentityWork w,ScheduledReportJob job,
         string[] permissions,bool hasFinance,DateTimeOffset now,CancellationToken ct)
     {
-        if(job.Branches is not { Length: >0 and <=32 } || job.Branches.Distinct().Count()!=job.Branches.Length)
+        if(job.Branches is not { Length: >0 and <=32 } || job.Branches.Distinct().Count()!=job.Branches.Length ||
+            job.BranchWindows is not { Length: >0 and <=32 } ||
+            !job.Branches.Order().SequenceEqual(job.BranchWindows.Select(x=>x.Branch).Order()))
             throw new ReportExecutionRejected("branch_scope_invalid");
-        if(job.Branches.Length==1) return await GenerateSingle(w,job with { Branch=job.Branches[0] },permissions,hasFinance,now,ct);
+        if(job.Branches.Length==1)
+        {
+            var window=job.BranchWindows.Single(x=>x.Branch==job.Branches[0]);
+            return await GenerateSingle(w,job with { Branch=job.Branches[0],From=window.Current.From,To=window.Current.To },
+                permissions,hasFinance,now,ct);
+        }
         var pieces=new List<(Guid Branch,GeneratedScheduledReport Report)>();
         long aggregate=0;
-        foreach(var branch in job.Branches)
+        foreach(var window in job.BranchWindows.OrderBy(x=>x.Branch))
         {
             ct.ThrowIfCancellationRequested();
-            var one=await GenerateSingle(w,job with { Branch=branch },permissions,hasFinance,now,ct);
+            var branch=window.Branch;
+            var one=await GenerateSingle(w,job with { Branch=branch,From=window.Current.From,To=window.Current.To },
+                permissions,hasFinance,now,ct);
             aggregate+=one.Bytes.Length;
             if(aggregate>16L*1024*1024) throw new ReportExecutionRejected("branch_source_limit");
             pieces.Add((branch,one));

@@ -1,6 +1,7 @@
 ﻿import { Component, useEffect, useRef, useState } from 'react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { appearanceModes, premiumThemes } from './theme'
 import {
   ArrowLeft,
   ArrowRight,
@@ -287,26 +288,75 @@ export function Menu({
   )
 }
 export function Theme() {
+  const [selected, setSelected] = useState(() => document.documentElement.dataset.theme ?? 'dark')
+  const [preview, setPreview] = useState<string | null>(null)
+  const apply = (id: string) => {
+    document.documentElement.dataset.theme = id
+    setSelected(id)
+  }
+  const previewTheme = premiumThemes.find((theme) => theme.id === preview) ??
+    premiumThemes.find((theme) => theme.id === selected)
+  const previewStyle = previewTheme ? {
+    '--bg': previewTheme.tokens.bg,
+    '--surface': previewTheme.tokens.surface,
+    '--raised': previewTheme.tokens.raised,
+    '--text': previewTheme.tokens.text,
+    '--muted': previewTheme.tokens.muted,
+    '--line': previewTheme.tokens.line,
+    '--brand': previewTheme.tokens.brand,
+    '--brand-ink': previewTheme.tokens.brandInk,
+    '--accent': previewTheme.scheme === 'light' ? previewTheme.tokens.brandInk : previewTheme.tokens.brand,
+    '--ok': previewTheme.tokens.ok,
+    '--bad': previewTheme.tokens.bad,
+    '--info': previewTheme.tokens.info,
+  } as CSSProperties : undefined
+  const restorePreview = () => {
+    setPreview(null)
+    document.documentElement.dataset.theme = selected
+  }
   return (
     <Menu label="Theme" trigger={<Sun size={19} />}>
-      <small>Appearance</small>
-      {(
-        [
-          ['dark', Moon],
-          ['light', Sun],
-          ['system', Monitor],
-        ] as const
-      ).map(([name, Icon]) => (
-        <Button
-          key={String(name)}
-          onClick={() => {
-            document.documentElement.dataset.theme = String(name)
-          }}
-        >
-          <Icon size={16} />
-          {String(name)}
-        </Button>
-      ))}
+      <section className="theme-picker" aria-label="Appearance themes" onPointerLeave={restorePreview}
+        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) restorePreview() }}>
+        <small>Premium themes</small>
+        <div className="theme-gallery" role="group" aria-label="Premium themes">
+          {premiumThemes.map((theme) => (
+            <Button
+              key={theme.id}
+              className="theme-choice"
+              aria-label={theme.name}
+              aria-pressed={selected === theme.id}
+              onPointerEnter={() => { setPreview(theme.id); document.documentElement.dataset.theme = theme.id }}
+              onFocus={() => { setPreview(theme.id); document.documentElement.dataset.theme = theme.id }}
+              onClick={() => apply(theme.id)}
+            >
+              <span className="theme-swatches" aria-hidden="true">
+                <i style={{ background: theme.tokens.bg }} />
+                <i style={{ background: theme.tokens.surface }} />
+                <i style={{ background: theme.tokens.brand }} />
+              </span>
+              <span>{theme.name}</span>
+            </Button>
+          ))}
+        </div>
+        {previewTheme && (
+          <div className="theme-live-preview" style={previewStyle} aria-live="polite" aria-label={`${previewTheme.name} theme preview`}>
+            <strong>{previewTheme.name}</strong>
+            <div className="theme-preview-card">
+              <span>Gymvoryn appearance preview</span>
+              <span className="theme-preview-value">Sample dashboard metric</span>
+              <b aria-label="Preview only">—</b>
+            </div>
+          </div>
+        )}
+        <small>Classic appearance</small>
+        <div className="theme-classic" role="group" aria-label="Classic appearance modes">
+          {appearanceModes.map((mode) => {
+            const Icon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor
+            return <Button key={mode} aria-pressed={selected === mode} onClick={() => apply(mode)}>{<Icon size={16} />}{mode}</Button>
+          })}
+        </div>
+      </section>
     </Menu>
   )
 }

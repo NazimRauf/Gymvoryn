@@ -52,6 +52,46 @@
     --info: #175ab1;
   }
 }
+:root[data-theme='midnight-gold'] {
+  color-scheme: dark; --bg: #11100c; --surface: #1d1a13; --raised: #2b2519; --text: #fff9eb; --muted: #d1c5a7; --line: #51452d;
+  --brand: #f3c969; --brand-ink: #4b3500; --accent: var(--brand); --ok: #75dfa5; --bad: #ff9c9c; --info: #9acbff;
+}
+:root[data-theme='ocean-blue'] {
+  color-scheme: dark; --bg: #071522; --surface: #0d2132; --raised: #153149; --text: #eef8ff; --muted: #b8cede; --line: #34536c;
+  --brand: #63c7ff; --brand-ink: #06466d; --accent: var(--brand); --ok: #75e0b0; --bad: #ff9eaa; --info: #93d8ff;
+}
+:root[data-theme='emerald-fitness'] {
+  color-scheme: dark; --bg: #081a14; --surface: #10271e; --raised: #19372a; --text: #effcf5; --muted: #b6d6c4; --line: #365e49;
+  --brand: #62dfa0; --brand-ink: #075230; --accent: var(--brand); --ok: #80e5aa; --bad: #ff9da0; --info: #9dd7ff;
+}
+:root[data-theme='crimson-power'] {
+  color-scheme: dark; --bg: #1b0b11; --surface: #2a1019; --raised: #3b1924; --text: #fff2f3; --muted: #e0bec5; --line: #67404c;
+  --brand: #ff8198; --brand-ink: #70172b; --accent: var(--brand); --ok: #83e0a4; --bad: #ff9ba2; --info: #a8d6ff;
+}
+:root[data-theme='royal-purple'] {
+  color-scheme: dark; --bg: #130e22; --surface: #1d1732; --raised: #2b2245; --text: #f7f1ff; --muted: #cbc0e2; --line: #51456e;
+  --brand: #c3a2ff; --brand-ink: #48217e; --accent: var(--brand); --ok: #86e5ae; --bad: #ff9dae; --info: #a8d7ff;
+}
+:root[data-theme='cyber-neon'] {
+  color-scheme: dark; --bg: #080e12; --surface: #10191e; --raised: #19262b; --text: #f1fffd; --muted: #bdd3d0; --line: #3a5555;
+  --brand: #71f4df; --brand-ink: #064e48; --accent: var(--brand); --ok: #88edb3; --bad: #ff9db7; --info: #9ad8ff;
+}
+:root[data-theme='arctic-white'] {
+  color-scheme: light; --bg: #f1f7fb; --surface: #fff; --raised: #e2edf4; --text: #102635; --muted: #435f70; --line: #b4c7d2;
+  --brand: #a6def2; --brand-ink: #0b4965; --accent: var(--brand-ink); --ok: #126443; --bad: #a52636; --info: #075b88;
+}
+:root[data-theme='luxury-rose'] {
+  color-scheme: dark; --bg: #1b1018; --surface: #291622; --raised: #392030; --text: #fff3f8; --muted: #dfc1ce; --line: #674657;
+  --brand: #f2a0c1; --brand-ink: #702647; --accent: var(--brand); --ok: #84dfa9; --bad: #ffa1a7; --info: #a8d7ff;
+}
+:root[data-theme='titanium-gray'] {
+  color-scheme: dark; --bg: #11161a; --surface: #1b2228; --raised: #28323a; --text: #f4f8fb; --muted: #c1cbd2; --line: #4c5a63;
+  --brand: #b4d0df; --brand-ink: #304a57; --accent: var(--brand); --ok: #7ce1ad; --bad: #ff9ea4; --info: #a2d7ff;
+}
+:root[data-theme='sunset-orange'] {
+  color-scheme: dark; --bg: #1c110a; --surface: #2b1a10; --raised: #3b2516; --text: #fff5ec; --muted: #e0c6ae; --line: #684a31;
+  --brand: #ffb675; --brand-ink: #733409; --accent: var(--brand); --ok: #7fe0a7; --bad: #ff9ba4; --info: #a5d7ff;
+}
 * {
   box-sizing: border-box;
 }
@@ -176,7 +216,7 @@ dl > div {
 }
 .btn.primary {
   background: var(--brand);
-  color: #0b121b;
+  color: var(--brand-ink);
   font-weight: 850;
   padding: 14px 20px;
 }
@@ -224,6 +264,62 @@ dl > div {
   z-index: 10;
   overflow-wrap: anywhere;
 }
+.menu:has(.theme-picker) > .drop {
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(78vh, 720px);
+  overflow-y: auto;
+}
+.theme-picker > small { padding: 8px 10px; }
+.theme-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.drop .theme-choice {
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  gap: 8px;
+  text-transform: none;
+}
+.drop .theme-choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+.theme-swatches { display: inline-flex; flex: none; }
+.theme-swatches i {
+  display: block;
+  width: 12px;
+  height: 24px;
+  border: 1px solid var(--line);
+}
+.theme-swatches i:first-child { border-radius: 5px 0 0 5px; }
+.theme-swatches i:last-child { border-radius: 0 5px 5px 0; }
+.theme-live-preview {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--bg);
+  color: var(--text);
+}
+.theme-preview-card {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.theme-preview-value { color: var(--muted); font-size: 12px; }
+.theme-preview-card b { color: var(--accent); }
+.theme-classic { display: flex; flex-wrap: wrap; gap: 3px; }
+.theme-classic .btn { width: auto; padding: 7px 9px; }
 .drop small,
 .drop p {
   padding: 8px;

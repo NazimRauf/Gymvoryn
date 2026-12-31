@@ -16,9 +16,17 @@ import {Totals} from './Organizations'
 import {Commercial} from './Billing'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Session, type PortalPath } from './client'
+import { hasReadableThemeText, premiumThemes } from './theme'
 
 export function portalTests(path: PortalPath) {
   const platform = path.includes('platform')
+  it('provides all ten named themes with readable semantic token contrast', () => {
+    expect(premiumThemes.map((theme) => theme.name)).toEqual([
+      'Midnight Gold', 'Ocean Blue', 'Emerald Fitness', 'Crimson Power', 'Royal Purple',
+      'Cyber Neon', 'Arctic White', 'Luxury Rose', 'Titanium Gray', 'Sunset Orange',
+    ])
+    for (const theme of premiumThemes) expect(hasReadableThemeText(theme), theme.name).toBe(true)
+  })
   if (!platform) it('requests enrollment only for an existing mapping and never submits a PIN', async () => {
     const organization=vi.fn(async (route:string,body?:unknown) => {
       if(body)return {}
@@ -105,9 +113,9 @@ export function portalTests(path: PortalPath) {
     const organizationBlob=vi.fn(async ()=>new Blob(['PK']))
     const organization=vi.fn(async (route:string)=>route.startsWith('gym/reports/branches?')?{
       from:'2026-12-01',to:'2026-12-02',currency:'PKR',attribution:'Home and visit branch attribution.',attendanceAvailable:true,financeAvailable:true,sourceLimit:100000,rows:[
-        {branch:'branch',registered:20,active:17,newMembers:2,confirmedEntries:8,uniqueVisitMembers:6,
+        {branch:'branch',branchName:'Branch One',timeZoneId:'Asia/Karachi',from:'2026-12-01',to:'2026-12-02',registered:20,active:17,newMembers:2,recordedEligibleEntries:8,uniqueVisitMembers:6,
           collections:1000,invoicedCharges:900,otherIncome:850,operatingExpenses:200,managementOperatingResult:1550},
-        {branch:'branch-2',registered:8,active:6,newMembers:1,confirmedEntries:3,uniqueVisitMembers:2,
+        {branch:'branch-2',branchName:'Branch Two',timeZoneId:'America/Los_Angeles',from:'2026-12-01',to:'2026-12-02',registered:8,active:6,newMembers:1,recordedEligibleEntries:3,uniqueVisitMembers:2,
           collections:300,invoicedCharges:400,otherIncome:20,operatingExpenses:100,managementOperatingResult:320}]
     }:{from:'2026-12-01',to:'2026-12-02',currency:'PKR',comparison:{available:true,mode:'previous-equivalent',
       currentFrom:'2026-12-01',currentTo:'2026-12-02',previousFrom:'2026-11-29',previousTo:'2026-11-30',
@@ -576,8 +584,21 @@ export function portalTests(path: PortalPath) {
     ui()
     await screen.findByText('Cloud API unavailable')
     click('Theme')
+    for (const theme of premiumThemes) {
+      expect(screen.getByRole('button', { name: theme.name })).toHaveAttribute('aria-pressed', 'false')
+    }
+    const midnight = screen.getByRole('button', { name: 'Midnight Gold' })
+    fireEvent.pointerEnter(midnight)
+    expect(document.documentElement.dataset.theme).toBe('midnight-gold')
+    expect(screen.getByLabelText('Midnight Gold theme preview')).toBeVisible()
+    fireEvent.click(midnight)
+    expect(document.documentElement.dataset.theme).toBe('midnight-gold')
+    click('Theme')
     click('light')
     expect(document.documentElement.dataset.theme).toBe('light')
+    click('Theme')
+    click('system')
+    expect(document.documentElement.dataset.theme).toBe('system')
   })
   it('does not persist tokens and clears private cache on logout', async () => {
     const api = new Session(path, false)

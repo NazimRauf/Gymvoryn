@@ -43,7 +43,8 @@ type PaymentAnalytics={paid:InvoiceMetric;partiallyPaid:InvoiceMetric;unpaid:Inv
   verifiedPayments:number;pendingPayments:number;rejectedPayments:number;refundedPayments:number;reversedPayments:number;
   verifiedPaymentAmount:number;pendingPaymentAmount:number;refundAmount:number;advanceBalance:number}
 type BranchChoice={id:string;name:string}
-type BranchComparison={branch:string;registered:number|null;active:number|null;newMembers:number|null;confirmedEntries:number|null;
+type BranchComparison={branch:string;branchName:string;timeZoneId:string;from:string;to:string;
+  registered:number|null;active:number|null;newMembers:number|null;recordedEligibleEntries:number|null;
   uniqueVisitMembers:number|null;collections:number|null;invoicedCharges:number|null;otherIncome:number|null;operatingExpenses:number|null;managementOperatingResult:number|null}
 type SavedReport={id:string;account:string;name:string;type:string;branches:string[];dateRange:string;from:string|null;to:string|null;
   comparison:string;currency:string;format:'csv'|'xlsx'|'pdf';parameters:string;version:number;created:string;updated:string}
@@ -230,11 +231,12 @@ export default function BusinessReports({session,branch,branches=[],permissions,
       {comparisonBranches.length>=2&&<div className="table-scroll">{comparison.isError?<p role="status">Branch comparison is unavailable or not authorized.</p>:comparison.data?<>
         <table><caption>Branch business comparison for {date(comparison.data.rows.length?applied.from||data.from:data.from)} â€“ {date(applied.to||data.to)}</caption>
           <thead><tr><th scope="col">Branch</th><th scope="col">Home-branch members</th><th scope="col">Active</th><th scope="col">New</th>
-            <th scope="col">Visit-branch entries</th><th scope="col">Unique visiting members</th>{canFinance&&<>
+            <th scope="col">Local reporting period</th><th scope="col">Recorded eligible observations</th><th scope="col">Unique members with observations</th>{canFinance&&<>
             <th scope="col">Net collections</th><th scope="col">Invoice charges</th><th scope="col">Other income</th><th scope="col">Operating expenses</th><th scope="col">Management result</th></>}</tr></thead>
           <tbody>{comparison.data.rows.map(row=><tr key={row.branch}><th scope="row">{branches.find(item=>item.id===row.branch)?.name??row.branch}
             </th><td>{count(row.registered)}</td><td>{count(row.active)}</td><td>{count(row.newMembers)}</td>
-            <td>{count(row.confirmedEntries)}</td><td>{count(row.uniqueVisitMembers)}</td>{canFinance&&<>
+            <td>{date(row.from)} – {date(row.to)} ({row.timeZoneId})</td>
+            <td>{count(row.recordedEligibleEntries)}</td><td>{count(row.uniqueVisitMembers)}</td>{canFinance&&<>
             <td>{row.collections==null?'Unavailable':amount(row.collections,data.currency,locale)}</td><td>{row.invoicedCharges==null?'Unavailable':amount(row.invoicedCharges,data.currency,locale)}</td>
             <td>{row.otherIncome==null?'Unavailable':amount(row.otherIncome,data.currency,locale)}</td><td>{row.operatingExpenses==null?'Unavailable':amount(row.operatingExpenses,data.currency,locale)}</td>
             <td>{row.managementOperatingResult==null?'Unavailable':amount(row.managementOperatingResult,data.currency,locale)}</td></>}</tr>)}</tbody>

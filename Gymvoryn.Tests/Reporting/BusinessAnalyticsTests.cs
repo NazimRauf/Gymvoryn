@@ -42,6 +42,54 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void MultiBranchWindowsUseEachBranchesLocalDateAndPreviousPeriod()
+    {
+        var karachi=Guid.NewGuid();
+        var losAngeles=Guid.NewGuid();
+        var now=new DateTimeOffset(2026,12,31,23,30,0,TimeSpan.Zero);
+        var windows=BranchReportingWindowBuilder.Build(
+            [new(karachi,"Asia/Karachi"),new(losAngeles,"America/Los_Angeles")],
+            "UTC",null,null,now,"previous-equivalent").ToDictionary(x=>x.Branch);
+
+        Assert.Equal(new DateOnly(2027,1,1),windows[karachi].Current.To);
+        Assert.Equal(new DateOnly(2026,12,31),windows[losAngeles].Current.To);
+        Assert.Equal(30,windows[karachi].Current.Days);
+        Assert.Equal(30,windows[losAngeles].Current.Days);
+        Assert.Equal(new DateOnly(2026,11,3),windows[karachi].Previous!.From);
+        Assert.Equal(new DateOnly(2026,11,2),windows[losAngeles].Previous!.From);
+    }
+
+    [Fact]
+    public void MultiBranchExplicitDateBoundsRemainCommonAcrossZones()
+    {
+        var one=Guid.NewGuid();
+        var two=Guid.NewGuid();
+        var from=new DateOnly(2028,2,28);
+        var to=new DateOnly(2028,3,1);
+        var windows=BranchReportingWindowBuilder.Build(
+            [new(one,"Asia/Karachi"),new(two,"America/Los_Angeles")],"UTC",from,to,
+            DateTimeOffset.UnixEpoch,"none");
+
+        Assert.All(windows,x=>Assert.Equal(new AnalyticsRange(from,to),x.Current));
+    }
+
+    [Fact]
+    public void MultiBranchCalendarPresetResolvesMonthAndComparisonInEachLocalZone()
+    {
+        var karachi=Guid.NewGuid();
+        var losAngeles=Guid.NewGuid();
+        var windows=BranchReportingWindowBuilder.Build(
+            [new(karachi,"Asia/Karachi"),new(losAngeles,"America/Los_Angeles")],"UTC",null,null,
+            new DateTimeOffset(2026,12,31,23,30,0,TimeSpan.Zero),"previous-month",
+            today=>(new DateOnly(today.Year,today.Month,1),today)).ToDictionary(x=>x.Branch);
+
+        Assert.Equal(new AnalyticsRange(new(2027,1,1),new(2027,1,1)),windows[karachi].Current);
+        Assert.Equal(new AnalyticsRange(new(2026,12,1),new(2026,12,1)),windows[karachi].Previous);
+        Assert.Equal(new AnalyticsRange(new(2026,12,1),new(2026,12,31)),windows[losAngeles].Current);
+        Assert.Equal(new AnalyticsRange(new(2026,11,1),new(2026,11,30)),windows[losAngeles].Previous);
+    }
+
+    [Fact]
     public void VisitLimitUtilizationUsesConfiguredCapacityAndDeduplicatesObservations()
     {
         // May 31 is Sunday; June 1 is Monday. The two-day window touches two

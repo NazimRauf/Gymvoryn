@@ -427,3 +427,17 @@ Consolidated source checkpoint: `19c2eae50761782400394b693a58e716b68d8061`.
 Prompt 67 post-correction verification: test-project build and full solution Release build succeeded, each with 0 errors and 5 NU1900 advisory-index warnings. Gym Web 34/34 and SuperAdmin 19/19 passed. A focused VSTest on the corrected assembly matched one DLL but produced no discovery/results for about 22 seconds, then was interrupted (exit 1); no xUnit tests are counted for the fix. Phase 12 remains **SOFTWARE FOUNDATION — PARTIAL VERIFICATION**.
 
 Regression correction checkpoint: `41912b9c3a241c7980e8cfd80c86ac9af0d2e68f`.
+
+## Prompt 68 closeout delta
+
+| Requirement | Status | Source / evidence | Remaining boundary |
+|---|---|---|---|
+| Branch-local default calendar windows | Implemented; frontend/API source compiled | `BusinessAnalytics.cs` `BranchReportingWindowBuilder`; branch comparison route; 3 focused builder test cases compile | Current xUnit run stalled before discovery/results; database query unexecuted |
+| Branch-local preset windows and comparison windows | Implemented | `ReportsApi.cs`; named range resolver is applied independently for each timezone; comparison resolves from each branch's range | Historical coverage watermark unavailable; data completeness remains unknown |
+| Explicit multi-branch custom dates | Implemented | Builder retains explicit common calendar dates; test covers differing zones | PostgreSQL execution not verified |
+| Branch display of timezone and local period | Implemented; unit-verified frontend | Gym Web branch table; 35/35 and SuperAdmin 20/20 passed on this tree | Authenticated browser/API workflow not run |
+| Scheduled retry calendar stability | Implemented in source | `ScheduledReports.cs` persists bounded branch windows in run parameters and validates branch set on retry | PostgreSQL atomicity, RLS, restart and retry qualification deferred |
+| Access-decision and trustworthy staff activity metrics | Unavailable | Existing docs and API explicit unavailable reasons | Required branch-attributed persisted decision/audit sources do not exist; do not fabricate |
+| Phase 13 premium theme first slice | Implemented and frontend-tested | `frontend/theme.ts`, `ui.tsx`, `portal.css`, `checks.tsx` | Preference persistence and tenant/branch branding not implemented |
+
+Phase 12 remains **SOFTWARE FOUNDATION — PARTIAL VERIFICATION**. Prompt 68 authorizes beginning Phase 13 only after this Phase 12 source closeout; no Phase 12 database or commercial qualification is implied.

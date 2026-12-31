@@ -204,3 +204,10 @@ Owner-reported pre-fix test run: 333 discovered, 289 passed, 1 failed, 43 Postgr
 Multi-branch calendar handling remains partial: single-branch defaults use branch timezone, while a multi-branch date range shares the first selected branch's timezone anchor. No distinct branch-local windows are reported. Database qualification procedure is documented in `docs/development/DATABASE_SETUP.md`; it requires an approved isolated loopback cloud/local test pair and securely supplied least-privilege credentials. No database provisioning or test was performed.
 
 The visit-limit fixture correction is checkpointed at `41912b9c3a241c7980e8cfd80c86ac9af0d2e68f`. Its regression tests are compiled but still require a completed xUnit run.
+
+### Prompt 68 — current Phase 12 / Phase 13 status
+
+- Branch-local comparison source now uses per-branch timezone ranges. This corrects the earlier Phase 12 limitation about one multi-branch timezone anchor. Route SQL and migration behavior are still unverified against PostgreSQL, and current-source xUnit did not return a result. Keep query/RLS/auth checks open.
+- Full solution build remains externally blocked by missing JavaScript SDK `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` resolution and NuGet connectivity. The backend test project compiled; that does not verify the complete solution.
+- Prompt 68 authorizes Phase 13 after Phase 12 source closeout. Theme source currently provides an unpersisted frontend selection only. Tenant/branch branding, account theme persistence, preference synchronization, full animation controls and accessibility qualification are still release blockers.
+- Windows installer, authenticated secure software updates, signature/rollback verification, and release pipeline remain unimplemented. All PostgreSQL, backup/restore, accounting, hardware/vendor, automatic device-write/readback, standalone/offline, worker/key custody and financial-security blockers remain in force.

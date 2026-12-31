@@ -18,11 +18,12 @@ internal static partial class MemberApi
     private sealed record ReportMember(Guid Id,DateOnly Registered,bool Active);
     private sealed record BranchMemberAggregate(Guid Branch,int Registered,int Active,int NewMembers,int PreviousNewMembers);
     private sealed record ReportSlotPolicyRow(Guid Controller,DateTimeOffset Recorded,string Data,long Revision);
-    private sealed record BranchReportRow(Guid Branch,string BranchName,int? Registered,int? Active,int? NewMembers,
-        int? ConfirmedEntries,int? UniqueVisitMembers,decimal? Collections,decimal? InvoicedCharges,
+    private sealed record BranchReportRow(Guid Branch,string BranchName,string TimeZoneId,DateOnly From,DateOnly To,
+        int? Registered,int? Active,int? NewMembers,
+        int? RecordedEligibleEntries,int? UniqueVisitMembers,decimal? Collections,decimal? InvoicedCharges,
         decimal? OtherIncome,decimal? OperatingExpenses,decimal? ManagementOperatingResult,
         ReportPeriodComparison? Comparison);
-    private sealed record BranchNameRow(Guid Id,string Name);
+    private sealed record BranchNameRow(Guid Id,string Name,string? TimeZoneId);
     private sealed record VisitLimitPolicyRow(Guid Member,string Body);
     private static void MapReports(WebApplication app)
     {
@@ -426,7 +427,7 @@ internal static partial class MemberApi
             },ct,"reports"));
 
         app.MapGet("/api/v1/gym/reports/branches",(Guid[] branches,DateOnly? from,DateOnly? to,string currency,
-            bool? export,string? format,string? comparison,
+            bool? export,string? format,string? comparison,string? dateRange,
             IdentityStore store,RequestIdentity user,TimeProvider clock,BackupRegistry backupRegistry,CancellationToken ct)=>
             Run<IResult>(store,user,clock,false,async(w,p,allowed)=>
             {
@@ -438,31 +439,44 @@ internal static partial class MemberApi
                 if(format is not null && format is not ("csv" or "xlsx" or "pdf")) throw new InvalidInput();
                 comparison??="none";
                 if(comparison is not ("none" or "previous-equivalent" or "previous-month" or "previous-year")) throw new InvalidInput();
-                var zoneId=await w.Db.Database.SqlQuery<string>($"""
-                    SELECT coalesce(nullif(time_zone_id,''),t."Details_TimeZoneId") AS "Value"
-                    FROM public."Tenants" t JOIN public."Branches" b ON b."TenantId"=t."Id"
-                    WHERE t."Id"={w.Scope} AND b."Id"={selected[0]}
-                    """).SingleAsync(ct);
-                var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
-                var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),zone).DateTime);
-                var start=from??today.AddDays(-29); var end=to??today;
-                if(start>end || end.DayNumber-start.DayNumber>=366) throw new InvalidInput();
-                var window=new AnalyticsRange(start,end);
-                var (previousWindow,comparisonReason)=ReportComparisonBuilder.Resolve(window,comparison);
-                var sourceStart=previousWindow is { } previous&&previous.From<start?previous.From:start;
+                if(dateRange is not null && !SavedReportRules.Ranges.Contains(dateRange,StringComparer.Ordinal)) throw new InvalidInput();
+                if((dateRange=="custom" && (from is null||to is null)) ||
+                    (dateRange is not null && dateRange!="custom" && (from is not null||to is not null))) throw new InvalidInput();
                 var branchNames=await w.Db.Database.SqlQuery<BranchNameRow>($"""
-                    SELECT "Id" AS "Id","Name" AS "Name" FROM public."Branches"
-                    WHERE "TenantId"={w.Scope} AND "Id"=ANY({selected}) AND "Status"=1
+                    SELECT b."Id" AS "Id",b."Name" AS "Name",b.time_zone_id AS "TimeZoneId"
+                    FROM public."Branches" b WHERE b."TenantId"={w.Scope} AND b."Id"=ANY({selected}) AND b."Status"=1
                     """).ToArrayAsync(ct);
                 if(branchNames.Length!=selected.Length) throw new AccessDenied();
+                var tenantZoneId=await w.Db.Database.SqlQuery<string>($"""
+                    SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants" WHERE "Id"={w.Scope}
+                    """).SingleAsync(ct);
+                Func<DateOnly,(DateOnly From,DateOnly To)>? resolveSavedRange=dateRange is null or "custom"
+                    ? null : today=>SavedReportRules.Resolve(dateRange,today,null,null);
+                var branchWindows=BranchReportingWindowBuilder.Build(branchNames.Select(x=>new ReportBranchTimeZone(x.Id,x.TimeZoneId)),
+                    tenantZoneId,from,to,clock.GetUtcNow(),comparison,resolveSavedRange).ToDictionary(x=>x.Branch);
+                var windowsJson=JsonSerializer.Serialize(branchWindows.Values.Select(x=>new
+                {
+                    branch=x.Branch,from_day=x.Current.From,to_day=x.Current.To,
+                    previous_from=x.Previous?.From,previous_to=x.Previous?.To
+                }),Json);
+                var sourceStart=branchWindows.Values.Select(x=>x.Previous?.From??x.Current.From).Min();
+                var sourceEnd=branchWindows.Values.Max(x=>x.Current.To);
+                var reportFrom=branchWindows.Values.Min(x=>x.Current.From);
+                var reportTo=branchWindows.Values.Max(x=>x.Current.To);
                 BranchMemberAggregate[] memberRows=[];
                 if(p.Permissions.Contains("members.view"))
                     memberRows=await w.Db.Database.SqlQuery<BranchMemberAggregate>($"""
-                        SELECT branch AS "Branch",count(*)::int AS "Registered",
-                            count(*) FILTER(WHERE status={(int)MemberStatus.Active})::int AS "Active",
-                            count(*) FILTER(WHERE registered>={start} AND registered<={end})::int AS "NewMembers",
-                            count(*) FILTER(WHERE registered>={(previousWindow?.From??start)} AND registered<={(previousWindow?.To??end)})::int AS "PreviousNewMembers"
-                        FROM public.members WHERE tenant={w.Scope} AND branch=ANY({selected}) GROUP BY branch
+                        WITH branch_ranges AS (
+                            SELECT branch,from_day,to_day,previous_from,previous_to
+                            FROM jsonb_to_recordset({windowsJson}::jsonb)
+                                AS x(branch uuid,from_day date,to_day date,previous_from date,previous_to date)
+                        )
+                        SELECT m.branch AS "Branch",count(*)::int AS "Registered",
+                            count(*) FILTER(WHERE m.status={(int)MemberStatus.Active})::int AS "Active",
+                            count(*) FILTER(WHERE m.registered BETWEEN branch_ranges.from_day AND branch_ranges.to_day)::int AS "NewMembers",
+                            count(*) FILTER(WHERE m.registered BETWEEN branch_ranges.previous_from AND branch_ranges.previous_to)::int AS "PreviousNewMembers"
+                        FROM public.members m JOIN branch_ranges ON branch_ranges.branch=m.branch
+                        WHERE m.tenant={w.Scope} GROUP BY m.branch
                         """).ToArrayAsync(ct);
                 const int sourceLimit=100_000;
                 var visitsByBranch=new Dictionary<Guid,(int Entries,int Unique)>();
@@ -471,7 +485,7 @@ internal static partial class MemberApi
                 if(attendanceAvailable)
                 {
                     var rows=await Activities(w).Where(x=>selected.Contains(x.Branch) && x.Kind=="in" &&
-                        x.Day>=sourceStart && x.Day<=end).OrderBy(x=>x.Revision).Take(sourceLimit+1).ToArrayAsync(ct);
+                        x.Day>=sourceStart && x.Day<=sourceEnd).OrderBy(x=>x.Revision).Take(sourceLimit+1).ToArrayAsync(ct);
                     attendanceAvailable=rows.Length<=sourceLimit;
                     var decoded=attendanceAvailable?rows.Select(x=>x.Decode()).ToArray():[];
                     var ids=decoded.Select(x=>x.Input.Operation).Distinct().ToArray();
@@ -482,11 +496,17 @@ internal static partial class MemberApi
                     var corrections=corrected.ToHashSet();
                     var eligible=decoded.Where(x=>x.Status is not ("Denied" or "Reentry") &&
                         !corrections.Contains(x.Input.Operation) && x.Input.Member.HasValue).ToArray();
-                    foreach(var group in eligible.Where(x=>x.Day>=start&&x.Day<=end).GroupBy(x=>x.Input.Branch))
-                        visitsByBranch[group.Key]=(group.Count(),group.Select(x=>x.Input.Member!.Value).Distinct().Count());
-                    if(previousWindow is { } prior)
-                        foreach(var group in eligible.Where(x=>x.Day>=prior.From&&x.Day<=prior.To).GroupBy(x=>x.Input.Branch))
-                            previousVisitsByBranch[group.Key]=(group.Count(),group.Select(x=>x.Input.Member!.Value).Distinct().Count());
+                    foreach(var branch in selected)
+                    {
+                        var branchWindow=branchWindows[branch];
+                        var current=eligible.Where(x=>x.Input.Branch==branch&&x.Day>=branchWindow.Current.From&&x.Day<=branchWindow.Current.To).ToArray();
+                        visitsByBranch[branch]=(current.Length,current.Select(x=>x.Input.Member!.Value).Distinct().Count());
+                        if(branchWindow.Previous is { } prior)
+                        {
+                            var previous=eligible.Where(x=>x.Input.Branch==branch&&x.Day>=prior.From&&x.Day<=prior.To).ToArray();
+                            previousVisitsByBranch[branch]=(previous.Length,previous.Select(x=>x.Input.Member!.Value).Distinct().Count());
+                        }
+                    }
                 }
                 var financeByBranch=new Dictionary<Guid,FinancialAnalytics>();
                 var previousFinanceByBranch=new Dictionary<Guid,FinancialAnalytics>();
@@ -497,18 +517,25 @@ internal static partial class MemberApi
                     var rows=await w.Db.Database.SqlQuery<FeeRow>($"""
                         SELECT revision AS "Revision",data::text AS "Data" FROM public.member_finance
                         WHERE tenant={w.Scope} AND branch=ANY({selected}) AND currency={currency}
-                          AND business_day>={sourceStart} AND business_day<={end} ORDER BY revision LIMIT {sourceLimit+1}
+                          AND business_day>={sourceStart} AND business_day<={sourceEnd} ORDER BY revision LIMIT {sourceLimit+1}
                         """).ToArrayAsync(ct);
                     financeAvailable=rows.Length<=sourceLimit;
                     financeEvents=financeAvailable?rows.Select(x=>x.Decode()).ToArray():[];
-                    foreach(var group in financeEvents.Where(x=>x.Day>=start&&x.Day<=end).GroupBy(x=>x.Command.Branch))
-                        financeByBranch[group.Key]=FinancialAnalyticsBuilder.Build(window,group,currency);
-                    if(previousWindow is { } prior)
-                        foreach(var group in financeEvents.Where(x=>x.Day>=prior.From&&x.Day<=prior.To).GroupBy(x=>x.Command.Branch))
-                            previousFinanceByBranch[group.Key]=FinancialAnalyticsBuilder.Build(prior,group,currency);
+                    foreach(var branch in selected)
+                    {
+                        var branchWindow=branchWindows[branch];
+                        var current=financeEvents.Where(x=>x.Command.Branch==branch&&x.Day>=branchWindow.Current.From&&x.Day<=branchWindow.Current.To);
+                        financeByBranch[branch]=FinancialAnalyticsBuilder.Build(branchWindow.Current,current,currency);
+                        if(branchWindow.Previous is { } prior)
+                        {
+                            var previous=financeEvents.Where(x=>x.Command.Branch==branch&&x.Day>=prior.From&&x.Day<=prior.To);
+                            previousFinanceByBranch[branch]=FinancialAnalyticsBuilder.Build(prior,previous,currency);
+                        }
+                    }
                 }
                 var rowsOut=selected.Select(branch=>{
                     var m=memberRows.SingleOrDefault(x=>x.Branch==branch);
+                    var branchWindow=branchWindows[branch];
                     var v=visitsByBranch.GetValueOrDefault(branch);
                     var f=financeByBranch.GetValueOrDefault(branch);
                     var pv=previousVisitsByBranch.GetValueOrDefault(branch);
@@ -522,9 +549,11 @@ internal static partial class MemberApi
                         currentMetrics["finance.invoicedCharges"]=f.InvoicedCharges; priorMetrics["finance.invoicedCharges"]=pf?.InvoicedCharges??0;
                         currentMetrics["finance.otherIncome"]=f.OtherIncome; priorMetrics["finance.otherIncome"]=pf?.OtherIncome??0;
                         currentMetrics["finance.operatingExpenses"]=f.OperatingExpenses; priorMetrics["finance.operatingExpenses"]=pf?.OperatingExpenses??0; }
-                    var period=ReportComparisonBuilder.Build(window,comparison,previousWindow is null?null:currentMetrics,
-                        previousWindow is null?null:priorMetrics,comparisonReason);
-                    return new BranchReportRow(branch,branchNames.Single(x=>x.Id==branch).Name,
+                    var period=ReportComparisonBuilder.Build(branchWindow.Current,comparison,
+                        branchWindow.Previous is null?null:currentMetrics,
+                        branchWindow.Previous is null?null:priorMetrics,branchWindow.ComparisonReason);
+                    return new BranchReportRow(branch,branchNames.Single(x=>x.Id==branch).Name,branchWindow.TimeZoneId,
+                        branchWindow.Current.From,branchWindow.Current.To,
                         p.Permissions.Contains("members.view")?m?.Registered:null,
                         p.Permissions.Contains("members.view")?m?.Active:null,
                         p.Permissions.Contains("members.view")?m?.NewMembers:null,
@@ -537,7 +566,8 @@ internal static partial class MemberApi
                         financeAvailable?f?.ManagementOperatingResult:null,comparison=="none"?null:period);
                 }).ToArray();
                 w.Record("reports.branch_comparison");
-                var report=new {from=start,to=end,currency,comparison,rows=rowsOut,
+                var report=new {from=reportFrom,to=reportTo,currency,comparison,
+                    periodSemantics="Rows use each branch's local timezone for default date bounds. Explicit date bounds are common calendar dates across selected branches.",rows=rowsOut,
                     attendanceAvailable,financeAvailable,sourceLimit,
                     attribution="Member account counts use stored home branch; attendance uses visit branch. Recorded eligible observations are not proof of physical entry or occupancy. Financial values use journal branch. Unique visiting members are distinct within each branch and may appear in multiple branches."};
                 if(!requestedExport) return Results.Ok(report);
@@ -551,13 +581,14 @@ internal static partial class MemberApi
                         var safe=value.Length>0&&value[0] is '=' or '+' or '-' or '@' or '\t' or '\r' ? "'"+value : value;
                         return "\""+safe.Replace("\"","\"\"",StringComparison.Ordinal)+"\"";
                     }
-                    var csv=new StringBuilder("Branch,Branch name,Registered members,Active members,New members,Recorded eligible entries,Unique members with observations,Net collections,Invoiced charges,Other income,Operating expenses,Management operating result,Comparison");
+                    var csv=new StringBuilder("Branch,Branch name,Branch timezone,Branch period from,Branch period to,Registered members,Active members,New members,Recorded eligible entries,Unique members with observations,Net collections,Invoiced charges,Other income,Operating expenses,Management operating result,Comparison");
                     csv.Append("\r\n");
                     foreach(var row in rowsOut)
                     {
-                        csv.Append(row.Branch.ToString("D")).Append(',').Append(CsvSafe(row.BranchName)).Append(',')
+                        csv.Append(row.Branch.ToString("D")).Append(',').Append(CsvSafe(row.BranchName)).Append(',').Append(CsvSafe(row.TimeZoneId)).Append(',')
+                            .Append(row.From.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)).Append(',').Append(row.To.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)).Append(',')
                             .Append(row.Registered?.ToString(CultureInfo.InvariantCulture)??"").Append(',').Append(row.Active?.ToString(CultureInfo.InvariantCulture)??"").Append(',')
-                            .Append(row.NewMembers?.ToString(CultureInfo.InvariantCulture)??"").Append(',').Append(row.ConfirmedEntries?.ToString(CultureInfo.InvariantCulture)??"").Append(',')
+                            .Append(row.NewMembers?.ToString(CultureInfo.InvariantCulture)??"").Append(',').Append(row.RecordedEligibleEntries?.ToString(CultureInfo.InvariantCulture)??"").Append(',')
                             .Append(row.UniqueVisitMembers?.ToString(CultureInfo.InvariantCulture)??"").Append(',')
                             .Append(row.Collections?.ToString("0.00",CultureInfo.InvariantCulture)??"").Append(',').Append(row.InvoicedCharges?.ToString("0.00",CultureInfo.InvariantCulture)??"").Append(',')
                             .Append(row.OtherIncome?.ToString("0.00",CultureInfo.InvariantCulture)??"").Append(',').Append(row.OperatingExpenses?.ToString("0.00",CultureInfo.InvariantCulture)??"").Append(',')
@@ -572,30 +603,33 @@ internal static partial class MemberApi
                     using var workbook=new XLWorkbook(); var meta=workbook.Worksheets.Add("Report details");
                     meta.Cell(1,1).Value="Gymvoryn authorized branch comparison"; meta.Cell(2,1).Value="Gym"; meta.Cell(2,2).Value=gymName;
                     meta.Cell(3,1).Value="Generated (UTC)"; meta.Cell(3,2).Value=clock.GetUtcNow().UtcDateTime;
-                    meta.Cell(4,1).Value="From"; meta.Cell(4,2).Value=start.ToDateTime(TimeOnly.MinValue);
-                    meta.Cell(5,1).Value="To"; meta.Cell(5,2).Value=end.ToDateTime(TimeOnly.MinValue); meta.Cell(6,1).Value="Currency"; meta.Cell(6,2).Value=currency;
+                    meta.Cell(4,1).Value="Overall period from"; meta.Cell(4,2).Value=reportFrom.ToDateTime(TimeOnly.MinValue);
+                    meta.Cell(5,1).Value="Overall period to"; meta.Cell(5,2).Value=reportTo.ToDateTime(TimeOnly.MinValue); meta.Cell(6,1).Value="Currency"; meta.Cell(6,2).Value=currency;
                     meta.Cell(7,1).Value="Comparison"; meta.Cell(7,2).Value=comparison;
                     meta.Cell(8,1).Value="Authorized branches"; meta.Cell(8,2).Value=string.Join(", ",rowsOut.Select(x=>x.BranchName)); meta.Columns().AdjustToContents();
                     var sheet=workbook.Worksheets.Add("Branch comparison");
-                    sheet.Cell(1,1).InsertData(new[]{new[]{"Branch id","Branch name","Registered","Active","New","Recorded eligible entries","Unique members with observations","Net collections","Invoiced charges","Other income","Operating expenses","Management operating result","Comparison details"}});
+                    sheet.Cell(1,1).InsertData(new[]{new[]{"Branch id","Branch name","Branch timezone","From","To","Registered","Active","New","Recorded eligible entries","Unique members with observations","Net collections","Invoiced charges","Other income","Operating expenses","Management operating result","Comparison details"}});
                     var index=2; foreach(var row in rowsOut) { sheet.Cell(index,1).Value=row.Branch.ToString("D"); sheet.Cell(index,2).Value=row.BranchName;
-                        if(row.Registered.HasValue)sheet.Cell(index,3).Value=row.Registered.Value;if(row.Active.HasValue)sheet.Cell(index,4).Value=row.Active.Value;
-                        if(row.NewMembers.HasValue)sheet.Cell(index,5).Value=row.NewMembers.Value;if(row.ConfirmedEntries.HasValue)sheet.Cell(index,6).Value=row.ConfirmedEntries.Value;
-                        if(row.UniqueVisitMembers.HasValue)sheet.Cell(index,7).Value=row.UniqueVisitMembers.Value;if(row.Collections.HasValue)sheet.Cell(index,8).Value=row.Collections.Value;
-                        if(row.InvoicedCharges.HasValue)sheet.Cell(index,9).Value=row.InvoicedCharges.Value;if(row.OtherIncome.HasValue)sheet.Cell(index,10).Value=row.OtherIncome.Value;
-                        if(row.OperatingExpenses.HasValue)sheet.Cell(index,11).Value=row.OperatingExpenses.Value;if(row.ManagementOperatingResult.HasValue)sheet.Cell(index,12).Value=row.ManagementOperatingResult.Value;
-                        sheet.Cell(index,13).Value=row.Comparison is null?"":JsonSerializer.Serialize(row.Comparison); index++; }
+                        sheet.Cell(index,3).Value=row.TimeZoneId; sheet.Cell(index,4).Value=row.From.ToDateTime(TimeOnly.MinValue);
+                        sheet.Cell(index,5).Value=row.To.ToDateTime(TimeOnly.MinValue);
+                        if(row.Registered.HasValue)sheet.Cell(index,6).Value=row.Registered.Value;if(row.Active.HasValue)sheet.Cell(index,7).Value=row.Active.Value;
+                        if(row.NewMembers.HasValue)sheet.Cell(index,8).Value=row.NewMembers.Value;if(row.RecordedEligibleEntries.HasValue)sheet.Cell(index,9).Value=row.RecordedEligibleEntries.Value;
+                        if(row.UniqueVisitMembers.HasValue)sheet.Cell(index,10).Value=row.UniqueVisitMembers.Value;if(row.Collections.HasValue)sheet.Cell(index,11).Value=row.Collections.Value;
+                        if(row.InvoicedCharges.HasValue)sheet.Cell(index,12).Value=row.InvoicedCharges.Value;if(row.OtherIncome.HasValue)sheet.Cell(index,13).Value=row.OtherIncome.Value;
+                        if(row.OperatingExpenses.HasValue)sheet.Cell(index,14).Value=row.OperatingExpenses.Value;if(row.ManagementOperatingResult.HasValue)sheet.Cell(index,15).Value=row.ManagementOperatingResult.Value;
+                        sheet.Cell(index,16).Value=row.Comparison is null?"":JsonSerializer.Serialize(row.Comparison); index++; }
                     var totals=index; sheet.Cell(totals,2).Value="Branch total";
                     if(financeAvailable)
                     {
-                        sheet.Cell(totals,8).Value=rowsOut.Sum(x=>x.Collections??0m);
-                        sheet.Cell(totals,9).Value=rowsOut.Sum(x=>x.InvoicedCharges??0m);
-                        sheet.Cell(totals,10).Value=rowsOut.Sum(x=>x.OtherIncome??0m);
-                        sheet.Cell(totals,11).Value=rowsOut.Sum(x=>x.OperatingExpenses??0m);
-                        sheet.Cell(totals,12).Value=rowsOut.Sum(x=>x.ManagementOperatingResult??0m);
-                        sheet.Range(2,8,totals,12).Style.NumberFormat.Format="#,##0.00";
+                        sheet.Cell(totals,11).Value=rowsOut.Sum(x=>x.Collections??0m);
+                        sheet.Cell(totals,12).Value=rowsOut.Sum(x=>x.InvoicedCharges??0m);
+                        sheet.Cell(totals,13).Value=rowsOut.Sum(x=>x.OtherIncome??0m);
+                        sheet.Cell(totals,14).Value=rowsOut.Sum(x=>x.OperatingExpenses??0m);
+                        sheet.Cell(totals,15).Value=rowsOut.Sum(x=>x.ManagementOperatingResult??0m);
+                        sheet.Range(2,11,totals,15).Style.NumberFormat.Format="#,##0.00";
                     }
-                    sheet.Range(1,1,1,13).Style.Font.Bold=true; sheet.Range(totals,2,totals,12).Style.Font.Bold=true;
+                    sheet.Range(2,4,Math.Max(2,totals-1),5).Style.NumberFormat.Format="yyyy-mm-dd";
+                    sheet.Range(1,1,1,16).Style.Font.Bold=true; sheet.Range(totals,2,totals,15).Style.Font.Bold=true;
                     sheet.SheetView.FreezeRows(1); sheet.Columns().AdjustToContents();
                     using var stream=new MemoryStream(); workbook.SaveAs(stream); if(stream.Length>8*1024*1024) throw new InvalidInput();
                     return Results.File(stream.ToArray(),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","branch-comparison.xlsx");
@@ -603,7 +637,8 @@ internal static partial class MemberApi
                 var pdfJson=JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(report,Json));
                 using(pdfJson)
                 {
-                    var pdf=ReportPdfExporter.Create(gymName,$"{rowsOut.Length} authorized branches",selected[0],window,currency,
+                    var pdf=ReportPdfExporter.Create(gymName,$"{rowsOut.Length} authorized branches",selected[0],
+                        new AnalyticsRange(reportFrom,reportTo),currency,
                         TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc),pdfJson.RootElement,
                         [$"Branches: {selected.Length}",$"Comparison: {comparison}","Member counts use home branch; attendance uses visit branch; observations are not occupancy."],ct);
                     if(pdf.Length>8*1024*1024) throw new InvalidInput();

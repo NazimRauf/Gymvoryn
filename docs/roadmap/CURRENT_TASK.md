@@ -1,6 +1,6 @@
-# Current task — Phase 12 final source batch
+﻿# Current task — Phase 12 source closeout and authorized Phase 13 start
 
-**Phase 12 remains in partial verification. Do not start Phase 13.** The consolidated source checkpoint is `19c2eae50761782400394b693a58e716b68d8061` (short `19c2eae`), based on inspected HEAD `52da557`.
+**Resume checkpoint:** `c0a1e3263368bdd8d69cbc21faad0bc6f3e59035` (`c0a1e32`), branch `main`. Prompt 68 explicitly authorizes beginning Phase 13 after Phase 12 source closeout. Do not push. Preserve unrelated `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` changes and private untracked files; do not read or stage private files.
 
 ## Implemented in this source batch
 
@@ -17,7 +17,7 @@ Regression correction checkpoint: `41912b9c3a241c7980e8cfd80c86ac9af0d2e68f` (`C
 
 Owner-provided external run against the pre-correction source at `7af7cd9`: 333 discovered, 289 passed, 1 failed, 43 PostgreSQL-dependent skipped, plus 5 NU1900 warnings. The failed assertion was weekly utilization expected 37.5 versus actual 75 in `VisitLimitUtilizationUsesConfiguredCapacityAndDeduplicatesObservations`.
 
-Root cause was the fixture's period scope, not the utilization calculation: Dec 1–2, 2026 is one Monday-based week and one calendar month. The fixture had 3 unique operation IDs after the repeated ID was deduplicated. The capacities are 4 daily visits across two days, 4 weekly visits across one week, and 8 monthly visits across one month, giving 75%, 75%, and 37.5%. The old weekly/monthly expectations implied two calendar buckets. The test now uses May 31–June 1, 2026 (Sunday/Monday and month boundary) to verify 75%, 37.5%, and 18.75%; a second test verifies 75%, 75%, and 37.5% for the original same-week/month case. Added a source comment clarifying calendar-bucket semantics.
+Root cause was the fixture's period scope, not the utilization calculation: Dec 1â€“2, 2026 is one Monday-based week and one calendar month. The fixture had 3 unique operation IDs after the repeated ID was deduplicated. The capacities are 4 daily visits across two days, 4 weekly visits across one week, and 8 monthly visits across one month, giving 75%, 75%, and 37.5%. The old weekly/monthly expectations implied two calendar buckets. The test now uses May 31â€“June 1, 2026 (Sunday/Monday and month boundary) to verify 75%, 37.5%, and 18.75%; a second test verifies 75%, 75%, and 37.5% for the original same-week/month case. Added a source comment clarifying calendar-bucket semantics.
 
 The corrected test source compiles. A focused current-source VSTest run again matched one assembly, stalled without discovery/results for about 22 seconds, was interrupted, and exited 1. No current-source xUnit case is counted. Do not transfer the owner's pre-fix results to the corrected assembly.
 
@@ -58,3 +58,15 @@ Retain the actual discovered, executed, passed, failed, and skipped counts. The 
 ## Continuation
 
 Review the eventual checkpoint hash and exact staged filenames in Git. Preserve all earlier database, backup, accounting, security, hardware, automatic bidirectional device sync, offline access, Phase 13 appearance, installer, and update release blockers. Do not push.
+
+## Prompt 68 continuation status
+
+- Phase 12 branch-local calendar source is now implemented. Default 30-day and named preset windows resolve independently at each authorized branch's local date; each branch row carries its timezone and current period; comparison inputs are fetched over the branch-wide bounded envelope and aggregated within each branch's own current/previous windows. Explicit custom calendar dates remain common across branches.
+- A branch member aggregate SQL alias defect was corrected (`branch_ranges` CTE references now use that alias). This SQL has compiled as source only; it has not run against PostgreSQL.
+- Scheduled jobs persist the bounded branch window snapshot in run parameters and reuse it on retry. This supports stable calendar windows across retries; worker/RLS/migration execution remains unqualified.
+- Frontend tests: Gym Web 35/35; SuperAdmin 20/20. Both application production builds and their ESLint checks passed. Shared frontend lint was attempted through `npm.cmd exec` and interrupted after no output; this is not a pass.
+- Backend test project Release build: 0 errors, 5 NU1900 warnings. A filtered xUnit attempt matched one test assembly but produced no discovered/results after about 25 seconds and was interrupted (exit 1). Counts for this source are unavailable; do not borrow Prompt 67 counts.
+- Full solution Release build did not complete: `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` could not resolve and NuGet service-index access failed. .NET project compilation including the test project succeeded, but that is not a full solution build.
+- Prompt 68 explicitly authorized Phase 13 after source closeout. Phase 13 has begun with the premium theme frontend slice. No durable theme persistence, tenant/branch branding, account preference precedence, appearance settings page, animation configuration, installer or secure updater is yet implemented.
+
+Run current-source tests from normal Developer PowerShell using the exact command above; build the Web/SuperAdmin React applications with `npm.cmd run build` and run `npm.cmd run lint` from each app directory. Keep PostgreSQL/forced-RLS and production/deployment gates open.

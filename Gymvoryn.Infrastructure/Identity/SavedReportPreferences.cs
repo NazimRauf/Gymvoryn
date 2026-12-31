@@ -228,19 +228,26 @@ internal static partial class MemberApi
                 if (saved.Type != "business" || saved.Branches is not { Length: > 0 and <= 32 } ||
                     saved.Branches.Distinct().Count() != saved.Branches.Length || saved.Branches.Any(x => !allowed.Contains(x)))
                     throw new AccessDenied();
-                var zoneId = await w.Db.Database.SqlQuery<string>($"""
-                    SELECT coalesce(nullif(time_zone_id,''),t."Details_TimeZoneId") AS "Value"
-                    FROM public."Tenants" t JOIN public."Branches" b ON b."TenantId"=t."Id"
-                    WHERE t."Id"={w.Scope} AND b."Id"={saved.Branches[0]}
-                    """).SingleAsync(ct);
-                var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
-                var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
-                var range = SavedReportRules.Resolve(saved.DateRange, today, saved.From, saved.To);
-                var resource = saved.Branches.Length == 1
-                    ? $"gym/reports?branch={saved.Branches[0]}"
-                    : "gym/reports/branches?" + string.Join("&", saved.Branches.Select(x => $"branches={x:D}"));
-                resource += $"&from={range.From:yyyy-MM-dd}&to={range.To:yyyy-MM-dd}" +
-                    $"&currency={saved.Currency}&comparison={saved.Comparison}&export=true&format={saved.Format}";
+                string resource;
+                if(saved.Branches.Length==1)
+                {
+                    var zoneId=await w.Db.Database.SqlQuery<string>($"""
+                        SELECT coalesce(nullif(time_zone_id,''),t."Details_TimeZoneId") AS "Value"
+                        FROM public."Tenants" t JOIN public."Branches" b ON b."TenantId"=t."Id"
+                        WHERE t."Id"={w.Scope} AND b."Id"={saved.Branches[0]}
+                        """).SingleAsync(ct);
+                    var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+                    var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),zone).DateTime);
+                    var range=SavedReportRules.Resolve(saved.DateRange,today,saved.From,saved.To);
+                    resource=$"gym/reports?branch={saved.Branches[0]}&from={range.From:yyyy-MM-dd}&to={range.To:yyyy-MM-dd}";
+                }
+                else
+                {
+                    resource="gym/reports/branches?"+string.Join("&",saved.Branches.Select(x=>$"branches={x:D}"))+
+                        $"&dateRange={Uri.EscapeDataString(saved.DateRange)}";
+                    if(saved.DateRange=="custom") resource+=$"&from={saved.From:yyyy-MM-dd}&to={saved.To:yyyy-MM-dd}";
+                }
+                resource+=$"&currency={saved.Currency}&comparison={saved.Comparison}&export=true&format={saved.Format}";
                 w.Record("reports.preference.execute", id);
                 return Results.Ok(new { url = resource, saved.Name, saved.Comparison,
                     comparisonRequested = saved.Comparison != "none" });

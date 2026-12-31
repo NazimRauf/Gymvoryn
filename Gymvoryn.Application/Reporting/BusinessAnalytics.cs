@@ -76,6 +76,41 @@ public static class ReportComparisonBuilder
     }
 }
 
+public sealed record ReportBranchTimeZone(Guid Branch,string? TimeZoneId);
+public sealed record BranchReportingWindow(Guid Branch,string TimeZoneId,AnalyticsRange Current,
+    AnalyticsRange? Previous,string? ComparisonReason);
+
+/// <summary>Builds branch-local date windows for shared multi-branch reports.</summary>
+public static class BranchReportingWindowBuilder
+{
+    public static IReadOnlyList<BranchReportingWindow> Build(IEnumerable<ReportBranchTimeZone> branchSource,
+        string tenantTimeZoneId,DateOnly? from,DateOnly? to,DateTimeOffset now,string comparison,
+        Func<DateOnly,(DateOnly From,DateOnly To)>? localRangeResolver=null)
+    {
+        if(string.IsNullOrWhiteSpace(tenantTimeZoneId)) throw new ArgumentException("Tenant timezone is required.",nameof(tenantTimeZoneId));
+        var branches=branchSource.ToArray();
+        if(branches.Length is <1 or >32 || branches.Any(x=>x.Branch==Guid.Empty) ||
+            branches.Select(x=>x.Branch).Distinct().Count()!=branches.Length)
+            throw new ArgumentException("Branch identities must be distinct and bounded.",nameof(branchSource));
+        var result=new List<BranchReportingWindow>(branches.Length);
+        foreach(var branch in branches.OrderBy(x=>x.Branch))
+        {
+            var zoneId=string.IsNullOrWhiteSpace(branch.TimeZoneId)?tenantTimeZoneId:branch.TimeZoneId;
+            if(!TimeZoneInfo.TryFindSystemTimeZoneById(zoneId,out var zone))
+                throw new ArgumentException("A branch timezone is invalid.",nameof(branchSource));
+            var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now,zone).DateTime);
+            var localRange=from.HasValue||to.HasValue
+                ? (from??today.AddDays(-29),to??today)
+                : localRangeResolver?.Invoke(today)??(today.AddDays(-29),today);
+            var current=new AnalyticsRange(localRange.Item1,localRange.Item2);
+            _=current.Days;
+            var (previous,reason)=ReportComparisonBuilder.Resolve(current,comparison);
+            result.Add(new(branch.Branch,zone.Id,current,previous,reason));
+        }
+        return result;
+    }
+}
+
 public sealed record AnalyticsMember(Guid Id,DateOnly Registered,bool Active);
 public sealed record AnalyticsVisit(Guid Operation,Guid Member,DateOnly Day,bool ConfirmedEntry,int? LocalHour=null);
 public sealed record AttendanceHour(int Hour,int RecordedEntries,int UniqueMembers);
