@@ -7,7 +7,7 @@ internal static class ReportXlsxExporter
 {
     public static byte[] Create(string gymName,Guid branch,AnalyticsRange range,string currency,
         BusinessAnalytics summary,FinancialAnalytics? finance,MembershipAnalytics? memberships,
-        AttendanceTimeAnalytics? attendance,DateTimeOffset generatedAt)
+        AttendanceTimeAnalytics? attendance,DateTimeOffset generatedAt,ReportSlotAnalytics? timeSlots=null)
     {
         using var workbook=new XLWorkbook();
         var overview=workbook.Worksheets.Add("Summary");
@@ -93,6 +93,40 @@ internal static class ReportXlsxExporter
                 for(var column=2;column<=4;column++) sheet.Cell(row,column).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
             }
             sheet.SheetView.FreezeRows(1); sheet.RangeUsed()?.SetAutoFilter();
+        }
+
+        if(attendance is { } heat)
+        {
+            var sheet=workbook.Worksheets.Add("Attendance heatmap");
+            var labels=new[]{"ISO weekday (Monday=1)","Local hour","Entry observations","Unique members"};
+            for(var i=0;i<labels.Length;i++) { sheet.Cell(1,i+1).Value=labels[i]; sheet.Cell(1,i+1).Style.Font.Bold=true; }
+            for(var day=1;day<=7;day++) for(var hour=0;hour<24;hour++)
+            {
+                var row=2+(day-1)*24+hour;
+                var cell=heat.ByWeekdayHour.SingleOrDefault(x=>x.IsoDay==day && x.Hour==hour);
+                sheet.Cell(row,1).Value=day; sheet.Cell(row,2).Value=hour;
+                sheet.Cell(row,3).Value=cell?.RecordedEntries??0; sheet.Cell(row,4).Value=cell?.UniqueMembers??0;
+            }
+            sheet.SheetView.FreezeRows(1); sheet.RangeUsed()?.SetAutoFilter();
+        }
+
+        if(timeSlots is { } slots)
+        {
+            var sheet=workbook.Worksheets.Add("Time-slot usage");
+            sheet.Cell(1,1).Value="Available"; sheet.Cell(1,2).Value=slots.Available;
+            sheet.Cell(2,1).Value="Unavailable reason"; sheet.Cell(2,2).Value=slots.UnavailableReason??"";
+            sheet.Cell(3,1).Value="Attributed entry observations"; sheet.Cell(3,2).Value=slots.AttributedObservations;
+            sheet.Cell(5,1).Value="Slot ID"; sheet.Cell(5,2).Value="Name"; sheet.Cell(5,3).Value="Full day";
+            sheet.Cell(5,4).Value="Assigned members at period end"; sheet.Cell(5,5).Value="Entry observations";
+            sheet.Cell(5,6).Value="Unique members"; sheet.Range(5,1,5,6).Style.Font.Bold=true;
+            for(var i=0;i<slots.Slots.Length;i++)
+            {
+                var item=slots.Slots[i]; var row=i+6;
+                sheet.Cell(row,1).Value=item.Slot.ToString("D"); sheet.Cell(row,2).Value=item.Name;
+                sheet.Cell(row,3).Value=item.FullDay; sheet.Cell(row,4).Value=item.AssignedMembers;
+                sheet.Cell(row,5).Value=item.EntryObservations; sheet.Cell(row,6).Value=item.UniqueMembers;
+            }
+            sheet.SheetView.FreezeRows(5); sheet.Range(5,1,Math.Max(5,slots.Slots.Length+5),6).SetAutoFilter();
         }
 
         foreach(var sheet in workbook.Worksheets) sheet.Columns().AdjustToContents(10,48);

@@ -247,14 +247,20 @@ public sealed class BusinessAnalyticsTests
         var summary=AnalyticsBuilder.Build(range,[],[],[],"PKR");
         var finance=FinancialAnalyticsBuilder.Build(range,
             [Event("income",Guid.Empty,[new("GL/BANK",12.50m,0),new("Income/OTHER",0,12.50m)],new(2026,12,1))],"PKR");
+        var member=Guid.NewGuid();
+        var attendance=AttendanceTimeAnalyticsBuilder.Build(range,[new(Guid.NewGuid(),member,new(2026,12,1),true,6)]);
+        var slots=new Gymvoryn.Infrastructure.Identity.ReportSlotAnalytics(true,null,1,
+            [new(Guid.NewGuid(),"Morning",false,3,1,1)]);
         var bytes=Gymvoryn.Infrastructure.Identity.ReportXlsxExporter.Create("=1+1",Guid.NewGuid(),range,"PKR",
-            summary,finance,null,null,DateTimeOffset.UnixEpoch);
+            summary,finance,null,attendance,DateTimeOffset.UnixEpoch,slots);
 
         Assert.StartsWith("PK",System.Text.Encoding.ASCII.GetString(bytes,0,2));
         using var workbook=new ClosedXML.Excel.XLWorkbook(new MemoryStream(bytes));
         Assert.Contains("Summary",workbook.Worksheets.Select(x=>x.Name));
         Assert.Contains("Daily activity",workbook.Worksheets.Select(x=>x.Name));
         Assert.Contains("Account movement",workbook.Worksheets.Select(x=>x.Name));
+        Assert.Contains("Attendance heatmap",workbook.Worksheets.Select(x=>x.Name));
+        Assert.Contains("Time-slot usage",workbook.Worksheets.Select(x=>x.Name));
         var gymName=workbook.Worksheet("Summary").Cell(2,2);
         Assert.Equal("=1+1",gymName.GetString());
         Assert.Equal(ClosedXML.Excel.XLDataType.Text,gymName.DataType);
@@ -263,6 +269,8 @@ public sealed class BusinessAnalyticsTests
         Assert.Equal(ClosedXML.Excel.XLDataType.Number,workbook.Worksheet("Daily activity").Cell(2,5).DataType);
         Assert.Equal("GL/BANK",workbook.Worksheet("Account movement").Cell(2,1).GetString());
         Assert.Equal(12.50m,workbook.Worksheet("Account movement").Cell(2,2).GetValue<decimal>());
+        Assert.Equal(1,workbook.Worksheet("Attendance heatmap").Cell(32,3).GetValue<int>());
+        Assert.Equal("Morning",workbook.Worksheet("Time-slot usage").Cell(6,2).GetString());
     }
 
     private static Gymvoryn.Domain.Members.FinancialEvent Event(string action,Guid member,

@@ -101,10 +101,18 @@ export function portalTests(path: PortalPath) {
   })
   if (!platform) it('shows actual branch analytics and separates collections from income and invoice charges',async()=>{
     const organizationBlob=vi.fn(async ()=>new Blob(['PK']))
-    const organization=vi.fn(async ()=>({from:'2026-12-01',to:'2026-12-02',currency:'PKR',
+    const organization=vi.fn(async (route:string)=>route.startsWith('gym/reports/branches?')?{
+      from:'2026-12-01',to:'2026-12-02',currency:'PKR',attribution:'Home and visit branch attribution.',attendanceAvailable:true,financeAvailable:true,sourceLimit:100000,rows:[
+        {branch:'branch',registered:20,active:17,newMembers:2,confirmedEntries:8,uniqueVisitMembers:6,
+          collections:1000,invoicedCharges:900,otherIncome:850,operatingExpenses:200,managementOperatingResult:1550},
+        {branch:'branch-2',registered:8,active:6,newMembers:1,confirmedEntries:3,uniqueVisitMembers:2,
+          collections:300,invoicedCharges:400,otherIncome:20,operatingExpenses:100,managementOperatingResult:320}]
+    }:{from:'2026-12-01',to:'2026-12-02',currency:'PKR',
       members:{registered:20,active:17,newMembers:2},attendance:{confirmedEntries:8,uniqueVisitors:6,peakHour:18,
         byHour:[{hour:18,recordedEntries:5,uniqueMembers:4}],byWeekday:[{isoDay:2,recordedEntries:8,uniqueMembers:6}],
         byWeekdayHour:[{isoDay:2,hour:18,recordedEntries:5,uniqueMembers:4}]},
+      timeSlots:{available:true,unavailableReason:null,attributedObservations:3,slots:[{slot:'slot-1',name:'Morning',fullDay:false,
+        assignedMembers:5,entryObservations:3,uniqueMembers:2}]},
       memberships:{active:10,frozen:1,suspended:1,expired:2,scheduled:1,cancelled:1,assignments:2,renewals:1,
         expiringWithin7Days:1,expiringWithin15Days:2,expiringWithin30Days:4,activeByPlan:{BASIC:8,PLUS:2},
         activeByPackageVersion:{'BASIC@v1':6,'BASIC@v2':2,'PLUS@v1':2},
@@ -115,13 +123,19 @@ export function portalTests(path: PortalPath) {
         receivables:{available:true,current:{invoiceCount:1,outstanding:100},days1To30:{invoiceCount:1,outstanding:50},
           days31To60:{invoiceCount:0,outstanding:0},days61To90:{invoiceCount:0,outstanding:0},
           over90:{invoiceCount:0,outstanding:0},missingDueDate:{invoiceCount:0,outstanding:0}}},daily:[{day:'2026-12-01',newMembers:2,
-        confirmedEntries:8,uniqueMembers:6,collections:1000,income:850,expenses:200}]}))
+        confirmedEntries:8,uniqueMembers:6,collections:1000,income:850,expenses:200}]})
     render(<QueryClientProvider client={new QueryClient()}><BusinessReports
       session={{organization,organizationBlob} as unknown as Session} branch="branch" locale="en-PK"
-      permissions={['reports.view','reports.export','finance.reports']}/></QueryClientProvider>)
+      branches={[{id:'branch',name:'Main'},{id:'branch-2',name:'Second'}]}
+      permissions={['reports.view','reports.export','finance.reports','members.view','attendance.view']}/></QueryClientProvider>)
+    await screen.findByText('Financial activity')
+    fireEvent.click(screen.getByLabelText('Second'))
+    expect(await screen.findByRole('table',{name:/Branch business comparison/})).toBeVisible()
+    expect(screen.getAllByText('Second')).toHaveLength(2)
+    expect(organization).toHaveBeenCalledWith(expect.stringContaining('branches=branch&branches=branch-2'),undefined,expect.anything())
     expect(await screen.findAllByText('Collections')).toHaveLength(3)
     expect(screen.getAllByText('Income')).toHaveLength(1)
-    expect(screen.getByText('Other income')).toBeVisible()
+    expect(screen.getAllByText('Other income')).toHaveLength(2)
     expect(screen.getByText('Invoiced charges')).toBeVisible()
     expect(screen.getByRole('table',{name:'Journal movement by financial account for the selected period'})).toBeVisible()
     expect(screen.getByRole('table',{name:/Receivable aging/})).toBeVisible()
@@ -131,6 +145,7 @@ export function portalTests(path: PortalPath) {
     expect(screen.getByRole('table',{name:'Active memberships by historical package version'})).toBeVisible()
     expect(screen.getByText('Attendance observations by local hour and weekday')).toBeVisible()
     expect(screen.getByRole('table',{name:'Attendance heatmap by weekday and local hour (recorded observations)'})).toBeVisible()
+    expect(screen.getByRole('table',{name:'Current direct-member assignments and period observations by logical slot'})).toBeVisible()
     expect(screen.getByText(/Peak recorded observation hour/)).toBeVisible()
     expect(screen.getByText(/Recorded entries are software observations/)).toBeVisible()
     expect(screen.getByRole('button',{name:'Export CSV'})).toBeVisible()

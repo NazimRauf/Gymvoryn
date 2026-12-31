@@ -15,6 +15,8 @@ type Report={from:string;to:string;currency:string;
     byHour:{hour:number;recordedEntries:number;uniqueMembers:number}[];
     byWeekday:{isoDay:number;recordedEntries:number;uniqueMembers:number}[];
     byWeekdayHour:{isoDay:number;hour:number;recordedEntries:number;uniqueMembers:number}[]}|null;
+  timeSlots:{available:boolean;unavailableReason:string|null;attributedObservations:number;
+    slots:{slot:string;name:string;fullDay:boolean;assignedMembers:number;entryObservations:number;uniqueMembers:number}[]};
   finance:{cashReceived:number;refunds:number;collections:number;invoicedCharges:number;otherIncome:number;
     expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number;
     accountMovements:{account:string;externalDebit:number;externalCredit:number;openingBalanceNet:number;internalTransferNet:number}[];
@@ -25,12 +27,18 @@ type Report={from:string;to:string;currency:string;
     collections:number|null;income:number|null;expenses:number|null}[]}
 type Range={from:string;to:string}
 type AgingBucket={invoiceCount:number;outstanding:number}
+type BranchChoice={id:string;name:string}
+type BranchComparison={branch:string;registered:number|null;active:number|null;newMembers:number|null;confirmedEntries:number|null;
+  uniqueVisitMembers:number|null;collections:number|null;invoicedCharges:number|null;otherIncome:number|null;operatingExpenses:number|null;managementOperatingResult:number|null}
 const date=(value:string)=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'))
 const amount=(value:number,currency:string,locale:Locale)=>formatAmount(value,locale,currency)
+const count=(value:number|null)=>value==null?'Unavailable':value.toLocaleString()
 
-export default function BusinessReports({session,branch,permissions,locale}:{session:Session;branch:string;permissions:string[];locale:Locale}) {
+export default function BusinessReports({session,branch,branches=[],permissions,locale}:{session:Session;branch:string;
+  branches?:BranchChoice[];permissions:string[];locale:Locale}) {
   const [range,choose]=useState<Range>({from:'',to:''})
   const [applied,setApplied]=useState<Range>({from:'',to:''})
+  const [comparisonBranches,setComparisonBranches]=useState<string[]>(branch?[branch]:[])
   const [message,notify]=useState('')
   const canFinance=permissions.includes('finance.reports')
   const canExport=permissions.includes('reports.export')
@@ -39,6 +47,14 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
     queryFn:({signal})=>session.organization<Report>(`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR${
       applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}`,undefined,signal)})
   const data=report.data
+  const comparison=useQuery({queryKey:['business-report-branches',comparisonBranches,applied],retry:false,
+    enabled:!session.local && permissions.includes('reports.view') && comparisonBranches.length>=2,
+    queryFn:({signal})=>{
+      const query=new URLSearchParams({currency:'PKR'})
+      comparisonBranches.forEach(id=>query.append('branches',id))
+      if(applied.from&&applied.to) {query.set('from',applied.from);query.set('to',applied.to)}
+      return session.organization<{rows:BranchComparison[];attribution:string;attendanceAvailable:boolean;financeAvailable:boolean;sourceLimit:number}>(`gym/reports/branches?${query}`,undefined,signal)
+    }})
   const peak=Math.max(1,...(data?.daily??[]).map(x=>x.confirmedEntries??0))
   function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -72,6 +88,26 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
   if(!branch || session.local)return <Card>Select an authorized cloud branch to view business reports.</Card>
   if(!data)return <Card><h2>Business reports</h2><p>{report.isError?'Report data is unavailable. Check access and try again.':'Loading branch report…'}</p></Card>
   return <section className="org">
+    {branches.length>1&&<Card><h3>Compare authorized branches</h3>
+      <p>Choose two or more branches. The server checks access to every selected branch. Member account counts use home branch; attendance uses visit branch. A person visiting multiple branches appears once in each branch row.</p>
+      <fieldset><legend>Branches (up to 32)</legend>{branches.slice(0,32).map(item=><label key={item.id}>
+        <input type="checkbox" checked={comparisonBranches.includes(item.id)} disabled={!comparisonBranches.includes(item.id)&&comparisonBranches.length>=32}
+          onChange={event=>setComparisonBranches(current=>event.target.checked?[...current,item.id]:current.filter(id=>id!==item.id))}/>{item.name}</label>)}</fieldset>
+      {comparisonBranches.length>=2&&<div className="table-scroll">{comparison.isError?<p role="status">Branch comparison is unavailable or not authorized.</p>:comparison.data?<>
+        <table><caption>Branch business comparison for {date(comparison.data.rows.length?applied.from||data.from:data.from)} â€“ {date(applied.to||data.to)}</caption>
+          <thead><tr><th scope="col">Branch</th><th scope="col">Home-branch members</th><th scope="col">Active</th><th scope="col">New</th>
+            <th scope="col">Visit-branch entries</th><th scope="col">Unique visiting members</th>{canFinance&&<>
+            <th scope="col">Net collections</th><th scope="col">Invoice charges</th><th scope="col">Other income</th><th scope="col">Operating expenses</th><th scope="col">Management result</th></>}</tr></thead>
+          <tbody>{comparison.data.rows.map(row=><tr key={row.branch}><th scope="row">{branches.find(item=>item.id===row.branch)?.name??row.branch}
+            </th><td>{count(row.registered)}</td><td>{count(row.active)}</td><td>{count(row.newMembers)}</td>
+            <td>{count(row.confirmedEntries)}</td><td>{count(row.uniqueVisitMembers)}</td>{canFinance&&<>
+            <td>{row.collections==null?'Unavailable':amount(row.collections,data.currency,locale)}</td><td>{row.invoicedCharges==null?'Unavailable':amount(row.invoicedCharges,data.currency,locale)}</td>
+            <td>{row.otherIncome==null?'Unavailable':amount(row.otherIncome,data.currency,locale)}</td><td>{row.operatingExpenses==null?'Unavailable':amount(row.operatingExpenses,data.currency,locale)}</td>
+            <td>{row.managementOperatingResult==null?'Unavailable':amount(row.managementOperatingResult,data.currency,locale)}</td></>}</tr>)}</tbody>
+        </table><p>{comparison.data.attribution} Finance totals use journal branch and the existing management reporting basis.</p>
+        {(!comparison.data.attendanceAvailable||!comparison.data.financeAvailable)&&<p role="status">Some branch metrics are unavailable because permission is missing or the bounded {comparison.data.sourceLimit.toLocaleString()}-event source limit was exceeded.</p>}
+      </>:<p role="status">Loading authorized branch comparisonâ€¦</p>}</div>}
+    </Card>}
     <Card>
       <div className="eyebrow">Branch analytics · {data.currency}</div>
       <h2>Business reports</h2>
@@ -115,6 +151,17 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
             return <td key={hour} aria-label={`${count} recorded observations`}>{count.toLocaleString()}</td>
           })}</tr>)}</tbody>
       </table><p>Monday is 1, Sunday is 7. Cells count observations in tenant-local time; they do not estimate occupancy.</p></div>
+    </Card>}
+    {data.attendance&&<Card><h3>Logical time-slot utilization</h3>
+      {data.timeSlots.available?<><p>{data.timeSlots.attributedObservations.toLocaleString()} entry observations were attributed to one matching direct-member logical slot. The overlap rule assigns an observation to the shortest open interval, then the lowest slot ID. This is a desired-policy correlation, not evidence that a physical device enforced the schedule or that a member entered.</p>
+        <div className="table-scroll"><table><caption>Current direct-member assignments and period observations by logical slot</caption>
+          <thead><tr><th scope="col">Time slot</th><th scope="col">Schedule</th><th scope="col">Assigned members at period end</th>
+            <th scope="col">Entry observations attributed</th><th scope="col">Unique members observed</th></tr></thead>
+          <tbody>{data.timeSlots.slots.map(row=><tr key={row.slot}><th scope="row">{row.name}</th>
+            <td>{row.fullDay?'24-hour access':'Configured weekly logical schedule'}</td>
+            <td>{row.assignedMembers.toLocaleString()}</td><td>{row.entryObservations.toLocaleString()}</td><td>{row.uniqueMembers.toLocaleString()}</td></tr>)}</tbody>
+        </table><p>Package-based access rules and policy history beyond the bounded read are reported unavailable rather than partially counted. Door-level mapping is not inferred from these branch observations.</p></div>
+      </>:<p role="status">Logical time-slot analytics are unavailable: {data.timeSlots.unavailableReason??'policy evidence is incomplete'}.</p>}
     </Card>}
     {canFinance&&data.finance&&<Card>
       <h3>Financial activity</h3>

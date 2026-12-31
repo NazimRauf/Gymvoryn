@@ -1,16 +1,23 @@
 using Gymvoryn.Application.Reporting;
+using Gymvoryn.Devices.Core;
 using Gymvoryn.Domain.Members;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace Gymvoryn.Infrastructure.Identity;
 
 internal static partial class MemberApi
 {
     private sealed record ReportMember(Guid Id,DateOnly Registered,bool Active);
+    private sealed record BranchMemberAggregate(Guid Branch,int Registered,int Active,int NewMembers);
+    private sealed record ReportSlotPolicyRow(Guid Controller,DateTimeOffset Recorded,string Data,long Revision);
+    private sealed record BranchReportRow(Guid Branch,int? Registered,int? Active,int? NewMembers,
+        int? ConfirmedEntries,int? UniqueVisitMembers,decimal? Collections,decimal? InvoicedCharges,
+        decimal? OtherIncome,decimal? OperatingExpenses,decimal? ManagementOperatingResult);
     private static void MapReports(WebApplication app)
     {
         app.MapGet("/api/v1/gym/reports", (Guid branch,DateOnly? from,DateOnly? to,string currency,bool? export,string? format,
@@ -53,10 +60,59 @@ internal static partial class MemberApi
                     WHERE tenant={w.Scope} AND branch={branch} AND kind='correct' AND target=ANY({operationIds})
                     """).ToArrayAsync(ct);
                 var correctionIds=corrected.ToHashSet();
-                var visits=activityRows.Select(x=>x.Decode()).Select(x=>new AnalyticsVisit(x.Input.Operation,
+                var activityFacts=activityRows.Select(x=>x.Decode()).ToArray();
+                var visits=activityFacts.Select(x=>new AnalyticsVisit(x.Input.Operation,
                     x.Input.Member??Guid.Empty,x.Day,x.Status is not ("Denied" or "Reentry") && !correctionIds.Contains(x.Input.Operation),
                     TimeZoneInfo.ConvertTime(x.At,zone).Hour)).ToArray();
                 var attendanceTime=hasAttendance?AttendanceTimeAnalyticsBuilder.Build(window,visits):null;
+                ReportSlotAnalytics slotAnalytics=new(false,hasAttendance?"device_permission_missing":"attendance_permission_missing",
+                    0,[]);
+                if(hasAttendance && p.Permissions.Contains("devices.view"))
+                {
+                    const int slotHistoryLimit=5000;
+                    var startUtc=new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(start.ToDateTime(TimeOnly.MinValue),zone));
+                    var endUtc=new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(end.AddDays(1).ToDateTime(TimeOnly.MinValue),zone));
+                    var before=await w.Db.Database.SqlQuery<ReportSlotPolicyRow>($"""
+                        SELECT DISTINCT ON(controller) controller AS "Controller",recorded AS "Recorded",
+                            body::text AS "Data",revision AS "Revision" FROM public.access_journal
+                        WHERE tenant={w.Scope} AND branch={branch} AND kind='policy' AND recorded<{startUtc}
+                        ORDER BY controller,version DESC LIMIT {slotHistoryLimit+1}
+                        """).ToArrayAsync(ct);
+                    var changes=await w.Db.Database.SqlQuery<ReportSlotPolicyRow>($"""
+                        SELECT controller AS "Controller",recorded AS "Recorded",body::text AS "Data",
+                            revision AS "Revision" FROM public.access_journal
+                        WHERE tenant={w.Scope} AND branch={branch} AND kind='policy'
+                          AND recorded>={startUtc} AND recorded<{endUtc} ORDER BY revision LIMIT {slotHistoryLimit+1}
+                        """).ToArrayAsync(ct);
+                    var complete=before.Length<=slotHistoryLimit && changes.Length<=slotHistoryLimit &&
+                        before.Length+changes.Length<=slotHistoryLimit;
+                    var snapshots=new List<ReportSlotSnapshot>();
+                    if(complete)
+                    {
+                        foreach(var row in before.Concat(changes))
+                        {
+                            AccessPlan? plan;
+                            try { plan=JsonSerializer.Deserialize<AccessPlan>(row.Data,Json); }
+                            catch(JsonException) { complete=false; break; }
+                            if(plan is null) { complete=false; break; }
+                            var unresolved=plan.Groups.Any(g=>g.Enabled && !g.Revoked &&
+                                (g.Package is not null || g.Mode is "restrict" or "inherit" ||
+                                 g.Member.HasValue && g.Windows.Length>0 && g.SlotIds is not {Length:>0}));
+                            var assignments=plan.Groups.Where(g=>g.Member.HasValue && g.Enabled && !g.Revoked &&
+                                    g.Mode is "add" or "replace" && g.SlotIds is {Length:>0})
+                                .SelectMany(g=>g.SlotIds!.Select(id=>(Group:g,Slot:plan.Slots?.FirstOrDefault(s=>s.Id==id))))
+                                .Where(x=>x.Slot is not null)
+                                .Select(x=>new ReportSlotAssignment(x.Group.Member!.Value,x.Slot!,x.Group.From,x.Group.Until,x.Group.Holidays??[]))
+                                .ToArray();
+                            snapshots.Add(new(row.Controller,row.Revision,row.Recorded,assignments,unresolved));
+                        }
+                    }
+                    var slotVisits=activityFacts.Select(x=>new ReportSlotVisit(x.Input.Operation,x.Input.Member??Guid.Empty,
+                        x.At,TimeZoneInfo.ConvertTime(x.At,zone).DateTime,
+                        x.Status is not ("Denied" or "Reentry") && !correctionIds.Contains(x.Input.Operation))).ToArray();
+                    var slots=ReportSlotAnalyticsBuilder.Build(endUtc.AddTicks(-1),end,slotVisits,snapshots,complete);
+                    slotAnalytics=slots;
+                }
 
                 var ledgerRows=hasFinance?await w.Db.Database.SqlQuery<FeeRow>($"""
                     SELECT revision AS "Revision",data::text AS "Data" FROM public.member_finance
@@ -86,7 +142,9 @@ internal static partial class MemberApi
                     members=hasMembers?new {summary.Registered,summary.Active,summary.NewMembers}:null,
                     memberships=membershipReport,
                     attendance=hasAttendance?new {summary.ConfirmedEntries,summary.UniqueVisitors,
-                        peakHour=attendanceTime!.PeakHour,byHour=attendanceTime.ByHour,byWeekday=attendanceTime.ByWeekday}:null,
+                        peakHour=attendanceTime!.PeakHour,byHour=attendanceTime.ByHour,byWeekday=attendanceTime.ByWeekday,
+                        byWeekdayHour=attendanceTime.ByWeekdayHour}:null,
+                    timeSlots=slotAnalytics,
                     finance=hasFinance?new {cashReceived=financial!.CashReceived,refunds=financial.Refunds,
                         collections=financial.NetCollections,invoicedCharges=financial.InvoicedCharges,
                         otherIncome=financial.OtherIncome,expenses=financial.OperatingExpenses,
@@ -114,7 +172,7 @@ internal static partial class MemberApi
                 {
                     var gymName=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_Name" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
                     var bytes=ReportXlsxExporter.Create(gymName,branch,window,currency,summary,financial,membershipReport,attendanceTime,
-                        TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc));
+                        TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc),slotAnalytics);
                     return Results.File(bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","business-report.xlsx");
                 }
                 var csv=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");
@@ -130,6 +188,84 @@ internal static partial class MemberApi
                     csv.Append("\r\n");
                 }
                 return Results.File(Encoding.UTF8.GetBytes(csv.ToString()),"text/csv; charset=utf-8","business-report.csv");
+            },ct,"reports"));
+
+        app.MapGet("/api/v1/gym/reports/branches",(Guid[] branches,DateOnly? from,DateOnly? to,string currency,
+            IdentityStore store,RequestIdentity user,TimeProvider clock,CancellationToken ct)=>
+            Run(store,user,clock,false,async(w,p,allowed)=>
+            {
+                var selected=branches.Distinct().Order().ToArray();
+                if(selected.Length is <2 or >32 || selected.Any(x=>!allowed.Contains(x)) ||
+                    !p.Permissions.Contains("reports.view")) throw new AccessDenied();
+                if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper)) throw new InvalidInput();
+                var zoneId=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
+                var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+                var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),zone).DateTime);
+                var start=from??today.AddDays(-29); var end=to??today;
+                if(start>end || end.DayNumber-start.DayNumber>=366) throw new InvalidInput();
+                var window=new AnalyticsRange(start,end);
+                BranchMemberAggregate[] memberRows=[];
+                if(p.Permissions.Contains("members.view"))
+                    memberRows=await w.Db.Database.SqlQuery<BranchMemberAggregate>($"""
+                        SELECT branch AS "Branch",count(*)::int AS "Registered",
+                            count(*) FILTER(WHERE status={(int)MemberStatus.Active})::int AS "Active",
+                            count(*) FILTER(WHERE registered>={start} AND registered<={end})::int AS "NewMembers"
+                        FROM public.members WHERE tenant={w.Scope} AND branch=ANY({selected}) GROUP BY branch
+                        """).ToArrayAsync(ct);
+                const int sourceLimit=100_000;
+                var visitsByBranch=new Dictionary<Guid,(int Entries,int Unique)>();
+                var attendanceAvailable=p.Permissions.Contains("attendance.view");
+                if(attendanceAvailable)
+                {
+                    var rows=await Activities(w).Where(x=>selected.Contains(x.Branch) && x.Kind=="in" &&
+                        x.Day>=start && x.Day<=end).OrderBy(x=>x.Revision).Take(sourceLimit+1).ToArrayAsync(ct);
+                    attendanceAvailable=rows.Length<=sourceLimit;
+                    var decoded=attendanceAvailable?rows.Select(x=>x.Decode()).ToArray():[];
+                    var ids=decoded.Select(x=>x.Input.Operation).Distinct().ToArray();
+                    var corrected=ids.Length==0?[]:await w.Db.Database.SqlQuery<Guid>($"""
+                        SELECT target AS "Value" FROM public.device_activity WHERE tenant={w.Scope}
+                            AND branch=ANY({selected}) AND kind='correct' AND target=ANY({ids})
+                        """).ToArrayAsync(ct);
+                    var corrections=corrected.ToHashSet();
+                    foreach(var group in decoded.Where(x=>x.Status is not ("Denied" or "Reentry") &&
+                            !corrections.Contains(x.Input.Operation) && x.Input.Member.HasValue)
+                            .GroupBy(x=>x.Input.Branch))
+                        visitsByBranch[group.Key]=(group.Count(),group.Select(x=>x.Input.Member!.Value).Distinct().Count());
+                }
+                var financeByBranch=new Dictionary<Guid,FinancialAnalytics>();
+                var financeAvailable=p.Permissions.Contains("finance.reports");
+                if(financeAvailable)
+                {
+                    var rows=await w.Db.Database.SqlQuery<FeeRow>($"""
+                        SELECT revision AS "Revision",data::text AS "Data" FROM public.member_finance
+                        WHERE tenant={w.Scope} AND branch=ANY({selected}) AND currency={currency}
+                          AND business_day>={start} AND business_day<={end} ORDER BY revision LIMIT {sourceLimit+1}
+                        """).ToArrayAsync(ct);
+                    financeAvailable=rows.Length<=sourceLimit;
+                    var events=financeAvailable?rows.Select(x=>x.Decode()).ToArray():[];
+                    foreach(var group in events.GroupBy(x=>x.Command.Branch))
+                        financeByBranch[group.Key]=FinancialAnalyticsBuilder.Build(window,group,currency);
+                }
+                var rowsOut=selected.Select(branch=>{
+                    var m=memberRows.SingleOrDefault(x=>x.Branch==branch);
+                    var v=visitsByBranch.GetValueOrDefault(branch);
+                    var f=financeByBranch.GetValueOrDefault(branch);
+                    return new BranchReportRow(branch,
+                        p.Permissions.Contains("members.view")?m?.Registered:null,
+                        p.Permissions.Contains("members.view")?m?.Active:null,
+                        p.Permissions.Contains("members.view")?m?.NewMembers:null,
+                        attendanceAvailable?v.Entries:null,
+                        attendanceAvailable?v.Unique:null,
+                        financeAvailable?f?.NetCollections:null,
+                        financeAvailable?f?.InvoicedCharges:null,
+                        financeAvailable?f?.OtherIncome:null,
+                        financeAvailable?f?.OperatingExpenses:null,
+                        financeAvailable?f?.ManagementOperatingResult:null);
+                }).ToArray();
+                w.Record("reports.branch_comparison");
+                return Results.Ok(new {from=start,to=end,currency,rows=rowsOut,
+                    attendanceAvailable,financeAvailable,sourceLimit,
+                    attribution="Member account counts use stored home branch; attendance uses visit branch. Financial values use journal branch. Unique visiting members are distinct within each branch and may appear in multiple branches."});
             },ct,"reports"));
     }
 }

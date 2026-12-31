@@ -610,7 +610,7 @@ export default function Workspace({
       branches={memberBranches}
     />
   ) : page === 'reports' && !session.platform && !session.local && user.permissions.includes('reports.view') ? (
-    <BusinessReports key={selected} session={session} branch={selected??''} permissions={user.permissions} locale={locale}/>
+    <BusinessReports key={selected} session={session} branch={selected??''} branches={memberBranches} permissions={user.permissions} locale={locale}/>
   ) : page === 'licenses' ? (
     session.platform ? (
       <Organizations key={page} session={session} user={user} branches={false} licensing />
