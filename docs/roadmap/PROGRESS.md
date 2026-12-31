@@ -2,7 +2,7 @@
 
 ## Current source checkpoint
 
-- Resume source checkpoint 12.14: `ff2690a` on `main`; preserve unrelated and private files.
+- Resume source checkpoint 12.15: `38ef1c7` on `main`. Phase 12 remains incomplete; preserve unrelated and private files.
 - Phase: 12 active; partial implementation and partial verification.
 - Preserved unrelated workspace state: `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` modified; private handover/login files remain untracked and unread.
 
@@ -24,6 +24,7 @@
 | `063d49a` (12.12) | Package-aware slots and invoice/payment status reporting | Full solution build 0 warnings/errors; 300 discovered, 258 passed, 42 skipped, 0 failed from a full rebuilt suite after the 12.12 source. Gym Web 31/31 and build/lint passed. PostgreSQL skips remain unqualified. |
 | `f915e07` (12.13) | Historical package invoice performance and non-renewal cohort | Full solution Release 0 warnings/errors; backend xUnit 301 discovered, 259 passed, 42 skipped, 0 failed; Gym Web 31/31; SuperAdmin 18/18. PostgreSQL skips remain unqualified. |
 | `ff2690a` (12.14) | Transparent 30-day renewal and receivable exposure | Focused xUnit 1/1; backend 302 discovered, 260 passed, 42 PostgreSQL-dependent skipped, 0 failed; full solution Release 0/0; Gym Web 31/31; SuperAdmin 18/18; both React builds/ESLint passed. |
+| `38ef1c7` (12.15) | Platform tenant growth and SaaS plan analytics | Previously reported rebuilt backend xUnit 303 discovered, 261 passed, 42 PostgreSQL-dependent skipped, 0 failed; full solution Release 0/0; Gym Web 31/31; SuperAdmin 19/19; both React builds/ESLint passed. Resumed bounded VSTest matched the DLL then stalled after discovery for 60 seconds with no test result. Platform SQL remains database-unverified. |
 
 ## Owner verification recovery
 
@@ -57,11 +58,18 @@
 - Report Center and genuine XLSX include the forecast values and explanatory assumptions. No expected collection is labeled guaranteed.
 - Focused forecast xUnit passed 1/1. Full backend xUnit after final Release build: 302 discovered, 260 passed, 42 PostgreSQL-dependent skipped, 0 failed. Full solution Release build: 0 warnings/errors. Gym Web 31/31 and SuperAdmin 18/18; both production builds and ESLint passed.
 - Next: genuine PDF, saved/scheduled reports, broader platform/device analytics, PostgreSQL/RLS and report performance/security qualification. No production forecast qualification is claimed.
+
+## Source increment 12.15 (`38ef1c7`)
+
+- Platform tenant statistics now includes 12 UTC monthly tenant registration counts. Platform SaaS summary now includes plan-version distribution, cancelled subscriptions and normalized recurring MRR/ARR for active currencies even when there are no invoice rows. MRR/ARR are from recurring plan price; collections remain separate.
+- SuperAdmin dashboard renders an accessible plan-version table and 12-month tenant growth table. Shared UI tests cover both; backend unit covers MRR/ARR with no invoice rows.
+- Previously reported backend xUnit: 303 discovered, 261 passed, 42 PostgreSQL-dependent skipped, 0 failed. Full solution Release build 0 warnings/errors. Gym Web 31/31; SuperAdmin 19/19. Both production builds and both app ESLint passed. A resumed bounded VSTest run then stalled after discovery for 60 seconds without a result; this is not counted as a pass.
+- PDF remains unavailable after license review: cached PDFsharp preview is AGPL; PdfSharpCore is MIT but brings legacy font/image dependencies and there is no bundled local Unicode font. Saved/scheduled reporting persistence, broader device/install capacity, aggregate sync/backup analytics, and PostgreSQL/RLS qualification remain open.
 - PostgreSQL/RLS and API authorization remain unverified. PDF and saved/scheduled report persistence remain open; historical collection trends and wider SuperAdmin/device analytics remain open.
 
 ## Current continuation state
 
-The block below is historical checkpoint context. Current resume point is `ff2690a` with 12.14 verified and recorded above. Remaining implementation is not just verification: the next substantive slices are genuine PDF export, persisted saved/scheduled reports, and wider platform/device analytics. PostgreSQL, RLS, report API, export authorization, historical financial query behavior, and performance are unqualified.
+The block below is historical checkpoint context. Current resume point is `38ef1c7` with 12.15 committed. Remaining implementation is not just verification: genuine PDF export, persisted saved/scheduled reports, and wider platform/device analytics remain open. PostgreSQL, RLS, report API, export authorization, historical financial query behavior, and performance are unqualified.
 
 - Package-version active membership aggregation and accessible display are checkpointed at `f052264`. The test compiles; testhost connection failure prevents execution.
 - Receivable aging service/API/UI and regression test are checkpointed at `7f102b3`. Aging uses actual due dates and verified ledger allocations, is limited to 2,000 history events, and returns unavailable when the source exceeds the cap. Backend xUnit remains unverified.

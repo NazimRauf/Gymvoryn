@@ -2,7 +2,7 @@
 
 **Phase:** Advanced reporting and business analytics. Phase 12 remains incomplete; do not start Phase 13.
 
-**Resume source checkpoint:** `ff2690a` (`Add transparent business exposure forecast`); source batch 12.14 is implemented and verified. Current normal-runner backend xUnit: 302 discovered, 260 passed, 42 skipped, 0 failed. Gym Web: 31/31; SuperAdmin: 18/18. Do not count earlier overlapping runs again.
+**Resume source checkpoint:** `38ef1c7` (`Add platform tenant and subscription analytics`). Platform batch 12.15 is locally checkpointed. A previously reported rebuilt backend xUnit run had 303 discovered, 261 passed, 42 PostgreSQL-dependent skipped, 0 failed; on this resumed run VSTest matched the test DLL, then stalled after discovery for 60 seconds without a result. Gym Web: 31/31; SuperAdmin: 19/19. Do not combine historical runs. Latest backend execution is not independently reconfirmed in this sandbox.
 
 ## Implemented in the active continuation
 
@@ -17,13 +17,14 @@
 - The owner-reported 295-case `--no-build` assembly is consistent with checkpoint `53db68c`: the local Release test DLL was written after both 12.11 commits and contains `ReportSlotAnalyticsTests` and its overlap/overnight test name. Its checkpoint SHA-256 was `45A812EE7D38DCC666D204EBDF2A4E829061D1312B8F0FABBB6AA6F48FDB1687`. The external run did not report its DLL path/hash, so exact identity is not proven. It predates current package-slot and payment analytics changes.
 - Active batch adds exact package/version slot matching against membership state at observation time and period end, and ledger-derived invoice/payment status totals in JSON, Report Center, and XLSX. New cases have direct-harness evidence only.
 - Current batch adds historical package invoice performance from stored membership period versions, invoice totals, ledger allocations, credits and balances. It also reports non-renewal within a complete 30-day observation window separately from confirmed churn. The rebuilt backend xUnit suite covers this batch.
+- Batch `38ef1c7` adds 12 UTC months of tenant registration growth to platform tenant statistics, and actual SaaS plan-version distribution and cancellation counts to platform billing summary. MRR/ARR use recurring plan prices, normalize annual and monthly terms, exclude one-time fees, and appear for active currencies without invoice rows. A regression covers an active currency with no invoice rows. Web and SuperAdmin suites were rerun after this checkpoint (31/31 and 19/19); both app production builds and lint passed. The full Release build for this source batch was 0 warnings/errors. Backend test execution stalled in the resumed sandbox after discovery; compilation and the prior xUnit run are not new passes.
 
 ## Verification environment diagnosis
 
 - `global.json` pins .NET SDK 10.0.405; SDK 11.0.101 is also installed. Runtime 10.0.16 is available. `dotnet` MSBuild reports 18.9.25; active Visual Studio MSBuild is `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe`, version 18.13.2.60702.
 - The pinned `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` is installed in `C:\Users\Techno One IT\.nuget\packages`, with `Sdk.props` and `Sdk.targets`. Default `dotnet nuget locals global-packages` instead resolves to `C:\Users\CodexSandboxOffline\.nuget\packages`. Process-only `NUGET_PACKAGES` pointing at the existing cache resolves the SDK; full solution Release build then succeeds with 0 warnings/errors. No package was installed and no project SDK pin was changed.
 - NuGet sources are nuget.org and the Visual Studio offline package folder. `curl.exe -I --connect-timeout 5 --max-time 8 https://api.nuget.org/v3/index.json` exited 7 before TLS with “Could not connect to server”; the vulnerability audit is therefore network-blocked and unverified.
-- Codex sandbox VSTest diagnostics still show `SocketException (10013)` before discovery. The owner’s normal Visual Studio 2026 Developer PowerShell environment successfully ran the current full backend assembly after source rebuild: 302 discovered, 260 passed, 42 PostgreSQL-dependent skipped, 0 failed. This demonstrates that normal-runner xUnit execution works; it does not qualify database behavior. Do not weaken Defender, firewall or sandbox controls.
+- Earlier normal Visual Studio Developer PowerShell runs succeeded on their reported assemblies (12/12 focused and 303/261/42 for a later full rebuild). The resumed sandbox run on this turn matched the backend DLL, then stalled after discovery for 60 seconds with no results. Exact assembly identity for the earlier run is not established here. Do not weaken Defender, firewall or sandbox controls.
 
 ## Exact normal user PowerShell verification
 
@@ -45,6 +46,6 @@ If the normal-runner execution fails, retain its diagnostic log. Do not edit fir
 
 ## Next implementation priorities
 
-Source checkpoint `ff2690a` adds a 30-day exposure builder using actual future invoice due dates and stored membership package prices, excludes ambiguous active terms and labels renewal exposure as an assumption. The Report Center and XLSX include the metrics. Continue genuine PDF, persisted saved/scheduled reports, expanded platform/device analytics, and query/export bounds. Branch and slot endpoints still need real PostgreSQL/RLS verification. Preserve all Phase 13 and device-sync requirements.
+Source checkpoint `ff2690a` adds a 30-day exposure builder using actual future invoice due dates and stored membership package prices, excludes ambiguous active terms and labels renewal exposure as an assumption. Batch 12.15 adds tenant and SaaS platform trends. Continue with persisted saved/scheduled reports and broader device/license/sync/backup analytics. Genuine PDF remains blocked pending a commercially suitable, security-reviewed library and local Unicode font path. Branch, tenant-growth and billing queries still need real PostgreSQL/RLS verification.
 
-PostgreSQL remains deferred. Do not retry provisioning. `ff2690a` is the latest committed source point. The next independent work is genuine PDF, persisted saved/scheduled reports and broader SuperAdmin/device analytics. Stage only reviewed paths; preserve `Gymvoryn.slnLaunch`, `docs/PHASE_10F_COMPLETION_REPORT.md`, and all private untracked files. Never read private login files or push.
+PostgreSQL remains deferred. Do not retry provisioning. `38ef1c7` is the latest source checkpoint. Next independent work is persisted saved/scheduled reports, broader device/license/sync/backup analytics, and revisiting PDF only with an acceptable library and font. Stage only reviewed paths; preserve unrelated launch/Phase 10F edits and all private untracked files. Never read private login files or push.

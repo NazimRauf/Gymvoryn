@@ -170,3 +170,18 @@ The source increment is checkpointed at `53db68c` (`Add branch and time-slot rep
 - Report Center and genuine XLSX include these values and assumptions. No PDF or scheduled report persistence is claimed.
 - Focused xUnit test: 1/1. Full backend xUnit after the final source build: **302 discovered, 260 passed, 42 PostgreSQL-dependent skipped, 0 failed**. Full solution Release build: **0 warnings, 0 errors**. Gym Web: **31/31**, SuperAdmin: **18/18**. Both React production builds and both application ESLint checks passed.
 - Source checkpoint `ff2690a` records this increment. PostgreSQL/RLS, actual report endpoint execution, genuine PDF, saved/scheduled report persistence, historical collection trend, wider SuperAdmin/device analytics, and production performance remain open.
+
+### Verification and source batch 12.15
+
+- Added actual 12-month UTC tenant registration counts to the platform tenant statistics response and an accessible SuperAdmin dashboard table.
+- Expanded the platform SaaS billing summary with plan-version distribution, cancelled subscriptions and normalized recurring MRR/ARR for active currencies even when no invoice is present. MRR/ARR use recurring plan price and exclude one-time charges; collections/outstanding balances remain separate. SuperAdmin shows the plan distribution. No gym-member or gym-ledger details are exposed by these additions.
+- Backend xUnit: **303 discovered, 261 passed, 42 PostgreSQL-dependent skipped, 0 failed**. Full solution Release build: **0 warnings, 0 errors**. Gym Web: **31/31**; SuperAdmin: **19/19**. Both React production builds and application ESLint checks passed. Shared frontend lint invocation is unavailable because `frontend/` has no independent ESLint config; attempts using the app config ignore paths outside its root.
+
+### Resumed verification and source checkpoint
+
+- Source checkpoint: `38ef1c7` (`Add platform tenant and subscription analytics`). It adds monthly tenant registration counts, SaaS plan-version distribution, cancellation totals, and MRR/ARR for active currencies that lack invoice rows. The active-currency case has a regression test.
+- Gym Web rerun: **31/31 passed**; SuperAdmin rerun: **19/19 passed**. Both production builds and both app ESLint checks passed after the final frontend formatting change. The source batch Release build was **0 warnings, 0 errors**.
+- A bounded resumed backend `dotnet test --no-build` matched `Gymvoryn.Tests.dll`, reported one test file matched, then produced no discovery or test result for 60 seconds. The test process started for this check was stopped. This is blocked execution, not a pass. The earlier reported 303/261/42 result above is not counted again here as a new run.
+- `git diff --check` passed; Git emitted only line-ending conversion warnings. NuGet advisory lookup remains network-unavailable; prior offline npm audits reported zero vulnerabilities. No approved PostgreSQL environment or authenticated Chrome workflow was available.
+- Genuine PDF was not implemented. PDFsharp 7.0 preview is AGPL-3.0-only; PdfSharpCore 1.3.67 is MIT but uses legacy dependencies, NuGet advisory status cannot be verified, and no local font suitable for the requested Unicode path is bundled. No PDF was generated or represented as verified.
+- Tenant growth query and platform billing query remain unexecuted against PostgreSQL/RLS. Saved reports and scheduled report worker/persistence remain unimplemented. Source is checkpointed at `38ef1c7`; this documentation checkpoint records the resumed verification limitation.
