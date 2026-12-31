@@ -408,6 +408,8 @@ public static class VisitLimitUtilizationBuilder
         var visits=visitSource.Where(x=>x.Operation!=Guid.Empty && membership.ContainsKey(x.Member) && x.Day>=range.From && x.Day<=range.To)
             .DistinctBy(x=>x.Operation).ToArray();
         var days=range.To.DayNumber-range.From.DayNumber+1;
+        // Count every local calendar bucket intersecting the inclusive report
+        // window. A partial first/last week or month still consumes that bucket.
         var firstMonday=range.From.AddDays(-((int)range.From.DayOfWeek+6)%7);
         var lastMonday=range.To.AddDays(-((int)range.To.DayOfWeek+6)%7);
         var weeks=(lastMonday.DayNumber-firstMonday.DayNumber)/7+1;

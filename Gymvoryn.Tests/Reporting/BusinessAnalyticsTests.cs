@@ -44,16 +44,33 @@ public sealed class BusinessAnalyticsTests
     [Fact]
     public void VisitLimitUtilizationUsesConfiguredCapacityAndDeduplicatesObservations()
     {
+        // May 31 is Sunday; June 1 is Monday. The two-day window touches two
+        // weekly and two monthly policy buckets while retaining two daily buckets.
+        var range=new AnalyticsRange(new DateOnly(2026,5,31),new DateOnly(2026,6,1));
+        var member=Guid.NewGuid();
+        var first=Guid.NewGuid();
+        var result=VisitLimitUtilizationBuilder.Build(range,[new(member,2,4,8)],
+            [new(first,member,new DateOnly(2026,5,31)),new(first,member,new DateOnly(2026,5,31)),
+             new(Guid.NewGuid(),member,new DateOnly(2026,6,1)),new(Guid.NewGuid(),member,new DateOnly(2026,6,1))]);
+        Assert.True(result.Available);
+        Assert.Equal(75m,result.DailyPercent);
+        Assert.Equal(37.5m,result.WeeklyPercent);
+        Assert.Equal(18.75m,result.MonthlyPercent);
+    }
+
+    [Fact]
+    public void VisitLimitUtilizationUsesOneWeeklyAndMonthlyBucketWithinCalendarPeriods()
+    {
         var range=new AnalyticsRange(new DateOnly(2026,12,1),new DateOnly(2026,12,2));
         var member=Guid.NewGuid();
         var first=Guid.NewGuid();
         var result=VisitLimitUtilizationBuilder.Build(range,[new(member,2,4,8)],
             [new(first,member,new DateOnly(2026,12,1)),new(first,member,new DateOnly(2026,12,1)),
              new(Guid.NewGuid(),member,new DateOnly(2026,12,2)),new(Guid.NewGuid(),member,new DateOnly(2026,12,2))]);
-        Assert.True(result.Available);
+
         Assert.Equal(75m,result.DailyPercent);
-        Assert.Equal(37.5m,result.WeeklyPercent);
-        Assert.Equal(18.75m,result.MonthlyPercent);
+        Assert.Equal(75m,result.WeeklyPercent);
+        Assert.Equal(37.5m,result.MonthlyPercent);
     }
 
     [Fact]

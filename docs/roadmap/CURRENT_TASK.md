@@ -11,7 +11,15 @@
 - PostgreSQL integration fixtures now accept `GYM_TEST_CLOUD_REPORT_WORKER`, require a loopback cloud-test connection as `gym_report_worker`, and include a role/grant/forced-RLS integration test. This fixture has not run against PostgreSQL.
 - PDF was already permitted by the preceding report-run schema migration; this batch adds scheduled/merged PDF support through the existing renderer and format rules. No new PDF library or font was introduced.
 
-## Verification on this source
+## Prompt 67 verification and regression correction
+
+Owner-provided external run against the pre-correction source at `7af7cd9`: 333 discovered, 289 passed, 1 failed, 43 PostgreSQL-dependent skipped, plus 5 NU1900 warnings. The failed assertion was weekly utilization expected 37.5 versus actual 75 in `VisitLimitUtilizationUsesConfiguredCapacityAndDeduplicatesObservations`.
+
+Root cause was the fixture's period scope, not the utilization calculation: Dec 1–2, 2026 is one Monday-based week and one calendar month. The fixture had 3 unique operation IDs after the repeated ID was deduplicated. The capacities are 4 daily visits across two days, 4 weekly visits across one week, and 8 monthly visits across one month, giving 75%, 75%, and 37.5%. The old weekly/monthly expectations implied two calendar buckets. The test now uses May 31–June 1, 2026 (Sunday/Monday and month boundary) to verify 75%, 37.5%, and 18.75%; a second test verifies 75%, 75%, and 37.5% for the original same-week/month case. Added a source comment clarifying calendar-bucket semantics.
+
+The corrected test source compiles. A focused current-source VSTest run again matched one assembly, stalled without discovery/results for about 22 seconds, was interrupted, and exited 1. No current-source xUnit case is counted. Do not transfer the owner's pre-fix results to the corrected assembly.
+
+## Verification on the Prompt 66 source before the regression correction
 
 - Full solution Release build: succeeded, 0 errors, 5 NU1900 warnings while NuGet vulnerability metadata was unreachable.
 - Gym Web: 34/34 passed; production build and ESLint passed.

@@ -413,3 +413,15 @@ Final-source xUnit qualification: the current Release assembly from `0dae1b8f79b
 Current-source verification for Prompt 66: solution Release build succeeded with 0 errors and 5 NU1900 warnings; Gym Web 34/34, SuperAdmin 19/19, both production builds, applicable ESLint and shared frontend ESLint passed; offline production-only npm audits found 0 vulnerabilities per frontend app; `git diff --check` passed. Focused VSTest matched one assembly but yielded no discovery/result after about 35 seconds and was interrupted (exit 1); no backend xUnit tests are counted. PostgreSQL migrations, RLS, worker behavior and exports remain unverified. See `CURRENT_TASK.md` for the current external test command.
 
 Consolidated source checkpoint: `19c2eae50761782400394b693a58e716b68d8061`.
+
+## Prompt 67 regression and closeout status
+
+| Item | Status | Evidence / limitation |
+|---|---|---|
+| Owner verification before visit-limit fixture correction | External run, pre-fix only | 333 discovered, 289 passed, 1 failed, 43 PostgreSQL-dependent skipped, 5 NU1900 warnings. Do not apply this result to corrected test source. |
+| Visit-limit utilization regression root cause | Corrected fixture; current xUnit unverified | The original Dec 1–2, 2026 fixture crossed one Monday week and one calendar month, not two. Three distinct operation IDs imply 75% for daily/weekly and 37.5% monthly for its two-day scope. Corrected May 31–June 1 fixture crosses two weekly/monthly buckets and expects 75%/37.5%/18.75%; additional test keeps same-bucket 75%/75%/37.5%. Test source compiles. |
+| Multi-branch calendar correctness | Partially implemented | Branch timezone is honored for single-branch defaults; multi-branch defaults share the first normalized branch timezone. Explicit date bounds remain common across selected branches. Distinct local windows per branch are not implemented. |
+| Remaining report/security/scheduler source | Implemented where existing trustworthy data supports it; database unverified | Existing bounded queries, branch checks, schedule/version revalidation, permission checks and artifact limits remain in source. Worker claims, RLS, current grants, publication/download/retention require PostgreSQL. |
+| PostgreSQL qualification procedure | Documented, not executed | `docs/development/DATABASE_SETUP.md` specifies two fresh loopback-only test databases, all eight secure `GYM_TEST_*` variables, the non-inheriting report-worker role, synthetic-only tests, migrations, and no automatic cleanup. No approved disposable pair is available. |
+
+Prompt 67 post-correction verification: test-project build and full solution Release build succeeded, each with 0 errors and 5 NU1900 advisory-index warnings. Gym Web 34/34 and SuperAdmin 19/19 passed. A focused VSTest on the corrected assembly matched one DLL but produced no discovery/results for about 22 seconds, then was interrupted (exit 1); no xUnit tests are counted for the fix. Phase 12 remains **SOFTWARE FOUNDATION — PARTIAL VERIFICATION**.
