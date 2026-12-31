@@ -1,4 +1,4 @@
-﻿# Development and isolated test setup
+# Development and isolated test setup
 
 Use .NET 10 targets, an SDK compatible with the solution, EF tools 10.0.16, and a supported PostgreSQL server with PL/pgSQL and gen_random_uuid. PostgreSQL 17 is the suggested test target. No Windows service installation, new privileged account or security setting is required by the application. Have an authorized DBA prepare clean databases and the restricted roles in [PostgreSQL security](../architecture/POSTGRESQL_SECURITY.md). Use SCRAM authentication and verified TLS for remote connections. Never commit secrets.
 
@@ -36,9 +36,9 @@ The fixture applies migrations and writes synthetic rows. There is no automatic 
 
 ## Phase 12 report worker qualification addition
 
-The current Phase 12 report worker migration expects an operator-provisioned `gym_report_worker` LOGIN with `NOINHERIT`, `NOSUPERUSER`, `NOBYPASSRLS`, `NOCREATEROLE`, and `NOCREATEDB`, no role memberships, and only CONNECT before the cloud migration grants the required table/column rights and policies. Do not reuse `gym_cloud` as a qualification substitute. For the test process, provide `GYM_TEST_CLOUD_REPORT_WORKER` from a secure environment provider. Never write a connection string or password to source control, transcript, command-line SQL, or logs. This identity/migration combination is still unexecuted.
+The current Phase 12 report worker migration expects an operator-provisioned `gym_report_worker` LOGIN with `NOINHERIT`, `NOSUPERUSER`, `NOBYPASSRLS`, `NOCREATEROLE`, and `NOCREATEDB`, no role memberships, and only CONNECT before the cloud migration grants the required table/column rights and policies. Do not reuse `gym_cloud` as a qualification substitute. A dedicated report-worker PostgreSQL integration fixture does not yet consume `GYM_TEST_CLOUD_REPORT_WORKER`; merely setting that variable will not test the worker role. A fixture change is required to parse and validate that connection against the exact loopback test database and restricted login, then execute role/RLS/claim/artifact assertions. Never write a connection string or password to source control, transcript, command-line SQL, or logs. This identity/migration combination is still unexecuted.
 
-Normal Visual Studio 2026 Developer PowerShell, after an authorized operator has already prepared clean dedicated loopback databases `gymvoryn_cloud_test` and `gymvoryn_local_test`, and secure environment configuration has set the seven existing `GYM_TEST_*` variables plus `GYM_TEST_CLOUD_REPORT_WORKER`:
+Normal Visual Studio 2026 Developer PowerShell, after an authorized operator has already prepared clean dedicated loopback databases `gymvoryn_cloud_test` and `gymvoryn_local_test`, and secure environment configuration has set the seven existing `GYM_TEST_*` variables:
 
 ```powershell
 $env:GYM_TEST_POSTGRES = '1'
@@ -52,4 +52,4 @@ Remove-Item Env:NUGET_PACKAGES
 "Backend qualification exit: $testExit"
 ```
 
-Before running, confirm the fixture in `Gymvoryn.Tests/Database` still refuses non-loopback hosts, non-test database names, unexpected role names and populated public schemas. Use synthetic rows only. No automatic drop/cleanup occurs; a DBA must dispose only the authorized temporary pair and temporary credentials after saving sanitized results. This command applies migrations through tests; it does not create roles, start servers, install services, change firewall rules, or reset a database. No approved endpoint or PostgreSQL commands were available in the Prompt 65 execution.
+Before running, confirm the fixture in `Gymvoryn.Tests/Database` still refuses non-loopback hosts, non-test database names, unexpected role names and populated public schemas. Use synthetic rows only. No automatic drop/cleanup occurs; a DBA must dispose only the authorized temporary pair and temporary credentials after saving sanitized results. This command applies existing migrations through tests; it does not create roles, start servers, install services, change firewall rules, or reset a database. It does not yet qualify the dedicated report-worker role because the test fixture does not consume its connection variable. No approved endpoint or PostgreSQL commands were available in the Prompt 65 execution.
