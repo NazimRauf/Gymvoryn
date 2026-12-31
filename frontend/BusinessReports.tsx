@@ -18,6 +18,7 @@ type Report={from:string;to:string;currency:string;
   finance:{cashReceived:number;refunds:number;collections:number;invoicedCharges:number;otherIncome:number;
     expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number;
     accountMovements:{account:string;externalDebit:number;externalCredit:number;openingBalanceNet:number;internalTransferNet:number}[];
+    paymentMethods:{method:string;collections:number;refunds:number;netCollections:number}[];
     receivables:{available:boolean;current:AgingBucket|null;days1To30:AgingBucket|null;days31To60:AgingBucket|null;
       days61To90:AgingBucket|null;over90:AgingBucket|null;missingDueDate:AgingBucket|null}}|null;
   daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
@@ -135,6 +136,12 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
           <td>{amount(row.externalDebit,data.currency,locale)}</td><td>{amount(row.externalCredit,data.currency,locale)}</td>
           <td>{amount(row.openingBalanceNet,data.currency,locale)}</td><td>{amount(row.internalTransferNet,data.currency,locale)}</td></tr>)}</tbody>
       </table><p>Account journal movements are not closing account balances. Opening entries and transfers are shown separately from external movement.</p></div>
+      {!!data.finance.paymentMethods.length&&<div className="table-scroll"><table><caption>Verified collections by recorded payment method</caption>
+        <thead><tr><th scope="col">Recorded method</th><th scope="col">Collections</th><th scope="col">Refunds and reversals</th><th scope="col">Net collections</th></tr></thead>
+        <tbody>{data.finance.paymentMethods.map(row=><tr key={row.method}><th scope="row">{row.method}</th>
+          <td>{amount(row.collections,data.currency,locale)}</td><td>{amount(row.refunds,data.currency,locale)}</td>
+          <td>{amount(row.netCollections,data.currency,locale)}</td></tr>)}</tbody>
+      </table><p>Only verified journal events with a recorded method are included; unclassified events are not assigned a method.</p></div>}
       <h4>Outstanding receivables by actual invoice due date</h4>
       {data.finance.receivables.available?<div className="table-scroll"><table><caption>Receivable aging as of {date(data.to)}</caption>
         <thead><tr><th scope="col">Aging bucket</th><th scope="col">Outstanding invoices</th><th scope="col">Balance</th></tr></thead>

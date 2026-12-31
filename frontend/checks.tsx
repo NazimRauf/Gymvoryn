@@ -111,7 +111,7 @@ export function portalTests(path: PortalPath) {
         retentionEligibleMembers:6,retainedWithin30Days:4,retentionRateWithin30Days:66.67},
       finance:{cashReceived:1000,refunds:0,collections:1000,invoicedCharges:900,otherIncome:850,expenses:200,
         managementOperatingResult:1550,cashInflow:1000,cashOutflow:200,netCashMovement:800,
-        accountMovements:[{account:'Collections',externalDebit:1000,externalCredit:0,openingBalanceNet:0,internalTransferNet:0}],
+        accountMovements:[{account:'Collections',externalDebit:1000,externalCredit:0,openingBalanceNet:0,internalTransferNet:0}],paymentMethods:[],
         receivables:{available:true,current:{invoiceCount:1,outstanding:100},days1To30:{invoiceCount:1,outstanding:50},
           days31To60:{invoiceCount:0,outstanding:0},days61To90:{invoiceCount:0,outstanding:0},
           over90:{invoiceCount:0,outstanding:0},missingDueDate:{invoiceCount:0,outstanding:0}}},daily:[{day:'2026-12-01',newMembers:2,

@@ -2,7 +2,7 @@
 
 **Phase:** Advanced reporting and business analytics. Phase 12 remains incomplete; do not start Phase 13.
 
-**Latest implementation checkpoint:** `11c2a93` (`Add retention heatmap and XLSX reports`). Read actual Git HEAD at resume; this source checkpoint is local checkpoint 12.9.
+**Latest source checkpoint:** `11c2a93` (`Add retention heatmap and XLSX reports`). **Current working increment:** payment-method journal breakdown is implemented but not yet committed. Read actual Git HEAD; documentation checkpoint `d5080a7` contains the 12.9 verification record.
 
 ## Implemented in the active continuation
 
@@ -10,6 +10,7 @@
 - A distinct-member 30-day renewal-retention cohort includes only terms with a complete observation period. Rate is unavailable when the denominator is zero. Expiry is not labeled churn.
 - Attendance time analytics include tenant-local weekday/hour heat cells; these are recorded observations, not occupancy or logical time-slot utilization.
 - The authorized report endpoint offers a genuine ClosedXML XLSX download with typed dates/numbers, aggregate-only worksheets, filters and frozen headings. CSV remains available. PDF is still unavailable.
+- Current uncommitted increment adds per-recorded payment-method collections, refunds/reversals and net values to finance JSON, accessible Report Center and XLSX. It omits events with no recorded method; it does not infer or fabricate method. Backend test-project and full solution builds succeeded; the new method test body passed when invoked directly from a temporary console (not xUnit). Gym Web passed 31/31 after updating its API fixture; the earlier stale-fixture run was 30/31. SuperAdmin passed 18/18. Both app builds/lint passed. xUnit remains unexecuted because the testhost cannot connect; the temporary harness restore also recorded NU1900 due to unavailable audit metadata.
 - Five focused C# test bodies (account movements, retention, package versions, attendance heat cells and XLSX workbook structure/type/formula safety) were invoked directly through a temporary console harness and passed. This is not xUnit/VSTest execution.
 
 ## Verification environment diagnosis
@@ -39,6 +40,6 @@ If the test still shows 10013, retain its diagnostic log. Do not edit firewall o
 
 ## Next implementation priorities
 
-Continue the persisted Phase 12 checklist. Logical multiple-slot attribution/utilization, branch comparisons, financial method/receivable detail, PDF, saved/scheduled reports, transparent forecasts, SuperAdmin platform analytics and broader performance/security qualification remain open. Preserve the 17 projects, 74 device candidates, all tenant/RLS/security controls, Phase 13 theme requirements and mandatory bidirectional device-push requirements.
+Continue the persisted Phase 12 checklist after checkpointing the payment-method tranche. Logical multiple-slot attribution/utilization, branch comparisons, PDF, saved/scheduled reports, transparent forecasts, SuperAdmin platform analytics and broader performance/security qualification remain open. Preserve the 17 projects, 74 device candidates, all tenant/RLS/security controls, Phase 13 theme requirements and mandatory bidirectional device-push requirements.
 
 PostgreSQL remains deferred. Do not retry provisioning. Update the Phase 12 checklist, this file, `PROGRESS.md`, completion report and release blockers after the next meaningful source increment. Stage only reviewed paths; preserve `Gymvoryn.slnLaunch`, `docs/PHASE_10F_COMPLETION_REPORT.md`, and all private untracked files. Never read private login files or push.

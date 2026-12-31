@@ -24,9 +24,11 @@ public sealed record AnalyticsLedger(Guid Operation,DateOnly Day,string Currency
     decimal Income,decimal Expenses);
 public sealed record FinancialAnalytics(decimal CashReceived,decimal Refunds,decimal NetCollections,
     decimal InvoicedCharges,decimal OtherIncome,decimal OperatingExpenses,decimal ManagementOperatingResult,
-    decimal CashInflow,decimal CashOutflow,decimal NetCashMovement,IReadOnlyList<FinancialAccountMovement> AccountMovements);
+    decimal CashInflow,decimal CashOutflow,decimal NetCashMovement,IReadOnlyList<FinancialAccountMovement> AccountMovements,
+    IReadOnlyList<PaymentMethodMovement> PaymentMethods);
 public sealed record FinancialAccountMovement(string Account,decimal ExternalDebit,decimal ExternalCredit,
     decimal OpeningBalanceNet,decimal InternalTransferNet);
+public sealed record PaymentMethodMovement(string Method,decimal Collections,decimal Refunds,decimal NetCollections);
 public sealed record ReceivableAgingBucket(int InvoiceCount,decimal Outstanding);
 public sealed record ReceivableAging(ReceivableAgingBucket Current,ReceivableAgingBucket Days1To30,
     ReceivableAgingBucket Days31To60,ReceivableAgingBucket Days61To90,ReceivableAgingBucket Over90,
@@ -181,8 +183,21 @@ public static class FinancialAnalyticsBuilder
                 group.Where(x=>x.Action=="opening").Sum(x=>x.Entry.Debit-x.Entry.Credit),
                 group.Where(x=>x.Action=="transfer").Sum(x=>x.Entry.Debit-x.Entry.Credit)))
             .OrderBy(x=>x.Account,StringComparer.Ordinal).ToArray();
+        var paymentMethods=rows.Where(x=>x.Command.Action is "verify" or "verifyAdvance" or "refund" or "reverse")
+            .Where(x=>!string.IsNullOrWhiteSpace(x.Command.Method))
+            .GroupBy(x=>x.Command.Method!.Trim(),StringComparer.OrdinalIgnoreCase)
+            .Select(group=>
+            {
+                var collected=group.Where(x=>x.Command.Action is "verify" or "verifyAdvance").Sum(x=>
+                    x.Journal.Where(j=>j.Account=="Collections" || j.Account.StartsWith("GL/",StringComparison.Ordinal))
+                        .Sum(j=>j.Debit-j.Credit));
+                var returned=group.Where(x=>x.Command.Action is "refund" or "reverse").Sum(x=>
+                    -x.Journal.Where(j=>j.Account=="Collections" || j.Account.StartsWith("GL/",StringComparison.Ordinal))
+                        .Sum(j=>j.Debit-j.Credit));
+                return new PaymentMethodMovement(group.Key,collected,returned,collected-returned);
+            }).OrderBy(x=>x.Method,StringComparer.OrdinalIgnoreCase).ToArray();
         return new(cashReceived,refunds,cashReceived-refunds,billed,income,expenses,billed+income-expenses,
-            cashIn,cashOut,cashIn-cashOut,accountMovements);
+            cashIn,cashOut,cashIn-cashOut,accountMovements,paymentMethods);
     }
 }
 

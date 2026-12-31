@@ -79,6 +79,22 @@ internal static class ReportXlsxExporter
             sheet.SheetView.FreezeRows(1); sheet.RangeUsed()?.SetAutoFilter();
         }
 
+        if(finance is { PaymentMethods.Count: >0 } methods)
+        {
+            var sheet=workbook.Worksheets.Add("Payment methods");
+            var labels=new[]{"Recorded method","Collections","Refunds and reversals","Net collections"};
+            for(var i=0;i<labels.Length;i++) { sheet.Cell(1,i+1).Value=labels[i]; sheet.Cell(1,i+1).Style.Font.Bold=true; }
+            for(var i=0;i<methods.PaymentMethods.Count;i++)
+            {
+                var item=methods.PaymentMethods[i]; var row=i+2;
+                sheet.Cell(row,1).Value=item.Method;
+                sheet.Cell(row,2).Value=item.Collections; sheet.Cell(row,3).Value=item.Refunds;
+                sheet.Cell(row,4).Value=item.NetCollections;
+                for(var column=2;column<=4;column++) sheet.Cell(row,column).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
+            }
+            sheet.SheetView.FreezeRows(1); sheet.RangeUsed()?.SetAutoFilter();
+        }
+
         foreach(var sheet in workbook.Worksheets) sheet.Columns().AdjustToContents(10,48);
         using var output=new MemoryStream();
         workbook.SaveAs(output);

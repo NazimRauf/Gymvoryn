@@ -211,6 +211,26 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void BreaksDownOnlyVerifiedCollectionsByRecordedPaymentMethod()
+    {
+        var cash=Event("verify",Guid.NewGuid(),[new("Collections",75.25m,0),new("Receivable",0,75.25m)],new(2026,12,1)) with
+        {
+            Command=Event("verify",Guid.NewGuid(),[],new(2026,12,1)).Command with { Method="Cash" }
+        };
+        var card=Event("verifyAdvance",Guid.NewGuid(),[new("GL/BANK",20m,0),new("Advance liability",0,20m)],new(2026,12,2)) with
+        {
+            Command=Event("verifyAdvance",Guid.NewGuid(),[],new(2026,12,2)).Command with { Method="Card" }
+        };
+        var noMethod=Event("verify",Guid.NewGuid(),[new("Collections",10m,0),new("Receivable",0,10m)],new(2026,12,3));
+
+        var report=FinancialAnalyticsBuilder.Build(new(new(2026,12,1),new(2026,12,31)),[cash,card,noMethod],"PKR");
+
+        Assert.Equal(new PaymentMethodMovement("Card",20m,0m,20m),Assert.Single(report.PaymentMethods,x=>x.Method=="Card"));
+        Assert.Equal(new PaymentMethodMovement("Cash",75.25m,0m,75.25m),Assert.Single(report.PaymentMethods,x=>x.Method=="Cash"));
+        Assert.DoesNotContain(report.PaymentMethods,x=>x.Method=="");
+    }
+
+    [Fact]
     public void RejectsDuplicateAndUnbalancedFinancialJournalEvents()
     {
         var row=Event("income",Guid.Empty,[new("GL/BANK",10,0),new("Income/OTHER",0,10)],new(2026,12,1));

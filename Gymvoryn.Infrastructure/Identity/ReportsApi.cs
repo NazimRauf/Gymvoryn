@@ -93,6 +93,7 @@ internal static partial class MemberApi
                         managementOperatingResult=financial.ManagementOperatingResult,
                         cashInflow=financial.CashInflow,cashOutflow=financial.CashOutflow,
                         netCashMovement=financial.NetCashMovement,accountMovements=financial.AccountMovements,
+                        paymentMethods=financial.PaymentMethods,
                         receivables=new {available=receivableAging is not null,
                             current=receivableAging?.Current,days1To30=receivableAging?.Days1To30,
                             days31To60=receivableAging?.Days31To60,days61To90=receivableAging?.Days61To90,
