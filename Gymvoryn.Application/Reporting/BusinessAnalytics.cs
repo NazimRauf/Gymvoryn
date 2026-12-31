@@ -33,6 +33,11 @@ public sealed record ReceivableAgingBucket(int InvoiceCount,decimal Outstanding)
 public sealed record ReceivableAging(ReceivableAgingBucket Current,ReceivableAgingBucket Days1To30,
     ReceivableAgingBucket Days31To60,ReceivableAgingBucket Days61To90,ReceivableAgingBucket Over90,
     ReceivableAgingBucket MissingDueDate);
+public sealed record InvoiceStatusMetric(int InvoiceCount,decimal Invoiced,decimal Paid,decimal Credited,decimal Outstanding);
+public sealed record PaymentAnalytics(InvoiceStatusMetric Paid,InvoiceStatusMetric PartiallyPaid,
+    InvoiceStatusMetric Unpaid,InvoiceStatusMetric Overdue,InvoiceStatusMetric Credited,
+    int VerifiedPayments,int PendingPayments,int RejectedPayments,int RefundedPayments,int ReversedPayments,
+    decimal VerifiedPaymentAmount,decimal PendingPaymentAmount,decimal RefundAmount,decimal AdvanceBalance);
 public sealed record AnalyticsDay(DateOnly Day,int NewMembers,int ConfirmedEntries,int UniqueMembers,
     decimal Collections,decimal Income,decimal Expenses);
 public sealed record BusinessAnalytics(int Registered,int Active,int NewMembers,int ConfirmedEntries,
@@ -228,5 +233,37 @@ public static class ReceivableAgingBuilder
         return new(Bucket(x=>x is <=0),Bucket(x=>x is >=1 and <=30),
             Bucket(x=>x is >=31 and <=60),Bucket(x=>x is >=61 and <=90),
             Bucket(x=>x is >90),Bucket(x=>x is null));
+    }
+}
+
+/// <summary>Builds privacy-preserving payment and invoice totals from the existing per-member ledger rules.</summary>
+public static class PaymentAnalyticsBuilder
+{
+    public static PaymentAnalytics Build(DateOnly asOf,IEnumerable<Gymvoryn.Domain.Members.FinancialEvent> source,string currency)
+    {
+        if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper))
+            throw new ArgumentException("Currency must be an uppercase ISO code.",nameof(currency));
+        var events=source.Where(x=>x.Command.Member!=Guid.Empty && x.Command.Currency==currency && x.Day<=asOf).ToArray();
+        if(events.Any(x=>x.Command.Operation==Guid.Empty) || events.Select(x=>(x.Tenant,x.Command.Branch,x.Command.Member,x.Command.Operation)).Distinct().Count()!=events.Length)
+            throw new InvalidDataException("Duplicate or invalid payment analytics identity.");
+        var ledgers=events.GroupBy(x=>(x.Tenant,x.Command.Branch,x.Command.Member))
+            .Select(g=>new Gymvoryn.Domain.Members.MemberLedger(g)).ToArray();
+        var invoices=ledgers.SelectMany(x=>x.Invoices(asOf)).ToArray();
+        var payments=ledgers.SelectMany(x=>x.Payments()).ToArray();
+        InvoiceStatusMetric Metric(Func<Gymvoryn.Domain.Members.InvoiceBalance,bool> include)
+        {
+            var rows=invoices.Where(include).ToArray();
+            return new(rows.Length,rows.Sum(x=>x.Document.Command.Amount),rows.Sum(x=>x.Paid),
+                rows.Sum(x=>x.Credited),rows.Sum(x=>x.Outstanding));
+        }
+        var refundAmount=payments.Sum(x=>x.Refunded);
+        return new(Metric(x=>x.Status=="Paid"),Metric(x=>x.Status=="PartiallyPaid"),
+            Metric(x=>x.Status is "Issued" or "PartiallyPaid" or "Overdue"),Metric(x=>x.Status=="Overdue"),
+            Metric(x=>x.Status=="Credited"),payments.Count(x=>x.Status=="Verified"),
+            payments.Count(x=>x.Status=="Pending"),payments.Count(x=>x.Status=="Rejected"),
+            payments.Count(x=>x.Status=="Refunded"),payments.Count(x=>x.Status=="Reversed"),
+            payments.Where(x=>x.Status is "Verified" or "Refunded" or "Reversed").Sum(x=>x.Document.Command.Amount-x.Refunded),
+            payments.Where(x=>x.Status=="Pending").Sum(x=>x.Document.Command.Amount),refundAmount,
+            payments.Sum(x=>x.Advance));
     }
 }

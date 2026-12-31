@@ -95,22 +95,49 @@ internal static partial class MemberApi
                             try { plan=JsonSerializer.Deserialize<AccessPlan>(row.Data,Json); }
                             catch(JsonException) { complete=false; break; }
                             if(plan is null) { complete=false; break; }
-                            var unresolved=plan.Groups.Any(g=>g.Enabled && !g.Revoked &&
-                                (g.Package is not null || g.Mode is "restrict" or "inherit" ||
-                                 g.Member.HasValue && g.Windows.Length>0 && g.SlotIds is not {Length:>0}));
+                            var allDoors=plan.Doors.Select(d=>d.Number).ToHashSet();
+                            var unresolved=plan.Groups.Any(g=>g.Enabled && !g.Revoked && (g.Member.HasValue || g.Package is not null) &&
+                                (g.Mode is "restrict" or "inherit" || g.Member.HasValue && g.Mode!="add" ||
+                                 g.Windows.Length>0 && g.SlotIds is not {Length:>0} ||
+                                 g.Package is not null && (g.PackageVersion is null || !hasMemberships) ||
+                                 g.Doors is not {Length:>0} || !allDoors.IsSubsetOf(g.Doors)));
                             var assignments=plan.Groups.Where(g=>g.Member.HasValue && g.Enabled && !g.Revoked &&
-                                    g.Mode is "add" or "replace" && g.SlotIds is {Length:>0})
+                                    g.Mode=="add" && g.SlotIds is {Length:>0})
                                 .SelectMany(g=>g.SlotIds!.Select(id=>(Group:g,Slot:plan.Slots?.FirstOrDefault(s=>s.Id==id))))
                                 .Where(x=>x.Slot is not null)
                                 .Select(x=>new ReportSlotAssignment(x.Group.Member!.Value,x.Slot!,x.Group.From,x.Group.Until,x.Group.Holidays??[]))
                                 .ToArray();
-                            snapshots.Add(new(row.Controller,row.Revision,row.Recorded,assignments,unresolved));
+                            var packageAssignments=plan.Groups.Where(g=>g.Package is not null && g.PackageVersion.HasValue &&
+                                    g.Enabled && !g.Revoked && g.Mode=="add" && g.SlotIds is {Length:>0})
+                                .SelectMany(g=>g.SlotIds!.Select(id=>(Group:g,Slot:plan.Slots?.FirstOrDefault(s=>s.Id==id))))
+                                .Where(x=>x.Slot is not null)
+                                .Select(x=>new ReportSlotPackageAssignment(x.Group.Package!,x.Group.PackageVersion!.Value,
+                                    x.Slot!,x.Group.From,x.Group.Until,x.Group.Holidays??[])).ToArray();
+                            snapshots.Add(new(row.Controller,row.Revision,row.Recorded,assignments,unresolved,packageAssignments));
                         }
                     }
-                    var slotVisits=activityFacts.Select(x=>new ReportSlotVisit(x.Input.Operation,x.Input.Member??Guid.Empty,
-                        x.At,TimeZoneInfo.ConvertTime(x.At,zone).DateTime,
-                        x.Status is not ("Denied" or "Reentry") && !correctionIds.Contains(x.Input.Operation))).ToArray();
-                    var slots=ReportSlotAnalyticsBuilder.Build(endUtc.AddTicks(-1),end,slotVisits,snapshots,complete);
+                    var slotVisits=activityFacts.Select(x=>
+                    {
+                        var local=TimeZoneInfo.ConvertTime(x.At,zone).DateTime;
+                        var member=x.Input.Member??Guid.Empty;
+                        var term=hasMemberships && member!=Guid.Empty
+                            ?termEvents.Where(e=>e.Member==member && e.At<=x.At && e.Term is not null)
+                                .OrderBy(e=>e.At).ThenBy(e=>e.Version).LastOrDefault()?.Term
+                            :null;
+                        var active=term is not null && term.Plan.Branch==branch && term.Status(DateOnly.FromDateTime(local))=="Active";
+                        return new ReportSlotVisit(x.Input.Operation,member,x.At,local,
+                            x.Status is not ("Denied" or "Reentry") && !correctionIds.Contains(x.Input.Operation),
+                            active?term!.Plan.Code:null,active?term!.Plan.Version:null);
+                    }).ToArray();
+                    var currentMemberships=hasMemberships?latestTerms.Where(x=>x.Term is not null &&
+                            x.Term.Status(end)=="Active" && x.Member.HasValue)
+                        .GroupBy(x=>x.Member!.Value).Where(g=>g.Count()==1)
+                        .Select(g=>new ReportSlotCurrentMembership(g.Key,g.Single().Term!.Plan.Code,g.Single().Term!.Plan.Version))
+                        .ToArray():[];
+                    var membershipsUnambiguous=!hasMemberships || !latestTerms.Where(x=>x.Term is not null &&
+                            x.Term.Status(end)=="Active" && x.Member.HasValue).GroupBy(x=>x.Member!.Value).Any(g=>g.Count()>1);
+                    var slots=ReportSlotAnalyticsBuilder.Build(endUtc.AddTicks(-1),end,slotVisits,snapshots,
+                        complete && membershipsUnambiguous,currentMemberships);
                     slotAnalytics=slots;
                 }
 
@@ -127,6 +154,8 @@ internal static partial class MemberApi
                     """).ToArrayAsync(ct):[];
                 var receivableAging=hasFinance && agingRows.Length<=agingHistoryLimit
                     ?ReceivableAgingBuilder.Build(end,agingRows.Select(x=>x.Decode()),currency):null;
+                var paymentAnalytics=hasFinance && agingRows.Length<=agingHistoryLimit
+                    ?PaymentAnalyticsBuilder.Build(end,agingRows.Select(x=>x.Decode()),currency):null;
                 var financialEvents=hasFinance?ledgerRows.Select(x=>x.Decode()).ToArray():[];
                 var financial=hasFinance?FinancialAnalyticsBuilder.Build(window,financialEvents,currency):null;
                 var ledger=hasFinance?financialEvents.Select(x=>
@@ -152,6 +181,7 @@ internal static partial class MemberApi
                         cashInflow=financial.CashInflow,cashOutflow=financial.CashOutflow,
                         netCashMovement=financial.NetCashMovement,accountMovements=financial.AccountMovements,
                         paymentMethods=financial.PaymentMethods,
+                        paymentsAvailable=paymentAnalytics is not null,payments=paymentAnalytics,
                         receivables=new {available=receivableAging is not null,
                             current=receivableAging?.Current,days1To30=receivableAging?.Days1To30,
                             days31To60=receivableAging?.Days31To60,days61To90=receivableAging?.Days61To90,
@@ -172,7 +202,8 @@ internal static partial class MemberApi
                 {
                     var gymName=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_Name" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
                     var bytes=ReportXlsxExporter.Create(gymName,branch,window,currency,summary,financial,membershipReport,attendanceTime,
-                        TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc),slotAnalytics);
+                        TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc),slotAnalytics,paymentAnalytics,
+                        !hasFinance || paymentAnalytics is not null);
                     return Results.File(bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","business-report.xlsx");
                 }
                 var csv=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");

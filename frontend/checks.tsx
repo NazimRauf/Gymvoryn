@@ -120,6 +120,13 @@ export function portalTests(path: PortalPath) {
       finance:{cashReceived:1000,refunds:0,collections:1000,invoicedCharges:900,otherIncome:850,expenses:200,
         managementOperatingResult:1550,cashInflow:1000,cashOutflow:200,netCashMovement:800,
         accountMovements:[{account:'Collections',externalDebit:1000,externalCredit:0,openingBalanceNet:0,internalTransferNet:0}],paymentMethods:[],
+        paymentsAvailable:true,payments:{paid:{invoiceCount:4,invoiced:400,paid:400,credited:0,outstanding:0},
+          partiallyPaid:{invoiceCount:1,invoiced:100,paid:40,credited:0,outstanding:60},
+          unpaid:{invoiceCount:2,invoiced:180,paid:0,credited:0,outstanding:180},
+          overdue:{invoiceCount:1,invoiced:80,paid:0,credited:0,outstanding:80},
+          credited:{invoiceCount:1,invoiced:20,paid:0,credited:20,outstanding:0},
+          verifiedPayments:3,pendingPayments:1,rejectedPayments:0,refundedPayments:0,reversedPayments:0,
+          verifiedPaymentAmount:440,pendingPaymentAmount:25,refundAmount:0,advanceBalance:10},
         receivables:{available:true,current:{invoiceCount:1,outstanding:100},days1To30:{invoiceCount:1,outstanding:50},
           days31To60:{invoiceCount:0,outstanding:0},days61To90:{invoiceCount:0,outstanding:0},
           over90:{invoiceCount:0,outstanding:0},missingDueDate:{invoiceCount:0,outstanding:0}}},daily:[{day:'2026-12-01',newMembers:2,
@@ -129,6 +136,8 @@ export function portalTests(path: PortalPath) {
       branches={[{id:'branch',name:'Main'},{id:'branch-2',name:'Second'}]}
       permissions={['reports.view','reports.export','finance.reports','members.view','attendance.view']}/></QueryClientProvider>)
     await screen.findByText('Financial activity')
+    expect(screen.getByText('Invoice status and payment reconciliation')).toBeTruthy()
+    expect(screen.getByText('Invoices with outstanding balance')).toBeTruthy()
     fireEvent.click(screen.getByLabelText('Second'))
     expect(await screen.findByRole('table',{name:/Branch business comparison/})).toBeVisible()
     expect(screen.getAllByText('Second')).toHaveLength(2)

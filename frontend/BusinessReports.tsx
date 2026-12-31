@@ -21,12 +21,18 @@ type Report={from:string;to:string;currency:string;
     expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number;
     accountMovements:{account:string;externalDebit:number;externalCredit:number;openingBalanceNet:number;internalTransferNet:number}[];
     paymentMethods:{method:string;collections:number;refunds:number;netCollections:number}[];
+    payments:PaymentAnalytics|null;
+    paymentsAvailable:boolean;
     receivables:{available:boolean;current:AgingBucket|null;days1To30:AgingBucket|null;days31To60:AgingBucket|null;
       days61To90:AgingBucket|null;over90:AgingBucket|null;missingDueDate:AgingBucket|null}}|null;
   daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
     collections:number|null;income:number|null;expenses:number|null}[]}
 type Range={from:string;to:string}
 type AgingBucket={invoiceCount:number;outstanding:number}
+type InvoiceMetric={invoiceCount:number;invoiced:number;paid:number;credited:number;outstanding:number}
+type PaymentAnalytics={paid:InvoiceMetric;partiallyPaid:InvoiceMetric;unpaid:InvoiceMetric;overdue:InvoiceMetric;credited:InvoiceMetric;
+  verifiedPayments:number;pendingPayments:number;rejectedPayments:number;refundedPayments:number;reversedPayments:number;
+  verifiedPaymentAmount:number;pendingPaymentAmount:number;refundAmount:number;advanceBalance:number}
 type BranchChoice={id:string;name:string}
 type BranchComparison={branch:string;registered:number|null;active:number|null;newMembers:number|null;confirmedEntries:number|null;
   uniqueVisitMembers:number|null;collections:number|null;invoicedCharges:number|null;otherIncome:number|null;operatingExpenses:number|null;managementOperatingResult:number|null}
@@ -160,7 +166,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
           <tbody>{data.timeSlots.slots.map(row=><tr key={row.slot}><th scope="row">{row.name}</th>
             <td>{row.fullDay?'24-hour access':'Configured weekly logical schedule'}</td>
             <td>{row.assignedMembers.toLocaleString()}</td><td>{row.entryObservations.toLocaleString()}</td><td>{row.uniqueMembers.toLocaleString()}</td></tr>)}</tbody>
-        </table><p>Package-based access rules and policy history beyond the bounded read are reported unavailable rather than partially counted. Door-level mapping is not inferred from these branch observations.</p></div>
+        </table><p>Exact package and version assignments are included when membership history and the matching policy snapshot are available. Ambiguous overrides, incomplete membership history, door-specific policies without door observations, and policy history beyond the bounded read remain unavailable. Counts correlate authorized schedules with recorded observations; they do not verify physical entry.</p></div>
       </>:<p role="status">Logical time-slot analytics are unavailable: {data.timeSlots.unavailableReason??'policy evidence is incomplete'}.</p>}
     </Card>}
     {canFinance&&data.finance&&<Card>
@@ -199,6 +205,27 @@ export default function BusinessReports({session,branch,branches=[],permissions,
             <td>{bucket?.invoiceCount.toLocaleString()??'Unavailable'}</td>
             <td>{bucket?amount(bucket.outstanding,data.currency,locale):'Unavailable'}</td></tr>)}</tbody>
       </table></div>:<p role="status">Receivable aging is unavailable because the bounded history limit was exceeded.</p>}
+      {data.finance.paymentsAvailable&&data.finance.payments&&<><h4>Invoice status and payment reconciliation</h4><div className="table-scroll"><table>
+        <caption>Invoice and payment totals through {date(data.to)}</caption>
+        <thead><tr><th scope="col">Invoice status</th><th scope="col">Invoices</th><th scope="col">Invoiced</th>
+          <th scope="col">Paid</th><th scope="col">Credited</th><th scope="col">Outstanding</th></tr></thead>
+        <tbody>{([['Paid',data.finance.payments.paid],['Partially paid',data.finance.payments.partiallyPaid],
+          ['Invoices with outstanding balance',data.finance.payments.unpaid],['Overdue subset',data.finance.payments.overdue],
+          ['Credited',data.finance.payments.credited]] as const).map(([label,row])=><tr key={label}>
+          <th scope="row">{label}</th><td>{row.invoiceCount.toLocaleString()}</td><td>{amount(row.invoiced,data.currency,locale)}</td>
+          <td>{amount(row.paid,data.currency,locale)}</td><td>{amount(row.credited,data.currency,locale)}</td>
+          <td>{amount(row.outstanding,data.currency,locale)}</td></tr>)}</tbody></table></div>
+        <div className="table-scroll"><table><caption>Payment and advance status through {date(data.to)}</caption>
+          <thead><tr><th scope="col">Measure</th><th scope="col">Count</th><th scope="col">Amount</th></tr></thead>
+          <tbody><tr><th scope="row">Posted payments</th><td>{data.finance.payments.verifiedPayments.toLocaleString()}</td><td>{amount(data.finance.payments.verifiedPaymentAmount,data.currency,locale)}</td></tr>
+            <tr><th scope="row">Pending payments</th><td>{data.finance.payments.pendingPayments.toLocaleString()}</td><td>{amount(data.finance.payments.pendingPaymentAmount,data.currency,locale)}</td></tr>
+            <tr><th scope="row">Rejected payments</th><td>{data.finance.payments.rejectedPayments.toLocaleString()}</td><td>—</td></tr>
+            <tr><th scope="row">Fully refunded payments</th><td>{data.finance.payments.refundedPayments.toLocaleString()}</td><td>—</td></tr>
+            <tr><th scope="row">Reversed payments</th><td>{data.finance.payments.reversedPayments.toLocaleString()}</td><td>—</td></tr>
+            <tr><th scope="row">Refunds and reversals</th><td>—</td><td>{amount(data.finance.payments.refundAmount,data.currency,locale)}</td></tr>
+            <tr><th scope="row">Unapplied advance balance</th><td>—</td><td>{amount(data.finance.payments.advanceBalance,data.currency,locale)}</td></tr>
+          </tbody></table><p>Invoice statuses use existing ledger allocations and actual due dates. Payment totals use per-member ledger status; pending amounts are not cash receipts.</p></div></>}
+      {!data.finance.paymentsAvailable&&<p role="status">Invoice and payment status analytics are unavailable because the bounded finance history limit was exceeded.</p>}
     </Card>}
     {data.memberships&&<Card><h3>Membership activity</h3>
       <div className="org-stats">

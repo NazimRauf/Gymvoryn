@@ -7,7 +7,8 @@ internal static class ReportXlsxExporter
 {
     public static byte[] Create(string gymName,Guid branch,AnalyticsRange range,string currency,
         BusinessAnalytics summary,FinancialAnalytics? finance,MembershipAnalytics? memberships,
-        AttendanceTimeAnalytics? attendance,DateTimeOffset generatedAt,ReportSlotAnalytics? timeSlots=null)
+        AttendanceTimeAnalytics? attendance,DateTimeOffset generatedAt,ReportSlotAnalytics? timeSlots=null,
+        PaymentAnalytics? payments=null,bool paymentAnalyticsAvailable=true)
     {
         using var workbook=new XLWorkbook();
         var overview=workbook.Worksheets.Add("Summary");
@@ -93,6 +94,45 @@ internal static class ReportXlsxExporter
                 for(var column=2;column<=4;column++) sheet.Cell(row,column).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
             }
             sheet.SheetView.FreezeRows(1); sheet.RangeUsed()?.SetAutoFilter();
+        }
+
+        if(payments is { } p)
+        {
+            var sheet=workbook.Worksheets.Add("Invoices and payments");
+            sheet.Cell(1,1).Value="Invoice status"; sheet.Cell(1,2).Value="Count"; sheet.Cell(1,3).Value="Invoiced";
+            sheet.Cell(1,4).Value="Paid"; sheet.Cell(1,5).Value="Credited"; sheet.Cell(1,6).Value="Outstanding";
+            sheet.Range(1,1,1,6).Style.Font.Bold=true;
+            var rows=new[]{("Paid",p.Paid),("Partially paid",p.PartiallyPaid),("Unpaid",p.Unpaid),
+                ("Overdue",p.Overdue),("Credited",p.Credited)};
+            for(var i=0;i<rows.Length;i++)
+            {
+                var row=i+2; var item=rows[i]; sheet.Cell(row,1).Value=item.Item1;
+                sheet.Cell(row,2).Value=item.Item2.InvoiceCount; sheet.Cell(row,3).Value=item.Item2.Invoiced;
+                sheet.Cell(row,4).Value=item.Item2.Paid; sheet.Cell(row,5).Value=item.Item2.Credited;
+                sheet.Cell(row,6).Value=item.Item2.Outstanding;
+                for(var column=3;column<=6;column++) sheet.Cell(row,column).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
+            }
+            sheet.Cell(8,1).Value="Payment measure"; sheet.Cell(8,2).Value="Count"; sheet.Cell(8,3).Value="Amount";
+            sheet.Range(8,1,8,3).Style.Font.Bold=true;
+            var paymentRows=new[]{("Verified payments",p.VerifiedPayments,p.VerifiedPaymentAmount),
+                ("Pending payments",p.PendingPayments,p.PendingPaymentAmount),
+                ("Rejected payments",p.RejectedPayments,0m),
+                ("Fully refunded payments",p.RefundedPayments,0m),
+                ("Reversed payments",p.ReversedPayments,0m),
+                ("Refunded amount",0,p.RefundAmount),("Unapplied advance balance",0,p.AdvanceBalance)};
+            for(var i=0;i<paymentRows.Length;i++)
+            {
+                var row=i+9; var item=paymentRows[i]; sheet.Cell(row,1).Value=item.Item1;
+                sheet.Cell(row,2).Value=item.Item2; sheet.Cell(row,3).Value=item.Item3;
+                sheet.Cell(row,3).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
+            }
+            sheet.SheetView.FreezeRows(1); sheet.RangeUsed()?.SetAutoFilter();
+        }
+        else if(!paymentAnalyticsAvailable)
+        {
+            var sheet=workbook.Worksheets.Add("Invoices and payments");
+            sheet.Cell(1,1).Value="Available"; sheet.Cell(1,2).Value=false;
+            sheet.Cell(2,1).Value="Reason"; sheet.Cell(2,2).Value="bounded_finance_history_exceeded";
         }
 
         if(attendance is { } heat)

@@ -175,6 +175,44 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void ReportsInvoiceAndPaymentStatesFromLedgerAllocations()
+    {
+        var asOf=new DateOnly(2026,12,31); var tenant=Guid.NewGuid(); var branch=Guid.NewGuid(); var member=Guid.NewGuid();
+        var events=new List<Gymvoryn.Domain.Members.FinancialEvent>();
+        Guid Invoice(decimal amount,DateOnly due)
+        {
+            var id=Guid.NewGuid(); var command=new Gymvoryn.Domain.Members.FeeCommand(id,branch,member,0,"invoice","PKR",amount,Due:due);
+            events.Add(new(tenant,Guid.NewGuid(),DateTimeOffset.UtcNow,asOf,events.Count+1,command,"invoice",
+                [new("Receivable",amount,0),new("Contract charges",0,amount)])); return id;
+        }
+        void Payment(Guid invoice,decimal amount,bool verify)
+        {
+            var id=Guid.NewGuid(); var allocation=new Gymvoryn.Domain.Members.FeeAllocation(invoice,amount);
+            events.Add(new(tenant,Guid.NewGuid(),DateTimeOffset.UtcNow,asOf,events.Count+1,
+                new(id,branch,member,0,"payment","PKR",amount,Method:"Cash",Allocations:[allocation]),"payment",[]));
+            if(verify) events.Add(new(tenant,Guid.NewGuid(),DateTimeOffset.UtcNow,asOf,events.Count+1,
+                new(Guid.NewGuid(),branch,member,0,"verify","PKR",amount,Source:id,Allocations:[allocation]),"verify",
+                [new("Collections",amount,0),new("Receivable",0,amount)]));
+        }
+        var paid=Invoice(100,asOf); Payment(paid,100,true);
+        var partial=Invoice(50,asOf.AddDays(2)); Payment(partial,20,true);
+        var overdue=Invoice(80,asOf.AddDays(-1));
+        var future=Invoice(40,asOf.AddDays(5));
+        Payment(future,10,false);
+
+        var report=PaymentAnalyticsBuilder.Build(asOf,events,"PKR");
+
+        Assert.Equal(new InvoiceStatusMetric(1,100,100,0,0),report.Paid);
+        Assert.Equal(new InvoiceStatusMetric(1,50,20,0,30),report.PartiallyPaid);
+        Assert.Equal(new InvoiceStatusMetric(3,170,20,0,150),report.Unpaid);
+        Assert.Equal(new InvoiceStatusMetric(1,80,0,0,80),report.Overdue);
+        Assert.Equal(2,report.VerifiedPayments);
+        Assert.Equal(1,report.PendingPayments);
+        Assert.Equal(120,report.VerifiedPaymentAmount);
+        Assert.Equal(10,report.PendingPaymentAmount);
+    }
+
+    [Fact]
     public void SeparatesInvoiceBasisCollectionsIncomeExpensesAndExternalCashMovement()
     {
         var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));
@@ -251,8 +289,10 @@ public sealed class BusinessAnalyticsTests
         var attendance=AttendanceTimeAnalyticsBuilder.Build(range,[new(Guid.NewGuid(),member,new(2026,12,1),true,6)]);
         var slots=new Gymvoryn.Infrastructure.Identity.ReportSlotAnalytics(true,null,1,
             [new(Guid.NewGuid(),"Morning",false,3,1,1)]);
+        var payments=new PaymentAnalytics(new(1,12.5m,12.5m,0,0),new(0,0,0,0,0),new(0,0,0,0,0),
+            new(0,0,0,0,0),new(0,0,0,0,0),1,0,0,0,0,12.5m,0,0,0);
         var bytes=Gymvoryn.Infrastructure.Identity.ReportXlsxExporter.Create("=1+1",Guid.NewGuid(),range,"PKR",
-            summary,finance,null,attendance,DateTimeOffset.UnixEpoch,slots);
+            summary,finance,null,attendance,DateTimeOffset.UnixEpoch,slots,payments);
 
         Assert.StartsWith("PK",System.Text.Encoding.ASCII.GetString(bytes,0,2));
         using var workbook=new ClosedXML.Excel.XLWorkbook(new MemoryStream(bytes));
@@ -261,6 +301,7 @@ public sealed class BusinessAnalyticsTests
         Assert.Contains("Account movement",workbook.Worksheets.Select(x=>x.Name));
         Assert.Contains("Attendance heatmap",workbook.Worksheets.Select(x=>x.Name));
         Assert.Contains("Time-slot usage",workbook.Worksheets.Select(x=>x.Name));
+        Assert.Contains("Invoices and payments",workbook.Worksheets.Select(x=>x.Name));
         var gymName=workbook.Worksheet("Summary").Cell(2,2);
         Assert.Equal("=1+1",gymName.GetString());
         Assert.Equal(ClosedXML.Excel.XLDataType.Text,gymName.DataType);
@@ -271,6 +312,11 @@ public sealed class BusinessAnalyticsTests
         Assert.Equal(12.50m,workbook.Worksheet("Account movement").Cell(2,2).GetValue<decimal>());
         Assert.Equal(1,workbook.Worksheet("Attendance heatmap").Cell(32,3).GetValue<int>());
         Assert.Equal("Morning",workbook.Worksheet("Time-slot usage").Cell(6,2).GetString());
+        Assert.Equal(ClosedXML.Excel.XLDataType.Number,workbook.Worksheet("Invoices and payments").Cell(2,3).DataType);
+        using var unavailable=new ClosedXML.Excel.XLWorkbook(new MemoryStream(
+            Gymvoryn.Infrastructure.Identity.ReportXlsxExporter.Create("Gym",Guid.NewGuid(),range,"PKR",
+                summary,null,null,null,DateTimeOffset.UnixEpoch,slots,null,false)));
+        Assert.False(unavailable.Worksheet("Invoices and payments").Cell(1,2).GetValue<bool>());
     }
 
     private static Gymvoryn.Domain.Members.FinancialEvent Event(string action,Guid member,

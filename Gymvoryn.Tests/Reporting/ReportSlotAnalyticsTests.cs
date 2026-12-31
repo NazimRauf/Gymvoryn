@@ -57,8 +57,30 @@ public sealed class ReportSlotAnalyticsTests
         var snapshot=new ReportSlotSnapshot(controller,1,new(2026,1,1,0,0,0,TimeSpan.Zero),[],true);
         var visits=Array.Empty<ReportSlotVisit>(); var through=new DateTimeOffset(2026,1,7,0,0,0,TimeSpan.Zero);
 
-        Assert.Equal("package_slot_resolution_unavailable",ReportSlotAnalyticsBuilder.Build(through,new(2026,1,7),visits,[snapshot]).UnavailableReason);
+        Assert.Equal("unsupported_access_policy_semantics",ReportSlotAnalyticsBuilder.Build(through,new(2026,1,7),visits,[snapshot]).UnavailableReason);
         Assert.Equal("policy_history_limit",ReportSlotAnalyticsBuilder.Build(through,new(2026,1,7),visits,[],false).UnavailableReason);
         Assert.True(slot.Valid);
+    }
+
+    [Fact]
+    public void AttributesPackageSlotOnlyForMatchingMembershipVersion()
+    {
+        var controller=Guid.NewGuid(); var member=Guid.NewGuid(); var slot=Slot("Package morning",300,480);
+        var package=new ReportSlotPackageAssignment("STANDARD",2,slot,new(2026,1,1),new(2026,12,31),[]);
+        var policy=new ReportSlotSnapshot(controller,1,new(2026,1,1,0,0,0,TimeSpan.Zero),[],false,[package]);
+        var visits=new[]{
+            new ReportSlotVisit(Guid.NewGuid(),member,new(2026,1,5,6,0,0,TimeSpan.Zero),Monday.ToDateTime(new(6,0)),true,"STANDARD",2),
+            new ReportSlotVisit(Guid.NewGuid(),member,new(2026,1,5,6,30,0,TimeSpan.Zero),Monday.ToDateTime(new(6,30)),true,"STANDARD",1),
+            new ReportSlotVisit(Guid.NewGuid(),member,new(2026,1,5,6,45,0,TimeSpan.Zero),Monday.ToDateTime(new(6,45)),true,"OTHER",2)
+        };
+
+        var report=ReportSlotAnalyticsBuilder.Build(new(2026,1,7,0,0,0,TimeSpan.Zero),new(2026,1,7),visits,[policy],true,
+            [new(member,"STANDARD",2)]);
+
+        var row=Assert.Single(report.Slots);
+        Assert.True(report.Available);
+        Assert.Equal(1,row.AssignedMembers);
+        Assert.Equal(1,row.EntryObservations);
+        Assert.Equal(1,row.UniqueMembers);
     }
 }
