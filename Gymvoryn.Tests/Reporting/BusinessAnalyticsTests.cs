@@ -394,8 +394,14 @@ public sealed class BusinessAnalyticsTests
         {
             daily,
             members = new { registered = 22, active = 18, newMembers = 7 },
-            attendance = new { confirmedEntries = 310, uniqueVisitors = 28 },
-            finance = new { collections = 7021m, expenses = 2450m, managementOperatingResult = 4571m }
+            attendance = new { confirmedEntries = 310, uniqueVisitors = 28, peakHour = 18 },
+            memberships = new { active = 18, frozen = 2, suspended = 1, expired = 3,
+                expiringWithin30Days = 4, retentionRateWithin30Days = 75m },
+            timeSlots = new { available = true, slots = new[] { new { name = "Morning", assignedMembers = 8 } } },
+            finance = new { collections = 7021m, expenses = 2450m, managementOperatingResult = 4571m,
+                receivables = new { available = true, current = new { outstanding = 300m },
+                    days1To30 = new { outstanding = 100m }, days31To60 = new { outstanding = 50m },
+                    days61To90 = new { outstanding = 0m }, over90 = new { outstanding = 0m } } }
         }));
         using (report)
         {

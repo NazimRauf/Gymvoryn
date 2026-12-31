@@ -248,3 +248,10 @@ The saved-report schedule UI can create/update, enable/disable and soft-delete s
 Fresh verification: solution Release build 0 warnings/errors, Gym Web 33/33 tests, SuperAdmin 19/19 tests, both production builds and both app ESLint checks. Focused backend VSTest failed before execution at the data-collector loopback handshake after 90 seconds (exit 1, zero executed cases). No new backend xUnit result. PostgreSQL remains unexecuted. NuGet certificate revocation and full product advisory status remain open.
 
 Phase 12 remains incomplete; commercial readiness is not claimed.
+
+### Prompt 61 follow-up after checkpoint cda7ce2
+
+- Added membership-state, expiry/retention, observation-provenance, logical-slot and receivable-aging details to the first PDF page. Extended the synthetic multipage PDF regression fixture to supply these fields; the current test assembly compiles, but VSTest did not execute it.
+- Latest full solution Release rebuild: **5 NU1900 NuGet vulnerability-service connectivity warnings, 0 errors**. An earlier build for checkpoint cda7ce2 was 0 warnings/0 errors. Do not hide the audit warning. Gym Web remains 33/33, SuperAdmin 19/19; both application builds and ESLint checks passed.
+- Current backend focused test attempt matched one assembly, then the VSTest blame data collector loopback connection timed out after 90 seconds (exit 1, zero tests executed). This is not an application test failure or pass. Fresh backend xUnit execution is required in normal Visual Studio Developer PowerShell.
+- The PDF synthetic sample structural check is a direct harness result only. Desktop reader viewing remains unverified. The hosted report scheduler and protected report history/download are still unavailable.

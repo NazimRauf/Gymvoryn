@@ -280,3 +280,10 @@ Checkpoint 88389a8 records the Gym Web PDF action and saved PDF selection; front
 | PostgreSQL/RLS and report API | Deferred | No approved isolated PostgreSQL run; preserve migration, forced-RLS, tenant/branch and authorization blockers. |
 
 Checkpoint follows source changes only after the staged diff is reviewed. Do not treat direct PDF harness output as xUnit or PostgreSQL evidence.
+
+### Prompt 61 follow-up after checkpoint cda7ce2
+
+- Added membership-state, expiry/retention, observation-provenance, logical-slot and receivable-aging details to the first PDF page. Extended the synthetic multipage PDF regression fixture to supply these fields; the current test assembly compiles, but VSTest did not execute it.
+- Latest full solution Release rebuild: **5 NU1900 NuGet vulnerability-service connectivity warnings, 0 errors**. An earlier build for checkpoint cda7ce2 was 0 warnings/0 errors. Do not hide the audit warning. Gym Web remains 33/33, SuperAdmin 19/19; both application builds and ESLint checks passed.
+- Current backend focused test attempt matched one assembly, then the VSTest blame data collector loopback connection timed out after 90 seconds (exit 1, zero tests executed). This is not an application test failure or pass. Fresh backend xUnit execution is required in normal Visual Studio Developer PowerShell.
+- The PDF synthetic sample structural check is a direct harness result only. Desktop reader viewing remains unverified. The hosted report scheduler and protected report history/download are still unavailable.
