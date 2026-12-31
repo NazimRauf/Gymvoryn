@@ -329,9 +329,21 @@ function OperationalAnalytics({ session }: { session: Session }) {
   </section>
 }
 function TrendTable({ title, rows }: { title: string; rows: { month: string; count: number }[] }) {
-  return <div className="table-scroll"><table><caption>{title}</caption><thead><tr><th scope="col">Month</th><th scope="col">Recorded count</th></tr></thead>
-    <tbody>{rows.length ? rows.map((x) => <tr key={x.month}><th scope="row">{x.month}</th><td>{x.count.toLocaleString()}</td></tr>) :
-      <tr><td colSpan={2}>No events were recorded in this period.</td></tr>}</tbody></table></div>
+  const maximum = Math.max(1, ...rows.map((x) => x.count))
+  return <section className="platform-trend">
+    <h3>{title}</h3>
+    {rows.length ? <div className="platform-trend-chart" role="img" aria-label={`${title} bar chart; exact monthly values are in the table below`}>
+      <ol className="platform-trend-bars" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }} aria-hidden="true">
+        {rows.map((x) => <li key={x.month} title={`${x.month}: ${x.count.toLocaleString()}`}>
+          <span style={{ height: `${x.count === 0 ? 0 : Math.max(3, (x.count / maximum) * 100)}%` }} />
+          <small>{x.month.slice(5, 7)}</small>
+        </li>)}
+      </ol>
+    </div> : <p>No events were recorded in this period.</p>}
+    <div className="table-scroll"><table><caption>{title} exact values</caption><thead><tr><th scope="col">Month</th><th scope="col">Recorded count</th></tr></thead>
+      <tbody>{rows.length ? rows.map((x) => <tr key={x.month}><th scope="row">{x.month}</th><td>{x.count.toLocaleString()}</td></tr>) :
+        <tr><td colSpan={2}>No events were recorded in this period.</td></tr>}</tbody></table></div>
+  </section>
 }
 function Wizard({ session, close }: { session: Session; close: (id?: string) => void }) {
   const [step, next] = useState(0)

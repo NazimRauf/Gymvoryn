@@ -52,6 +52,47 @@
 .platform-operations-trends {
   align-items: start;
 }
+.platform-trend {
+  min-width: 0;
+}
+.platform-trend-chart {
+  height: 220px;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+  padding: .5rem .25rem 0;
+}
+.platform-trend-bars {
+  display: grid;
+  align-items: end;
+  gap: .35rem;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.platform-trend-bars li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  min-width: 0;
+  height: 100%;
+  gap: .25rem;
+}
+.platform-trend-bars li span {
+  width: min(70%, 2rem);
+  min-height: 0;
+  border-radius: .25rem .25rem 0 0;
+  background: var(--accent);
+}
+.platform-trend-bars small {
+  color: var(--muted);
+  font-size: .72rem;
+}
+.platform-trend h3 {
+  font-size: 1rem;
+  margin-block: .8rem;
+}
 .platform-operations table {
   width: 100%;
 }
