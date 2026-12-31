@@ -113,3 +113,36 @@ Implementation checkpoint 12.9 is `11c2a93` (`Add retention heatmap and XLSX rep
 **Current continuation:** source and test changes are checkpointed at `aa1c413`. Remaining independent gaps include logical slot attribution/utilization, cross-branch authorized comparisons, complete receivable/payment detail, PDF, saved/scheduled reports, forecasting, SuperAdmin platform metrics, and wider security/performance/export qualification. PostgreSQL, NuGet advisory, authenticated browser and platform-wide analytics qualification remain deferred/unavailable. Phase 12 is not complete and Phase 13 was not started.
 
 Continuity/status checkpoint for this source increment: `f1e980c`. Phase 12 remains partial; use the persisted checklist for the next source work.
+
+## Prompt 54 verification recovery and 12.11 reporting increment
+
+### External xUnit verification reported by the owner
+
+The owner ran `BusinessAnalyticsTests` in normal Visual Studio 2026 Developer PowerShell: **12 discovered, 12 passed, 0 failed, 0 skipped**, total 3.0667 seconds, xUnit adapter 3.1.4, .NET runtime 10.0.16. This is external xUnit execution for the then-current BusinessAnalyticsTests. It does not include the newly added `ReportSlotAnalyticsTests` cases or the later heatmap/time-slot XLSX assertions.
+
+The Codex sandbox reporting test filter still fails before discovery: VSTest matched the DLL, then the host failed to connect after 10 seconds, exit 1, zero cases executed. Prior diagnostics report loopback `SocketException (10013)`. This supports the owner report that the earlier failure was specific to the Codex execution environment for the tested analytics logic. No security configuration was changed.
+
+### Source implemented
+
+- Added `/api/v1/gym/reports/branches`, requiring `reports.view`, checking every branch against the server-derived authorized set, and limiting comparison to 2-32 branches. Member counts use stored home branch, attendance uses visit branch, and financial values use journal branch. Metric sections are omitted when permission is absent. Attendance and finance source loads are capped at 100,000 events and become unavailable rather than partial when exceeded.
+- Added `ReportSlotAnalyticsBuilder` using the existing `TimeSlot.Open` semantics and access-policy journal history. It chooses policy revision by observation timestamp, counts an entry observation in at most one open overlapping slot (shorter interval, then slot ID), and separates current direct-member assigned counts from period observations. Package/inherited/restrict and legacy schedule ambiguity, corrupt/over-limit history are reported unavailable rather than silently counted.
+- Corrected the report JSON to include existing weekday-hour heat cells. The XLSX includes all 168 attendance weekday/hour cells and a time-slot usage sheet, including unavailable reason metadata.
+- Gym Web receives authorized branch choices from Workspace, supports a bounded 2-32 selection, and shows a comparison table with home/visit attribution and explicit unavailable cells.
+
+### Verification for this increment
+
+- Full solution Release build: passed, 0 warnings and 0 errors after a restore using existing package cache with NuGet audit disabled for that restore; the NuGet advisory scan remains separately unavailable.
+- Gym Web: 31/31 passed; production build and ESLint passed.
+- SuperAdmin: 18/18 passed; production build and ESLint passed.
+- Three slot test bodies and the updated XLSX test body passed via direct console-harness invocation. These are not xUnit results.
+- Bounded Codex VSTest filter: 0 tests discovered/executed, exit 1 on testhost loopback connection timeout.
+- PostgreSQL endpoint/RLS authorization, branch data isolation, policy query execution and report performance remain unverified. No real database tests were run.
+
+The source increment is checkpointed at `53db68c` (`Add branch and time-slot reporting`). Phase 12 remains incomplete. Package-level slot expansion, complete receivable/payment reporting, PDF, saved/scheduled reports, forecasting, SuperAdmin platform analytics and remaining export/security qualification are still open. Phase 13 remains unstarted.
+
+### Checkpoint and verification refresh
+
+- Local source checkpoint: `53db68c`. Documentation and continuity updates are pending a separate explicit-file checkpoint.
+- After that source checkpoint, Gym Web reran with `npm.cmd`: 31/31 tests passed, production build passed, ESLint passed, and offline npm audit reported 0 vulnerabilities. SuperAdmin: 18/18 tests passed, production build passed, ESLint passed, and offline npm audit reported 0 vulnerabilities. `npm.ps1` was blocked by the existing execution policy shim; `npm.cmd` ran without changing security configuration.
+- The full solution Release build after source changes passed with 0 warnings/errors. These results do not execute backend xUnit tests. The only reported external xUnit result is the owner-reported older `BusinessAnalyticsTests` run (12/12); newer slot/XLSX test bodies have direct-harness evidence only.
+- No PDF, saved or scheduled report service, forecast, or SuperAdmin platform analytics implementation is present at this checkpoint. Do not mark Phase 12 complete from these results. PostgreSQL/RLS, real report query authorization, authenticated browser workflows, NuGet advisory scan, and all inherited release blockers remain open.

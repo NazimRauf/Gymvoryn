@@ -2,7 +2,7 @@
 
 **Phase:** Advanced reporting and business analytics. Phase 12 remains incomplete; do not start Phase 13.
 
-**Latest source checkpoint:** `aa1c413` (`Add recorded payment method reporting`). Its backend case passed only through direct method invocation; VSTest remains unexecuted. Documentation status checkpoint: `f1e980c`.
+**Resume source checkpoint:** `53db68c` (`Add branch and time-slot reporting`). Owner-reported Visual Studio 2026 Developer PowerShell result: `BusinessAnalyticsTests` 12 discovered, 12 passed, 0 failed/skipped, 3.0667 seconds, xUnit 3.1.4, .NET 10.0.16. This predates the new slot tests and changed XLSX assertions.
 
 ## Implemented in the active continuation
 
@@ -11,23 +11,25 @@
 - Attendance time analytics include tenant-local weekday/hour heat cells; these are recorded observations, not occupancy or logical time-slot utilization.
 - The authorized report endpoint offers a genuine ClosedXML XLSX download with typed dates/numbers, aggregate-only worksheets, filters and frozen headings. CSV remains available. PDF is still unavailable.
 - Checkpoint 12.10 adds per-recorded payment-method collections, refunds/reversals and net values to finance JSON, accessible Report Center and XLSX. It omits events with no recorded method; it does not infer or fabricate method. Backend test-project and full solution builds succeeded; the new method test body passed when invoked directly from a temporary console (not xUnit). Gym Web passed 31/31 after updating its API fixture; the earlier stale-fixture run was 30/31. SuperAdmin passed 18/18. Both app builds/lint passed. xUnit remains unexecuted because the testhost cannot connect; the temporary harness restore also recorded NU1900 due to unavailable audit metadata.
-- Five focused C# test bodies (account movements, retention, package versions, attendance heat cells and XLSX workbook structure/type/formula safety) were invoked directly through a temporary console harness and passed. This is not xUnit/VSTest execution.
+- Checkpoint `53db68c` adds an authorized multi-branch comparison endpoint with per-metric permission masking, a bounded 100,000-fact limit, home-branch member counts and visit-branch attendance. It resolves direct-member logical slot policies by policy revision at observation time, attributes each observation to at most one matching slot, and exposes explicit unavailable results when package policy resolution or a 5,000-policy history cap prevents complete attribution. Package inheritance remains unavailable. Branch/slot results are still PostgreSQL-unverified.
+- The existing attendance weekday/hour heat cells are now included in the report JSON and the XLSX contains an Attendance heatmap and Time-slot usage sheet. Direct invocation passed 3 new slot test bodies plus the updated XLSX test body. These are **not xUnit execution**. Gym Web passed 31/31 with branch comparison UI, both app production builds and lint passed, and the full solution Release build passed 0 warnings/errors.
+- Five earlier focused C# test bodies (account movements, retention, package versions, attendance heat cells and XLSX workbook structure/type/formula safety), plus three slot test bodies and the updated XLSX test body, were invoked directly through temporary console harnesses and passed. These are direct method invocations, not xUnit/VSTest execution.
 
 ## Verification environment diagnosis
 
 - `global.json` pins .NET SDK 10.0.405; SDK 11.0.101 is also installed. Runtime 10.0.16 is available. `dotnet` MSBuild reports 18.9.25; active Visual Studio MSBuild is `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe`, version 18.13.2.60702.
 - The pinned `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` is installed in `C:\Users\Techno One IT\.nuget\packages`, with `Sdk.props` and `Sdk.targets`. Default `dotnet nuget locals global-packages` instead resolves to `C:\Users\CodexSandboxOffline\.nuget\packages`. Process-only `NUGET_PACKAGES` pointing at the existing cache resolves the SDK; full solution Release build then succeeds with 0 warnings/errors. No package was installed and no project SDK pin was changed.
 - NuGet sources are nuget.org and the Visual Studio offline package folder. `curl.exe -I --connect-timeout 5 --max-time 8 https://api.nuget.org/v3/index.json` exited 7 before TLS with “Could not connect to server”; the vulnerability audit is therefore network-blocked and unverified.
-- Current VSTest diagnostics launch the testhost and connect to its loopback listener, then the host hits `SocketException (10013)` in `TestRequestHandler.InitializeCommunication` (“socket in a way forbidden by its access permissions”), before discovery. Bounded `dotnet test` exits 1 and executes 0 cases. This evidence points to the current sandbox/local socket environment rather than an application assertion. A normal user PowerShell run is required to determine whether it is sandbox-specific. Do not weaken Defender, firewall or sandbox controls.
+- Codex sandbox VSTest diagnostics still show `SocketException (10013)` in `TestRequestHandler.InitializeCommunication` before discovery; bounded current reporting filter exits 1 with 0 discovered cases. Owner’s normal Visual Studio 2026 Developer PowerShell run of `BusinessAnalyticsTests` passed 12/12, strongly isolating that failure to the Codex execution environment. New slot/XLSX test changes have not yet received an external xUnit result. Do not weaken Defender, firewall or sandbox controls.
 
 ## Exact normal user PowerShell verification
 
-Run from the repository in normal PowerShell with ordinary user permissions. These variables are process-local:
+The owner already ran `BusinessAnalyticsTests` in Visual Studio 2026 Developer PowerShell with 12/12 passing as recorded above. To execute the newer reporting and slot tests, run from the repository in normal Visual Studio 2026 Developer PowerShell with ordinary user permissions. These variables are process-local:
 
 ```powershell
 $env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
 $env:VSTEST_CONNECTION_TIMEOUT = '30'
-dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --filter FullyQualifiedName~BusinessAnalyticsTests --diag "$env:TEMP\Gymvoryn-phase12-user-test.diag.log"
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --filter "FullyQualifiedName~Gymvoryn.Tests.Reporting" --diag "$env:TEMP\Gymvoryn-phase12-user-test.diag.log"
 $testExit = $LASTEXITCODE
 Remove-Item Env:VSTEST_CONNECTION_TIMEOUT
 dotnet list .\Gymvoryn.Tests\Gymvoryn.Tests.csproj package --vulnerable --include-transitive
@@ -40,6 +42,6 @@ If the test still shows 10013, retain its diagnostic log. Do not edit firewall o
 
 ## Next implementation priorities
 
-Continue the persisted Phase 12 checklist after checkpointing the payment-method tranche. Logical multiple-slot attribution/utilization, branch comparisons, PDF, saved/scheduled reports, transparent forecasts, SuperAdmin platform analytics and broader performance/security qualification remain open. Preserve the 17 projects, 74 device candidates, all tenant/RLS/security controls, Phase 13 theme requirements and mandatory bidirectional device-push requirements.
+Next, externally execute the complete reporting test filter above, then continue package-aware slot attribution, detailed finance/receivables, PDF, saved/scheduled reports, forecasts and SuperAdmin analytics. Branch comparison and direct-member slot attribution exist but need real PostgreSQL/RLS verification; package-rule attribution is deliberately unavailable. Preserve all Phase 13 and device-sync requirements.
 
-PostgreSQL remains deferred. Do not retry provisioning. Update the Phase 12 checklist, this file, `PROGRESS.md`, completion report and release blockers after the next meaningful source increment. Stage only reviewed paths; preserve `Gymvoryn.slnLaunch`, `docs/PHASE_10F_COMPLETION_REPORT.md`, and all private untracked files. Never read private login files or push.
+PostgreSQL remains deferred. Do not retry provisioning. Checkpoint `53db68c` is the latest source point; update the Phase 12 checklist, this file, `PROGRESS.md`, completion report and release blockers after the next meaningful source increment. Stage only reviewed paths; preserve `Gymvoryn.slnLaunch`, `docs/PHASE_10F_COMPLETION_REPORT.md`, and all private untracked files. Never read private login files or push.

@@ -2,7 +2,7 @@
 
 ## Current source checkpoint
 
-- Source checkpoint 12.10: `aa1c413` on `main`; documentation status checkpoint is `f1e980c`.
+- Resume source checkpoint 12.11: `53db68c` on `main`. Documentation follow-up remains in the working tree; preserve unrelated and private files.
 - Phase: 12 active; partial implementation and partial verification.
 - Preserved unrelated workspace state: `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` modified; private handover/login files remain untracked and unread.
 
@@ -20,6 +20,20 @@
 | `f052264` (12.8) | Active membership counts by historical package version; accessible Report Center table | Backend Release test-project build passed (0 warnings/errors); Gym Web 31/31 and SuperAdmin 18/18 tests passed, both production builds and ESLint passed. Focused backend VSTest failed to connect to testhost after 10 seconds, exit 1, zero tests executed. |
 | `11c2a93` (12.9) | Account movement, complete-window 30-day retention, weekday/hour heatmap and genuine XLSX | Full solution Release build 0/0; five direct test bodies passed (not xUnit); Gym Web 31/31 and SuperAdmin 18/18; app builds/lint passed; VSTest remains blocked. |
 | `aa1c413` (12.10) | Recorded payment-method collection/refund breakdown in API, XLSX and Report Center | Backend/full solution Release builds 0/0; new test body direct-invoked; Gym Web 31/31 after mock update, SuperAdmin 18/18; app builds/lint passed. VSTest 0 executed due host connection. |
+| `53db68c` (12.11) | Authorized multi-branch comparison, policy-history slot attribution, attendance heatmap JSON/XLSX and branch comparison UI | Full solution Release build 0 warnings/errors. Gym Web 31/31 and SuperAdmin 18/18, production builds and app lint passed. Three slot methods and updated XLSX method passed by direct harness only; newer xUnit tests need normal Developer PowerShell. PostgreSQL/RLS remains unverified. |
+
+## Owner verification recovery
+
+- The owner ran `BusinessAnalyticsTests` in normal Visual Studio 2026 Developer PowerShell: 12 discovered, 12 passed, 0 failed, 0 skipped, 3.0667 seconds, xUnit adapter 3.1.4, .NET 10.0.16. Record this as externally executed xUnit verification of that test class at the then-current source. It does not cover new slot tests or later XLSX assertions.
+- A new Codex-sandbox run of the reporting test namespace still exits 1 after matching the test DLL and executes 0 cases. Existing diagnostics identify `SocketException (10013)` on VSTest loopback before discovery. The external result establishes that the old block was environment-specific for BusinessAnalyticsTests.
+
+## 12.11 source increment, checkpointed at `53db68c`
+
+- Added `/api/v1/gym/reports/branches`, a multi-branch endpoint that checks every branch against the caller's authorized set, caps requests at 32 branches and source facts at 100,000, masks unavailable metric sections by permission, and distinguishes home-branch member counts from visit-branch attendance. Gym Web has branch multi-select and table comparison.
+- Added direct-member logical slot attribution using `TimeSlot.Open` and policy revision as of each entry observation. Each observation counts once (shortest open interval, then slot ID). Package/inherited/restrict/legacy-window ambiguity and policy history above 5,000 rows return unavailable. This is a desired-policy correlation, not physical verification.
+- Attendance heatmap cells now appear in report JSON and XLSX. XLSX adds Attendance heatmap and Time-slot usage sheets with explicit unavailable status.
+- Backend solution Release build passed 0 warnings/errors. Gym Web 31/31, build/lint passed; SuperAdmin 18/18, build/lint passed. Three slot cases and the updated XLSX test body passed via direct harness only. The sandbox xUnit run did not discover/execute cases. New DB endpoint has not been exercised against PostgreSQL.
+- Preserve 12.10 external xUnit evidence separately from the new direct-harness results.
 
 ## Current continuation state
 
@@ -56,3 +70,10 @@ Resume from actual HEAD after recording the documentation hash for `aa1c413`. Th
 - Verification: five focused backend test methods passed when invoked directly by a temporary .NET harness; they are not counted as xUnit execution. Gym Web 31/31 and SuperAdmin 18/18 latest suites passed; both app builds and ESLint passed. Full solution Release build passed 0/0. Offline npm audit reports 0 vulnerabilities in both apps; NuGet advisory status is unknown.
 - Remaining source: multi-slot utilization, branch comparisons, fuller financial/payment/receivable reporting, PDF, saved/scheduled reports, forecasts, SuperAdmin platform analytics and additional security/performance coverage. Phase 12 stays incomplete.
 - Implementation checkpoint 12.9 is committed as `11c2a93`; the follow-up continuity checkpoint records its hash and verification evidence.
+
+## Resume after checkpoint 12.11 (`53db68c`)
+
+- Latest source HEAD is `53db68c`. Branch comparison, direct-member logical slot attribution, attendance heatmap response fields, XLSX heatmap/slot sheets, and branch comparison UI are implemented.
+- The owner-reported external xUnit result remains 12/12 for `BusinessAnalyticsTests` at the earlier checkpoint only. New slot tests and XLSX changes have only direct-harness evidence; run them with the command in `CURRENT_TASK.md` from normal VS Developer PowerShell.
+- Full solution Release build after the source change: 0 warnings/errors. Frontend suites/builds/lint recorded for this source change: Gym Web 31/31 and SuperAdmin 18/18. PostgreSQL, RLS, cross-branch data qualification and report endpoint execution remain unverified.
+- Next substantial Phase 12 work: package-aware slot policy attribution; PDF exports; saved/scheduled reports; transparent forecasts; SuperAdmin platform analytics; tighter endpoint boundedness and remaining export/report security checks. Do not start Phase 13.
