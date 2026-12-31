@@ -264,3 +264,4 @@ Update this table and corresponding status bullets at every subsequent local che
 - Direct backend PDF export and Gym Web PDF download/saved format selection are implemented. Frontend tests, builds and ESLint pass at this source state. Backend PDF xUnit tests remain unexecuted.
 - PDF scope remains the current single-branch daily business report and summary. Multi-branch PDF, saved-report comparisons, schedules, generated-report history and authorized re-download are not implemented.
 - Do not treat source wiring or frontend mocks as actual PDF endpoint/PostgreSQL verification.
+Checkpoint 88389a8 records the Gym Web PDF action and saved PDF selection; frontend unit/build/lint passed. No background schedule execution or persisted artifact history was added.

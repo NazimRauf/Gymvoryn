@@ -161,3 +161,4 @@ Normal external PowerShell rerun commands are recorded in `CURRENT_TASK.md`: reb
 - Current frontend verification: Gym Web 32/32, SuperAdmin 19/19; both production builds and both app ESLint checks passed.
 - Backend PDF checkpoint fef6d48 is locally committed. Full solution Release build passed 0 warnings/errors. Focused backend xUnit still did not execute due testhost/data-collector connection timeout.
 - Scheduled execution/history and UI, actual PDF test execution/file review, PostgreSQL migration and RLS, full package advisory/revocation checks and the remainder of the Phase 12 checklist remain open.
+Local checkpoint 88389a8 adds Gym Web direct PDF export and saved PDF preference. React tests/builds/lint passed as recorded above. Backend PDF xUnit remains pending external execution.

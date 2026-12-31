@@ -238,3 +238,4 @@ Package follow-up: NuGet signature verification returned exit 0 for all four exa
 ## Report Center PDF wiring
 
 Gym Web's shared Business Reports screen now offers PDF download and allows PDF as a saved export preference. It calls the protected blob route and sanitizes saved export filenames. Gym Web passed 32/32, SuperAdmin 19/19, both React builds passed and both app ESLint checks passed after this source change. These results do not verify authenticated PDF endpoint behavior or database-backed saved preferences. Scheduled report UI, background execution, generated artifact history and downloads remain unimplemented.
+Local checkpoints: fef6d48 (backend PDF export/migration/source tests) and 88389a8 (Gym Web PDF action/saved format). Backend xUnit remains unexecuted for PDF; UI runs passed.
