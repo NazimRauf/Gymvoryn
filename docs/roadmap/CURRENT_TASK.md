@@ -73,3 +73,61 @@ Verification on this source:
 - Backend xUnit attempt: testhost/data collector connection timeout after 10 seconds, exit 1, 0 test cases executed. No new backend test pass is claimed.
 
 Saved report preferences persist report settings only and are reauthorized on account/branch/report access. Saved comparison and non-empty parameters are not implemented. Schedule configuration calculates next occurrences but no background execution worker, retry/restart workflow, generated artifact history or schedule UI is implemented. PDF is unavailable pending secure package acquisition and font qualification. PostgreSQL/RLS and all prior blockers remain open.
+
+## Prompt 60 continuation
+
+The owner reported 308 backend tests discovered, 265 passed, 1 failed, 42 skipped at HEAD `33940cb`. The failed `PersistenceTests.ModelsAndSecurityScriptsAreConsistent(false)` asserted 14 cloud migrations but found 15. Inspection confirms the added saved-report migration is legitimate, ordered after cloud access settings, and cloud-only. Local migration count remains 11. Migration 15 adds 3 RLS tables/policies, so expected cloud security-script counts are now 32. The existing EF model snapshot need not include these raw SQL-managed tables because the EF model is unchanged.
+
+The migration and test now address the failure plus related checks: removed cascade and DELETE grants, added restrictive ownership FKs for schedule/report/account run rows, added soft deletion and partial unique indexes, pinned the cloud inventory/order, and check 23 local / 32 cloud forced RLS and tenant policies. Full Release build passed after source changes, 0 warnings/errors. VSTest in this sandbox still fails data-collector connection after 10 seconds and executes 0 cases. Exact fresh external test command follows.
+
+Owner also reports normal PowerShell NuGet HTTP 200. Sandbox isolated restore remains socket-10013-blocked. Official metadata supports PDFsharp 6.2.4 MIT/net10 with Pkcs and Logging dependencies. Temporary review currently pins Pkcs 10.0.16, Logging.Abstractions 10.0.16 and DI.Abstractions 10.0.16. Restore, transitive audit and package provenance/hash review remain pending normal PowerShell. No project dependency was added.
+
+## External Developer PowerShell commands for the corrected regression
+
+Run from the repository in normal Visual Studio 2026 Developer PowerShell. This rebuilds the test assembly and executes the full backend suite, retaining PostgreSQL tests as skips if no approved isolated database is configured:
+
+```powershell
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+$env:VSTEST_CONNECTION_TIMEOUT = '60'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --blame-hang-timeout 60s --diag "$env:TEMP\Gymvoryn-prompt60-migration-fix.diag.log"
+$testExit = $LASTEXITCODE
+"Backend test exit: $testExit"
+```
+
+Do not use `--no-build` for this rerun. Report actual discovered/passed/failed/skipped counts and retain the diag log if it fails.
+
+## Isolated PDFsharp dependency and advisory review
+
+This creates a temporary project and isolated package cache. It does not edit the Gymvoryn solution. Run only in normal PowerShell where NuGet is reachable:
+
+```powershell
+$reviewRoot = Join-Path $env:TEMP ("Gymvoryn-PdfReview-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $reviewRoot | Out-Null
+$project = Join-Path $reviewRoot 'PdfReview.csproj'
+@"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+  </ItemGroup>
+</Project>
+"@ | Set-Content -LiteralPath $project
+$env:NUGET_PACKAGES = Join-Path $reviewRoot 'packages'
+dotnet restore $project
+if ($LASTEXITCODE -ne 0) { throw "Temporary NuGet restore failed: $LASTEXITCODE" }
+dotnet list $project package --include-transitive
+dotnet list $project package --vulnerable --include-transitive
+Get-ChildItem (Join-Path $reviewRoot 'packages') -Recurse -Filter '*.nupkg' | Get-FileHash -Algorithm SHA512
+dotnet nuget verify (Get-ChildItem (Join-Path $reviewRoot 'packages') -Recurse -Filter 'pdfsharp.6.2.4.nupkg' | Select-Object -First 1 -ExpandProperty FullName) --all
+```
+
+Capture restore, resolved package graph, vulnerability output, hash and signature-verification result. A failed signature check must be reported as such; do not bypass it. Do not move these package references into the product project until review is complete.
+
+## Current verification source
+
+Current source checkpoint: `ec21e1c` on `main`. Owner's external 308/265/1/42 suite predates this correction and is evidence only for `33940cb`; failure was the legitimate CloudSavedReports migration count. The corrected migration and test compile in a full solution Release build (0 warnings/errors). The sandbox focused VSTest again failed before case execution (0 cases). Owner must run fresh `dotnet test` in normal Visual Studio Developer PowerShell; the command is in this file. Preserve all 42 PostgreSQL-dependent skips.
+
+Normal PowerShell NuGet connectivity is now owner-verified at HTTP 200. Sandbox restore remains restricted by socket 10013. Isolated package review commands follow.

@@ -128,3 +128,20 @@ Resume from actual HEAD after recording the documentation hash for `aa1c413`. Th
 - Backend VSTest was attempted with a 10-second connection bound and diagnostics. The test file matched, but VSTest could not connect to its data-collector process; exit 1, 0 cases executed. Do not claim xUnit success.
 - Cloud schema has not been migrated or database-verified. Schedule configuration exists but its hosted execution worker, durable run history/download, retries/restart recovery, UI, and provider delivery do not exist. PDF remains unavailable pending package acquisition/security audit and local font qualification.
 - Next task: build and test the durable scheduled-report worker with execution-time grant/entitlement revalidation and in-app run retrieval; implement genuine PDF only after dependency and font review; extend operational platform aggregates. Phase 12 remains active; do not start Phase 13.
+
+### Prompt 60 regression correction
+
+- Owner's pre-fix test run at `33940cb`: 308 discovered / 265 passed / 1 failed / 42 skipped. Failure is the cloud migration count in `ModelsAndSecurityScriptsAreConsistent(false)`: expected 14, actual 15.
+- Source review verifies `CloudSavedReports` is a real cloud-only migration after `CloudAccessSettings`; local migration inventory stays 11. Three new RLS tables/policies raise only cloud script counts to 32. EF snapshots remain model-consistent because the SQL tables are not EF entities.
+- Fixed migration invariants: removed `ON DELETE CASCADE`, removed runtime DELETE grants, added restrictive composite ownership FKs for report runs, soft-delete behavior and partial unique indexes. Expanded regression assertions for order, cloud/local separation, RLS/policy counts, table presence and role grants.
+- Rebuilt full Release solution: 0 warnings/errors. Filtered sandbox xUnit still exits 1 before tests (data-collector connection timeout, 0 executed); don't count the external pre-fix run as a pass or this build as test verification. The 42 PostgreSQL skips remain deferred.
+- PDF isolated project restore failed in this sandbox with socket 10013. Owner's normal PowerShell reached NuGet HTTP 200. Use an external temporary project to restore and audit PDFsharp 6.2.4 plus net10 dependency pins before adding it to the product.
+
+Normal external PowerShell rerun commands are recorded in `CURRENT_TASK.md`: rebuild/run the backend with a 60-second VSTest connection timeout, then use a temporary net10 project and separate package cache to resolve/audit PDFsharp 6.2.4 with 10.0.16 Microsoft dependencies. The sandbox restore failed 10013; owner normal PowerShell had HTTP 200. No source dependency was changed.
+
+### Checkpoint 12.17 (`ec21e1c`) and fresh owner verification required
+
+- The source fix reflects the legitimate migration inventory (local 11/cloud 15), asserts cloud-only ordering, three extra forced-RLS tables/policies and ownership FKs, removes forbidden cascade/DELETE grants, and adds soft delete.
+- Full Release build after source change: 0 warnings/errors. Filtered sandbox xUnit: VSTest data collector handshake timeout after 10 seconds; 0 tests executed. Previous owner result 308 discovered/265 passed/1 failed/42 skipped was against `33940cb`, before this fix. Do not report the fix as passing until fresh external xUnit results arrive.
+- Owner verified normal shell NuGet TCP 443/HTTP 200. Sandbox temporary-project restore fails socket 10013. Package facts: PDFsharp 6.2.4 MIT/net10; direct dependencies require Logging.Abstractions >=8.0.3 and Pkcs >=8.0.1; temporary isolated graph pins these plus net10 DI.Abstractions to 10.0.16. Audited output/signature remains pending normal shell.
+- Keep PDF implementation blocked until package audit and retrieval succeed; no product dependency was added. Database migration/RLS and 42 skipped PostgreSQL tests remain open.

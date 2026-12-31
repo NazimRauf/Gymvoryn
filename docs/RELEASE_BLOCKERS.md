@@ -85,3 +85,18 @@ Hikvision is planning and fixture only. Require exact firmware contracts, licens
 - Saved comparisons, arbitrary report parameters, multi-branch saved execution, scheduled output retrieval and external delivery providers remain unavailable. Current report exports are CSV/XLSX; endpoint authorization and query performance need PostgreSQL qualification.
 - Platform installation/device quota, license expiry, synchronization and backup readiness aggregates remain incomplete. Do not infer unavailable platform data.
 - Preserve all Phase 11 database/backup and prior hardware, device synchronization, standalone access, accounting, offline-authentication and financial-posting blockers. Preserve Phase 13 themes/branding/animations, Windows installer and secure updates as future scope.
+
+### Prompt 60 dependency and migration update
+
+- NuGet connectivity is reported by the owner as working in normal PowerShell (`api.nuget.org:443`, HTTP 200). The sandbox cannot restore; a temporary isolated dependency review hit socket 10013. Do not change TLS, firewall, Defender, or sandbox settings.
+- Exact dependency facts from NuGet's official package listings: PDFsharp 6.2.4 is MIT and supports net10; direct dependencies are Logging.Abstractions >=8.0.3 and Pkcs >=8.0.1. A safe net10 review pin is Pkcs 10.0.16, Logging.Abstractions 10.0.16, and DI.Abstractions 10.0.16 (the logging package's net10 dependency). These Microsoft packages are listed MIT; Pkcs advisories cover versions through 10.0.12 and report 10.0.13 fixed. Actual package restore/hash/signature and transitive vulnerability output remain pending external verification.
+- The source migration is cloud-only and legitimately raises cloud migrations from 14 to 15; local remains 11. It has three tenant-scoped forced-RLS tables/policies. The EF snapshot remains unchanged because no EF model entity is added for the raw SQL records.
+- The previous migration violated existing invariants through a cascade delete and DELETE grants; those are removed. Ownership FKs now constrain schedule/report/account links and runs. Preferences/schedules soft-delete so future run metadata is not removed with the preference.
+- Do not clear the PDF or database release blocker until external package audit, generated-PDF inspection, and actual PostgreSQL migration/RLS verification pass.
+
+### Current Prompt 60 handoff
+
+- Fix checkpoint: `ec21e1c`. Full Release build passed 0 warnings/errors after the migration and test edits. No xUnit cases ran in the sandbox; do not count the owner's pre-fix 308/265/1/42 run as verification of this fix.
+- Fresh normal VS Developer PowerShell full test command and temporary PDFsharp review project command are in `CURRENT_TASK.md`. The review resolves exact PDFsharp 6.2.4 with Pkcs/Logging/DI dependencies pinned to 10.0.16 in a separate package cache, lists all transitive packages, runs vulnerability audit, hashes packages and verifies the PDFsharp package signature.
+- NuGet owner observation is positive: api.nuget.org TCP 443/HTTP 200. Sandbox restore error is specifically socket 10013; no security/network changes were made.
+- No PDF renderer or product package has been added. Keep PDF, actual worker, database migration/RLS, 42 PostgreSQL skips and inherited blockers open until independently verified.

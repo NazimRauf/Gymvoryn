@@ -204,3 +204,23 @@ The source increment is checkpointed at `53db68c` (`Add branch and time-slot rep
 - Verification: full Release solution build 0 warnings/errors; Gym Web 32/32 with production build and ESLint; SuperAdmin 19/19 with production build and ESLint. Focused backend VSTest failed data-collector connection after 10 seconds, exit 1 and 0 cases executed.
 - Database migration/RLS and report authorization are unverified. PDF remains unavailable because NuGet acquisition/transitive security review and font qualification could not complete. No PDF was generated.
 - Next: scheduled worker plus owner-facing schedule/history controls, broad platform installation/device/license/synchronization/backup aggregates, safe PDF generation once dependencies are reviewed, then complete regression and requirement handover.
+
+### Prompt 60 — persistence migration regression
+
+- External owner run against prior HEAD `33940cb`: 308 discovered, 265 passed, 1 failed, 42 skipped. Failure: cloud `ModelsAndSecurityScriptsAreConsistent`, expected 14 migration IDs, actual 15. The newly added `CloudSavedReports` migration is legitimate and is after `CloudAccessSettings`; it is cloud-only. The EF snapshots remain unchanged because these are custom raw-SQL tables outside the EF entity model.
+- Updated the consistency test for local 11 / cloud 15 migration inventories, explicit final cloud ordering, local/cloud separation, RLS and tenant policy totals (23/32), runtime grants and FK relationships. Removed the migration's `ON DELETE CASCADE` and DELETE grants. Added restrictive ownership FKs for report runs and soft deletion for preferences/schedules so report history can remain referenced.
+- Full Release solution build after fixes: 0 warnings/errors. A bounded filtered xUnit attempt still failed before case execution because VSTest could not connect to its data collector (exit 1, 0 executed). Fresh external Developer PowerShell regression is required. The owner's earlier 42 PostgreSQL skips remain deferred.
+- NuGet owner report: normal PowerShell reached api.nuget.org TCP 443 and received HTTP 200. Sandbox restore of a temporary isolated project still fails socket 10013. Dependency graph investigated from official pages: PDFsharp 6.2.4 -> Logging.Abstractions >=8.0.3 and Pkcs >=8.0.1; net10 compatible. Review pins Pkcs 10.0.16 (official fix is 10.0.13), Logging.Abstractions 10.0.16, and its net10 dependency DI.Abstractions 10.0.16. The Microsoft packages are listed MIT. Restore, transitive vulnerability audit and binary provenance/hash verification remain unexecuted in the restricted shell.
+- Next exact work: run the listed normal PowerShell commands against the rebuilt source to confirm migration consistency; run the temporary project restore and vulnerability/package audit; only then add the PDF dependency to the actual solution. Preserve 42 database skips and all Phase 13/device/backup/security blockers.
+
+## Checkpoint 12.17 — corrected migration consistency
+
+Source checkpoint `ec21e1c` follows a full Release solution build (0 warnings/errors). It updates only the saved report API/migration and the database persistence consistency test.
+
+The added migration is legitimate and cloud-only: local inventory 11, cloud inventory 15. The revised test pins the cloud order, checks these raw SQL tables exist only in the cloud script, validates tenant/account/schedule ownership references, verifies no cascading deletes or runtime DELETE grant, and checks forced-RLS/policy totals of 23 local and 32 cloud. The EF model snapshot remains consistent because these SQL tables are not EF entities.
+
+The owner’s external failing run (308 discovered /265 passed /1 failed /42 skipped) predates checkpoint `ec21e1c`; it does not verify the fix. A sandbox filtered VSTest attempt again executed 0 cases due data-collector handshake timeout. PostgreSQL-dependent tests remain unqualified.
+
+The source checkpoint also removes the preference/schedule cascade behavior and uses soft deletes. Future `report_runs` rows have matching tenant/schedule/report/account FKs. Actual migration execution and runtime-role behavior remain database-deferred.
+
+PDFsharp 6.2.4 is listed as MIT, owned on NuGet by PDFsharp-Team and linked to `empira/PDFsharp`; it targets net10. Its direct package constraints are Logging.Abstractions >=8.0.3 and Pkcs >=8.0.1. A temporary net10 review project now pins Pkcs, Logging.Abstractions and DI.Abstractions to 10.0.16. Official NuGet listings mark the Microsoft dependencies MIT; Pkcs advisory fixes start at 10.0.13. Owner normal shell NuGet is reachable; sandbox restore is still blocked. Package restore graph/audit/signature result remains pending.
