@@ -294,4 +294,4 @@ Prompt 68 checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` — `Close bran
 
 - Gym and platform appearance payloads now have safe distinct shapes. Platform hydration tolerates omitted gym branding fields and unsupported animation values; the frontend test fixture matches the platform API response contract.
 - Gym Web 39/39; SuperAdmin 24/24; shared frontend lint, both app builds, and both app ESLint checks passed. UI-only change; no new backend xUnit run or database verification is claimed.
-- Local checkpoint `fbb2e15a1f2024ccc6a4dacc29849a63b13ab30d` (`Harden platform appearance hydration`) contains only the two frontend files and four Phase 13 continuity/report files. Unrelated launch/Phase 10F report files and private untracked files remain untouched.
+- Local checkpoint `c1a8165b4590d9270b7f7bf9307ab635067d975c` (`Harden platform appearance hydration`) contains only the two frontend files and four Phase 13 continuity/report files. Unrelated launch/Phase 10F report files and private untracked files remain untouched.
