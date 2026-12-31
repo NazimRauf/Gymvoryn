@@ -425,3 +425,5 @@ Consolidated source checkpoint: `19c2eae50761782400394b693a58e716b68d8061`.
 | PostgreSQL qualification procedure | Documented, not executed | `docs/development/DATABASE_SETUP.md` specifies two fresh loopback-only test databases, all eight secure `GYM_TEST_*` variables, the non-inheriting report-worker role, synthetic-only tests, migrations, and no automatic cleanup. No approved disposable pair is available. |
 
 Prompt 67 post-correction verification: test-project build and full solution Release build succeeded, each with 0 errors and 5 NU1900 advisory-index warnings. Gym Web 34/34 and SuperAdmin 19/19 passed. A focused VSTest on the corrected assembly matched one DLL but produced no discovery/results for about 22 seconds, then was interrupted (exit 1); no xUnit tests are counted for the fix. Phase 12 remains **SOFTWARE FOUNDATION — PARTIAL VERIFICATION**.
+
+Regression correction checkpoint: `41912b9c3a241c7980e8cfd80c86ac9af0d2e68f`.

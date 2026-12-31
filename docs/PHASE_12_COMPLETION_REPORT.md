@@ -360,3 +360,5 @@ The owner-provided 333/289/1/43 run was against the pre-correction source and ha
 After the fix, the test project and full solution Release build succeeded with 0 errors and 5 NU1900 warnings. Gym Web 34/34 and SuperAdmin 19/19 passed. The focused VSTest matched one assembly but returned no result before interruption at about 22 seconds; the corrected test has **not** been xUnit verified. The owner’s failure is not represented as a current-source test failure, and the prior pass count is not applied to the corrected source.
 
 Remaining source work: multi-branch date defaults still use one timezone anchor, so distinct branch-local calendar windows are not supported; access-decision/staff metrics remain unavailable where trustworthy persisted source data is absent. PostgreSQL/RLS/worker execution and actual PDF output inspection remain deferred. The isolated qualification steps and current status are in `docs/development/DATABASE_SETUP.md` and `docs/roadmap/PHASE_12_REQUIREMENTS.md`.
+
+Regression-fix checkpoint: `41912b9c3a241c7980e8cfd80c86ac9af0d2e68f` (`Correct visit utilization period fixture`).
