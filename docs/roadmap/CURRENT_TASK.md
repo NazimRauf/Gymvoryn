@@ -1,6 +1,6 @@
 # Current task — Phase 12 final source batch
 
-**Phase 12 remains in partial verification. Do not start Phase 13.** Resume from the eventual local checkpoint created for this batch; before checkpointing, the inspected HEAD was `52da557`.
+**Phase 12 remains in partial verification. Do not start Phase 13.** The consolidated source checkpoint is `19c2eae50761782400394b693a58e716b68d8061` (short `19c2eae`), based on inspected HEAD `52da557`.
 
 ## Implemented in this source batch
 
