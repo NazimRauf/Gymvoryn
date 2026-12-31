@@ -233,7 +233,7 @@ Retain the diagnostic log on failure and report discovered/passed/failed/skipped
 
 ## Prompt 64 continuation — platform operational analytics
 
-**Current source before this checkpoint:** parent `64d54fe`; no source changes are committed yet. The worktree also retains pre-existing edits to `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md`, plus private untracked handover/login files (not opened or staged).
+**Local implementation checkpoint:** `7351ee8` (`Add platform operational analytics`). The worktree after that checkpoint retains only pre-existing edits to `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md`, plus private untracked handover/login files (not opened or staged).
 
 **Implemented source:** a platform `GET /api/v1/platform/analytics/operations` route, authorization-gated by `tenants.view`, tenantless principal validation, bounded date/status/manufacturer filters, separate tenant and device pagination, no partial totals when aggregate bounds are exceeded, and a SuperAdmin operational dashboard. It reports persisted installation totals/status/quota, persisted device configs and state/evidence, current licenses and expiry windows, current sync checkpoint counts/freshness, and backup policy/report/failure/overdue summaries. Catalog candidates do not count as registered integrations. Physical/synthetic provenance, device connectivity, physical qualification, restore qualification and sync failure history render unavailable when no evidence exists.
 

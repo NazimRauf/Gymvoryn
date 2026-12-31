@@ -322,3 +322,5 @@ Data Protection uses application isolation and needs an existing fully qualified
 Report aggregate SQL, console/discovery and tenant-scoped identity boundaries, forced RLS, new worker role grants, current-source backend xUnit, cross-tenant/branch behavior, query performance, real migration and worker execution remain unverified. Historical collection/saved comparison breadth and other checklist partials remain to be reviewed; do not claim all Phase 12 requirements complete. PDF desktop visual inspection, font/Unicode/Urdu shaping and prior `PdfCheck.exe` crash origin remain unresolved. Preserve backup/recovery, accounting, vendor/physical device, bidirectional device push, standalone operation, offline staff authentication, disconnected financial posting, Phase 13 appearance, installer and secure-update blockers.
 
 The exact normal Developer PowerShell command for fresh backend xUnit execution is recorded in `docs/roadmap/CURRENT_TASK.md`. Phase 13 has not started.
+
+Local implementation checkpoint for this continuation: `7351ee8` (`Add platform operational analytics`). The completion status remains partial verification, not Phase 12 completion.
