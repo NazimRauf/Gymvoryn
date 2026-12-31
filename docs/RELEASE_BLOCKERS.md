@@ -174,3 +174,5 @@ Follow-up checkpoint `5155d1a` adds accessible visual trend bars and table alter
 - The latest `gym_report_worker` and platform aggregate source must still be qualified against the approved disposable cloud/local database pair and restricted test roles. Certificate-protected key rotation/recovery, report export authorization/performance, and PDF reader/Urdu shaping are also open.
 
 Prompt 64 clarification: the earlier statement that platform installation/device aggregates were source-incomplete is superseded by checkpoint `7351ee8` and chart checkpoint `5155d1a`. Those aggregate source and UI implementations exist. Their xUnit, database, forced RLS, cross-tenant and operational-data accuracy remain unverified; explicit unavailable states remain for unsupported provenance/connectivity/recovery facts.
+
+Final-source backend xUnit was attempted after compilation. One test DLL matched, then VSTest failed its collector handshake after 10 seconds (exit 1; 0 executed; `%TEMP%\Gymvoryn-prompt65-final-source.diag.log`). Treat backend tests for the current checkpoint as unverified. Do not substitute either owner historical run or compilation.

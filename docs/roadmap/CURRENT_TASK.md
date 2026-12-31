@@ -293,3 +293,5 @@ Remove-Item Env:NUGET_PACKAGES
 ### Prompt 65 checkpoint
 
 Comparison source checkpoint: `0dae1b8f79bf016e2c06f7d91c99ed1aa8283693` (`Add period comparisons to business reports`). Full Release solution build passed with 0 errors/5 NU1900; Gym Web 34/34 and SuperAdmin 19/19; both production builds, both application ESLint checks and shared frontend lint passed. An intermediate-source backend xUnit attempt executed 0 because the testhost/data-collector handshake timed out. Final-source xUnit was not rerun after the final code changes. No PostgreSQL evidence. The separate owner runs at `cb60600` and `64d54fe` remain historical only.
+
+Final-source focused xUnit attempt: against the Release test assembly built from the source checkpoint `0dae1b8f79bf016e2c06f7d91c99ed1aa8283693` (before the documentation-only checkpoint), one DLL matched; VSTest failed to connect to its data collector after 10 seconds, exit 1, 0 cases executed. Diagnostic file: `%TEMP%\Gymvoryn-prompt65-final-source.diag.log`. This is not a test failure/pass; final-source xUnit remains unverified. External normal Developer PowerShell command above is the handoff.
