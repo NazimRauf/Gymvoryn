@@ -55,9 +55,9 @@ public static class IdentityHosting
         var reportWorker = ReportWorkerRuntime.Configure(services, local, reportWorkerConnection, configuration, dataProtection);
         services.AddSingleton(reportWorker);
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<BackupRegistry>();
         if(!local)
         {
-            services.AddSingleton<BackupRegistry>();
             services.AddHostedService<BackupWorker>();
             if (reportWorker.Enabled) services.AddHostedService<ScheduledReportWorker>();
         }

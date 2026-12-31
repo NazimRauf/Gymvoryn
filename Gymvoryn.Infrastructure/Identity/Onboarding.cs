@@ -13,7 +13,19 @@ internal sealed record GymInput(string Name, string Email, string Currency, stri
     }
 }
 
-internal sealed record BranchInput(string Code, string Name, string Address, string? Phone);
+internal sealed record BranchInput(string Code, string Name, string Address, string? Phone, string? TimeZoneId = null);
+
+internal static class BranchTimeZone
+{
+    internal static string? Validate(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var id = value.Trim();
+        if (id.Length is < 1 or > 128 || !TimeZoneInfo.TryFindSystemTimeZoneById(id, out _))
+            throw new InvalidInput();
+        return id;
+    }
+}
 internal sealed record GymRegistration(Guid OperationId, string Code, GymInput Gym,
     BranchInput Branch, string OwnerLogin, string OwnerName);
 internal sealed record Registered(Guid TenantId, Guid BranchId, Invitation Invitation);
@@ -28,13 +40,14 @@ internal sealed partial class IdentityService
                 $"SELECT set_config('gym.tenant_id',{id.ToString()},true)", w.Ct);
     }
 
-    private static async Task InsertBranch(IdentityWork w, Branch branch, string? phone)
+    private static async Task InsertBranch(IdentityWork w, Branch branch, string? phone, string? timeZoneId = null)
     {
         if (phone != null) phone = GymPreferences.ValidatePhone(phone);
+        timeZoneId = BranchTimeZone.Validate(timeZoneId);
         await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO public."Branches" ("Id","TenantId","Name","Code","Address","Status","Version","CreatedAtUtc",phone)
+            INSERT INTO public."Branches" ("Id","TenantId","Name","Code","Address","Status","Version","CreatedAtUtc",phone,time_zone_id)
             VALUES ({branch.Id},{branch.TenantId},{branch.Name},{branch.Code},{branch.Address},1,
-                {branch.Version},{branch.CreatedAtUtc},{phone})
+                {branch.Version},{branch.CreatedAtUtc},{phone},{timeZoneId})
             """, w.Ct);
         w.Record("branch.created", branch.Id);
     }
@@ -59,7 +72,7 @@ internal sealed partial class IdentityService
                     {details.TimeZoneId},{gym.CreatedAtUtc},{gym.Version},{preferences}::jsonb,{owner.Id},{input.OperationId},{branch.Id})
                 """, ct);
             await ScopeBranches(w, gym.Id);
-            await InsertBranch(w, branch, input.Branch.Phone);
+            await InsertBranch(w, branch, input.Branch.Phone, input.Branch.TimeZoneId);
             await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO public."Accounts" ("ScopeId","TenantId","Id","Login","Name","Role","Active",
                     "InviteHash","InviteUntil","LastStep","RecoveryHashes","Failures","Stamp")

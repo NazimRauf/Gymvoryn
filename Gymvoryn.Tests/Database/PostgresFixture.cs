@@ -42,6 +42,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         {
             "MIGRATOR" => "gym_migrator",
             "REGISTRY" => local ? "gym_local_setup" : "gym_platform",
+            "REPORT_WORKER" when !local => "gym_report_worker",
             _ => local ? "gym_local" : "gym_cloud"
         };
         if (settings.Host != "127.0.0.1" || settings.Username != expected ||
@@ -77,6 +78,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         if (!Enabled) return;
+        await AssertReportWorkerRoleProvisioned();
         foreach (var local in new[] { false, true })
         {
             await using var db = Create(A.Id, local, "MIGRATOR");
@@ -134,4 +136,20 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
+
+    private static async Task AssertReportWorkerRoleProvisioned()
+    {
+        var connection = Connection(false,"REPORT_WORKER");
+        await using var db = new NpgsqlConnection(connection);
+        await db.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT current_user='gym_report_worker' AND current_database()='gymvoryn_cloud_test'
+                AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole AND NOT r.rolcreatedb
+                AND NOT r.rolinherit AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m
+                    WHERE m.roleid=r.oid OR m.member=r.oid)
+            FROM pg_catalog.pg_roles r WHERE r.rolname=current_user
+            """,db);
+        if(await command.ExecuteScalarAsync() is not true)
+            throw new InvalidOperationException("The dedicated report-worker test login is not least-privileged.");
+    }
 }

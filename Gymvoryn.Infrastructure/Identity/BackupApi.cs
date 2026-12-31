@@ -48,8 +48,8 @@ internal sealed class BackupRegistry(IConfiguration config)
 internal sealed class BranchExport(IdentityStore store,Owner owner):IBackupSource
 {
     internal static Gymvoryn.Backup.Snapshot Describe(Owner scope)=>new(scope,typeof(BranchExport).Assembly.GetName().Version!.ToString(),
-        "20270106010001_CloudAccessSettings",17,"branch-jsonl-v1",
-        ["members","member_events","membership_events","member_finance","device_activity","access_journal","access_settings","observations"],[]);
+        "20270108010001_CloudBranchTimeZones",18,"branch-jsonl-v1",
+        ["branch_configuration","members","member_events","membership_events","member_finance","device_activity","access_journal","access_settings","observations"],[]);
     public Gymvoryn.Backup.Snapshot Description {get;}=Describe(owner);
     public Task WriteTo(Stream destination,CancellationToken token)=>store.Run(owner.Tenant,Guid.NewGuid(),async w=>{
         var branch=owner.Branch;
@@ -66,6 +66,10 @@ internal sealed class BranchExport(IdentityStore store,Owner owner):IBackupSourc
         // One statement snapshot. No account secrets, attachments, license records or device secret rows.
         var rows=w.Db.Database.SqlQuery<string>($"""
             SELECT jsonb_build_object('category',category,'record',record_data)::text AS "Value" FROM (
+                SELECT 'branch_configuration' category,jsonb_build_object('id',b."Id",'code',b."Code",'name',b."Name",
+                    'address',b."Address",'status',b."Status",'timeZoneId',b.time_zone_id) record_data
+                    FROM public."Branches" b WHERE b."TenantId"={w.Scope} AND b."Id"={branch}
+                UNION ALL
                 SELECT 'members' category,to_jsonb(m) record_data FROM public.members m WHERE tenant={w.Scope} AND branch={branch}
                 UNION ALL SELECT 'member_events',to_jsonb(m) FROM public.member_events m WHERE tenant={w.Scope} AND branch={branch}
                 UNION ALL SELECT 'membership_events',to_jsonb(m) FROM public.membership_events m WHERE tenant={w.Scope} AND branch={branch}

@@ -31,13 +31,13 @@ internal static class SavedReportRules
     internal static SavedReportCommand Validate(SavedReportCommand input)
     {
         var name = input.Name?.Trim() ?? "";
+        var parameters = NormalizeParameters(input.Parameters);
         if (name.Length is < 1 or > 80 || input.Type != "business" || input.Branches is not { Length: > 0 and <= 32 } ||
             input.Branches.Any(x => x == Guid.Empty) || input.Branches.Distinct().Count() != input.Branches.Length ||
             !Ranges.Contains(input.DateRange, StringComparer.Ordinal) ||
             !Comparisons.Contains(input.Comparison, StringComparer.Ordinal) ||
             input.Currency is not { Length: 3 } || !input.Currency.All(char.IsAsciiLetterUpper) ||
-            input.Format is not ("csv" or "xlsx" or "pdf") || input.Parameters.ValueKind != JsonValueKind.Object ||
-            input.Parameters.EnumerateObject().Any() || input.Version < 0)
+            input.Format is not ("csv" or "xlsx" or "pdf") || input.Version < 0)
             throw new InvalidInput();
 
         if (input.DateRange == "custom")
@@ -47,7 +47,16 @@ internal static class SavedReportRules
         }
         else if (input.From is not null || input.To is not null) throw new InvalidInput();
 
-        return input with { Name = name, Branches = input.Branches.Order().ToArray() };
+        return input with { Name = name, Branches = input.Branches.Order().ToArray(), Parameters = parameters };
+    }
+
+    private static JsonElement NormalizeParameters(JsonElement parameters)
+    {
+        if (parameters.ValueKind != JsonValueKind.Object) throw new InvalidInput();
+        var raw = parameters.GetRawText();
+        if (raw.Length > 4096 || parameters.EnumerateObject().Any()) throw new InvalidInput();
+        using var canonical = JsonDocument.Parse("{}");
+        return canonical.RootElement.Clone();
     }
 
     internal static (DateOnly From, DateOnly To) Resolve(string range, DateOnly today, DateOnly? customFrom, DateOnly? customTo)
@@ -216,14 +225,21 @@ internal static partial class MemberApi
                     FROM public.report_preferences WHERE tenant={w.Scope} AND id={id} AND account={p.UserId}
                         AND branch_ids <@ {allowed} AND deleted_at IS NULL
                     """).SingleOrDefaultAsync(ct) ?? throw new AccessDenied();
-                if (saved.Type != "business" || saved.Branches.Length != 1) throw new InvalidInput();
-                var zoneId = await w.Db.Database.SqlQueryRaw<string>("""
-                    SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants"
+                if (saved.Type != "business" || saved.Branches is not { Length: > 0 and <= 32 } ||
+                    saved.Branches.Distinct().Count() != saved.Branches.Length || saved.Branches.Any(x => !allowed.Contains(x)))
+                    throw new AccessDenied();
+                var zoneId = await w.Db.Database.SqlQuery<string>($"""
+                    SELECT coalesce(nullif(time_zone_id,''),t."Details_TimeZoneId") AS "Value"
+                    FROM public."Tenants" t JOIN public."Branches" b ON b."TenantId"=t."Id"
+                    WHERE t."Id"={w.Scope} AND b."Id"={saved.Branches[0]}
                     """).SingleAsync(ct);
                 var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
                 var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
                 var range = SavedReportRules.Resolve(saved.DateRange, today, saved.From, saved.To);
-                var resource = $"gym/reports?branch={saved.Branches[0]}&from={range.From:yyyy-MM-dd}&to={range.To:yyyy-MM-dd}" +
+                var resource = saved.Branches.Length == 1
+                    ? $"gym/reports?branch={saved.Branches[0]}"
+                    : "gym/reports/branches?" + string.Join("&", saved.Branches.Select(x => $"branches={x:D}"));
+                resource += $"&from={range.From:yyyy-MM-dd}&to={range.To:yyyy-MM-dd}" +
                     $"&currency={saved.Currency}&comparison={saved.Comparison}&export=true&format={saved.Format}";
                 w.Record("reports.preference.execute", id);
                 return Results.Ok(new { url = resource, saved.Name, saved.Comparison,

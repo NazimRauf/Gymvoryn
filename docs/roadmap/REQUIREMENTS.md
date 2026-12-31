@@ -13,3 +13,5 @@ This file is a durable index. Phase-specific checklists remain authoritative for
 - Preserve tenant/branch ownership, forced RLS, restricted runtime roles, MFA, audit, licensing, protected credentials and offline-first contracts.
 - Never claim a skipped test passed. Separate unit, database, synthetic, manufacturer-documented and physical evidence.
 - Do not push, read private login files, weaken host security or use production databases for qualification.
+
+Prompt 66 consolidated Phase 12 source status and evidence are recorded in `PHASE_12_REQUIREMENTS.md`, `CURRENT_TASK.md`, `PROGRESS.md`, and `../PHASE_12_COMPLETION_REPORT.md`. Multi-branch scheduled execution and branch timezone support are source implemented but require PostgreSQL/RLS and current-source xUnit execution. Phase 13 appearance and device synchronization requirements remain preserved and are not part of this implementation batch.

@@ -48,6 +48,64 @@ public sealed class SavedReportPreferenceTests
     }
 
     [Fact]
+    public void SavedParametersAreValidatedAsTheCurrentEmptySummaryContract()
+    {
+        using var whitespace = JsonDocument.Parse("{   }");
+        var value = SavedReportRules.Validate(Input() with
+        {
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 1, 31),
+            Parameters = whitespace.RootElement.Clone()
+        });
+        Assert.Equal("{}", value.Parameters.GetRawText());
+
+        using var unsupported = JsonDocument.Parse("{\"sections\":[\"finance\"]}");
+        Assert.Throws<InvalidInput>(() => SavedReportRules.Validate(Input() with
+        {
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 1, 31),
+            Parameters = unsupported.RootElement.Clone()
+        }));
+
+        using var array = JsonDocument.Parse("[]");
+        Assert.Throws<InvalidInput>(() => SavedReportRules.Validate(Input() with
+        {
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 1, 31),
+            Parameters = array.RootElement.Clone()
+        }));
+    }
+
+    [Fact]
+    public void SavedPreferenceSupportsManyDistinctAuthorizedBranchesAtRuleBoundary()
+    {
+        var branches = Enumerable.Range(0, 32).Select(_ => Guid.NewGuid()).ToArray();
+        var valid = SavedReportRules.Validate(Input() with
+        {
+            Branches = branches,
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 1, 31)
+        });
+        Assert.Equal(32, valid.Branches.Length);
+        Assert.Equal(branches.Order().ToArray(), valid.Branches);
+
+        Assert.Throws<InvalidInput>(() => SavedReportRules.Validate(Input() with
+        {
+            Branches = [.. branches, Guid.NewGuid()],
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 1, 31)
+        }));
+    }
+
+    [Fact]
+    public void BranchTimezoneAcceptsKnownZoneAndRejectsUnknownZone()
+    {
+        Assert.Equal("Asia/Karachi", BranchTimeZone.Validate(" Asia/Karachi "));
+        Assert.Null(BranchTimeZone.Validate(""));
+        Assert.Throws<InvalidInput>(() => BranchTimeZone.Validate("Mars/Olympus"));
+    }
+
+    [Fact]
     public void DateRangesResolveCalendarBoundariesAndLeapYear()
     {
         var today = new DateOnly(2028, 3, 1);

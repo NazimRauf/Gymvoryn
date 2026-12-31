@@ -24,6 +24,7 @@ Use an explicitly approved disposable server at 127.0.0.1. Create two empty dedi
 | GYM_TEST_LOCAL_REGISTRY | gymvoryn_local_test | gym_local_setup |
 | GYM_TEST_CLOUD_RUNTIME | gymvoryn_cloud_test | gym_cloud |
 | GYM_TEST_LOCAL_RUNTIME | gymvoryn_local_test | gym_local |
+| GYM_TEST_CLOUD_REPORT_WORKER | gymvoryn_cloud_test | gym_report_worker |
 
 Only after verifying isolation, run in PowerShell
 
@@ -36,9 +37,9 @@ The fixture applies migrations and writes synthetic rows. There is no automatic 
 
 ## Phase 12 report worker qualification addition
 
-The current Phase 12 report worker migration expects an operator-provisioned `gym_report_worker` LOGIN with `NOINHERIT`, `NOSUPERUSER`, `NOBYPASSRLS`, `NOCREATEROLE`, and `NOCREATEDB`, no role memberships, and only CONNECT before the cloud migration grants the required table/column rights and policies. Do not reuse `gym_cloud` as a qualification substitute. A dedicated report-worker PostgreSQL integration fixture does not yet consume `GYM_TEST_CLOUD_REPORT_WORKER`; merely setting that variable will not test the worker role. A fixture change is required to parse and validate that connection against the exact loopback test database and restricted login, then execute role/RLS/claim/artifact assertions. Never write a connection string or password to source control, transcript, command-line SQL, or logs. This identity/migration combination is still unexecuted.
+The Phase 12 report worker migration expects an operator-provisioned `gym_report_worker` LOGIN with `NOINHERIT`, `NOSUPERUSER`, `NOBYPASSRLS`, `NOCREATEROLE`, and `NOCREATEDB`, no role memberships, and only CONNECT before cloud migrations grant the required table/column rights and policies. The fixture validates `GYM_TEST_CLOUD_REPORT_WORKER` against the exact loopback test database and restricted login, and `ReportWorkerRoleTests` checks narrow grants and forced tenant RLS. Do not reuse `gym_cloud` as a qualification substitute. Never write a connection string or password to source control, transcript, command-line SQL, or logs. This identity/migration combination is source-tested but not database-executed.
 
-Normal Visual Studio 2026 Developer PowerShell, after an authorized operator has already prepared clean dedicated loopback databases `gymvoryn_cloud_test` and `gymvoryn_local_test`, and secure environment configuration has set the seven existing `GYM_TEST_*` variables:
+Normal Visual Studio 2026 Developer PowerShell, after an authorized operator has already prepared clean dedicated loopback databases `gymvoryn_cloud_test` and `gymvoryn_local_test`, provisioned the restricted report-worker login, and secure environment configuration has set all eight `GYM_TEST_*` variables:
 
 ```powershell
 $env:GYM_TEST_POSTGRES = '1'
@@ -52,4 +53,4 @@ Remove-Item Env:NUGET_PACKAGES
 "Backend qualification exit: $testExit"
 ```
 
-Before running, confirm the fixture in `Gymvoryn.Tests/Database` still refuses non-loopback hosts, non-test database names, unexpected role names and populated public schemas. Use synthetic rows only. No automatic drop/cleanup occurs; a DBA must dispose only the authorized temporary pair and temporary credentials after saving sanitized results. This command applies existing migrations through tests; it does not create roles, start servers, install services, change firewall rules, or reset a database. It does not yet qualify the dedicated report-worker role because the test fixture does not consume its connection variable. No approved endpoint or PostgreSQL commands were available in the Prompt 65 execution.
+Before running, confirm the fixture still refuses non-loopback hosts, non-test database names, unexpected role names and populated public schemas. Use synthetic rows only. No automatic drop/cleanup occurs; a DBA must dispose only the authorized temporary pair and temporary credentials after saving sanitized results. The command applies migrations through tests; it does not create roles, start servers, install services, change firewall rules, or reset a database. The fixture and report-worker RLS assertions have not executed because no approved isolated endpoint was available in this run.

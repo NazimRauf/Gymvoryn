@@ -27,7 +27,7 @@ public sealed class PersistenceTests
         using GymContext db = local ? new LocalFactory().CreateDbContext([]) : new CloudFactory().CreateDbContext([]);
         Assert.False(db.Database.HasPendingModelChanges());
         var migrations = db.Database.GetMigrations().ToArray();
-        Assert.Equal(local ? 11 : 18, migrations.Length);
+        Assert.Equal(local ? 12 : 19, migrations.Length);
         Assert.EndsWith(local ? "_IdentityLocal" : "_IdentityCloud", migrations[1]);
         if (!local) Assert.EndsWith("_Onboarding", migrations[2]);
         Assert.EndsWith(local ? "_LocalActivation" : "_Activation", migrations[local ? 2 : 3]);
@@ -47,6 +47,7 @@ public sealed class PersistenceTests
             Assert.EndsWith("CloudSavedReportPdfFormat", migrations[15]);
             Assert.EndsWith("CloudScheduledReportExecution", migrations[16]);
             Assert.EndsWith("CloudReportWorkerRole", migrations[17]);
+            Assert.EndsWith("CloudBranchTimeZones", migrations[18]);
             Assert.DoesNotContain(migrations, x => x.Contains("_Local", StringComparison.Ordinal));
         }
         var sql = db.GetService<IMigrator>().GenerateScript();
@@ -78,9 +79,11 @@ public sealed class PersistenceTests
             Assert.Contains("GRANT SELECT,INSERT,UPDATE ON public.report_runs TO gym_report_worker", sql);
             Assert.DoesNotContain("GRANT SELECT ON public.\"Accounts\" TO gym_report_worker", sql);
             Assert.Contains("rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb", sql);
+            Assert.Contains("GRANT SELECT (\"Id\",\"TenantId\",\"Status\",\"Name\",time_zone_id) ON public.\"Branches\" TO gym_report_worker", sql);
         }
         else
         {
+            Assert.EndsWith("LocalBranchTimeZones", migrations[11]);
             Assert.DoesNotContain("public.report_preferences", sql);
             Assert.DoesNotContain("public.report_schedules", sql);
             Assert.DoesNotContain("public.report_runs", sql);

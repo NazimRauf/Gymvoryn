@@ -67,6 +67,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   const [message,notify]=useState('')
   const [savedName,setSavedName]=useState('')
   const [selectedSaved,setSelectedSaved]=useState<SavedReport>()
+  const [savedBranches,setSavedBranches]=useState<string[]>(()=>branch?[branch]:[])
   const [savedRange,setSavedRange]=useState('last-30-days')
   const [savedComparison,setSavedComparison]=useState('none')
   const [savedFormat,setSavedFormat]=useState<'csv'|'xlsx'|'pdf'>('xlsx')
@@ -91,6 +92,8 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   const scheduleZone=overrides?.timeZone??storedSchedule?.timeZone??'Asia/Karachi'
   const scheduleWeekday=overrides?.weekday??storedSchedule?.weekday??1
   const scheduleMonthDay=overrides?.monthDay??storedSchedule?.monthDay??1
+  const branchChoices=branches.length?branches:(branch?[{id:branch,name:'Current branch'}]:[])
+  const selectedSavedBranches=savedBranches
   const updateSchedule=(value:Partial<Omit<ScheduleOverrides,'reportId'>>)=>{
     if(!selectedSaved) return
     setScheduleOverrides(current=>({...(current?.reportId===selectedSaved.id?current:{reportId:selectedSaved.id}),...value}))
@@ -151,27 +154,27 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   }
   async function savePreferences() {
     if(!savedName.trim()) {notify('Enter a name for this report.');return}
+    if(selectedSavedBranches.length<1||selectedSavedBranches.length>32) {notify('Select between 1 and 32 authorized branches.');return}
     try {
       const custom=!!applied.from&&!!applied.to
-      const value={name:savedName.trim(),type:'business',branches:[branch],dateRange:custom?'custom':savedRange,
+      const value={name:savedName.trim(),type:'business',branches:selectedSavedBranches,dateRange:custom?'custom':savedRange,
         from:custom?applied.from:null,to:custom?applied.to:null,comparison:savedComparison,currency:'PKR',format:savedFormat,parameters:{},
         version:selectedSaved?.version??0}
       const resource=selectedSaved?`gym/reports/saved/${selectedSaved.id}`:'gym/reports/saved'
       await session.organization(resource,value)
-      setSelectedSaved(undefined);setSavedName('');setSavedComparison('none');await saved.refetch();notify('Saved report preferences updated.')
+      setSelectedSaved(undefined);setSavedName('');setSavedBranches([branch]);setSavedComparison('none');await saved.refetch();notify('Saved report preferences updated.')
     } catch {notify('Could not save this report. Access may have changed.')}
   }
   async function removeSaved(item:SavedReport) {
     try {
       await session.organization(`gym/reports/saved/${item.id}/delete`,{version:item.version})
-      if(selectedSaved?.id===item.id) {setSelectedSaved(undefined);setSavedName('');setSavedComparison('none')}
+      if(selectedSaved?.id===item.id) {setSelectedSaved(undefined);setSavedName('');setSavedBranches([branch]);setSavedComparison('none')}
       await saved.refetch();notify('Saved report removed.')
     } catch {notify('Could not remove this report. Access may have changed.')}
   }
   async function executeSaved(item:SavedReport) {
-    if(item.branches.length!==1||item.branches[0]!==branch) {notify('Select the saved report’s authorized branch before running it.');return}
     try {
-      const result=await session.organization<{url:string;comparison:string;comparisonAvailable:boolean}>(
+      const result=await session.organization<{url:string;comparison:string;comparisonRequested:boolean}>(
         `gym/reports/saved/${item.id}/execute`)
       if(item.format==='xlsx'||item.format==='pdf') {
         const blob=await session.organizationBlob(result.url)
@@ -280,6 +283,11 @@ export default function BusinessReports({session,branch,branches=[],permissions,
             <option value="previous-month">Previous month</option><option value="previous-year">Previous year</option></select></label>
           <label>Saved export format<select aria-label="Saved export format" value={savedFormat} onChange={event=>setSavedFormat(event.target.value as 'csv'|'xlsx'|'pdf')}>
             <option value="csv">CSV</option><option value="xlsx">Excel workbook</option><option value="pdf">PDF report</option></select></label>
+          <fieldset aria-label="Saved report branches"><legend>Authorized branches (up to 32)</legend>
+            {branchChoices.map(item=><label key={item.id}><input type="checkbox" aria-label={`Saved report branch ${item.name}`} checked={selectedSavedBranches.includes(item.id)}
+              disabled={!selectedSavedBranches.includes(item.id)&&selectedSavedBranches.length>=32}
+              onChange={event=>setSavedBranches(current=>event.target.checked?[...new Set([...current,item.id])].slice(0,32):current.filter(id=>id!==item.id))}/>{`Include ${item.name} in saved report`}</label>)}
+          </fieldset>
           <Button type="submit">{selectedSaved?'Update saved report':'Save current report'}</Button>
           {selectedSaved&&<Button type="button" onClick={()=>{setSelectedSaved(undefined);setSavedName('');setSavedComparison('none')}}>Cancel edit</Button>}
         </form>
@@ -290,8 +298,8 @@ export default function BusinessReports({session,branch,branches=[],permissions,
               <td>{item.dateRange==='custom'&&item.from&&item.to?`${date(item.from)} – ${date(item.to)}`:item.dateRange}</td>
               <td>{item.format.toUpperCase()}</td><td><div className="row">
                 <Button type="button" disabled={!canExport} onClick={()=>void executeSaved(item)}>Run</Button>
-                <Button type="button" onClick={()=>{if(item.branches.length!==1||item.branches[0]!==branch){notify('Select this saved report’s authorized branch before editing it.');return}
-                  setSelectedSaved(item);setSavedName(item.name);setSavedRange(item.dateRange);setSavedComparison(item.comparison);setSavedFormat(item.format);
+                <Button type="button" onClick={()=>{
+                  setSelectedSaved(item);setSavedBranches(item.branches);setSavedName(item.name);setSavedRange(item.dateRange);setSavedComparison(item.comparison);setSavedFormat(item.format);
                   if(item.dateRange==='custom'&&item.from&&item.to){choose({from:item.from,to:item.to});setApplied({from:item.from,to:item.to})}}}>Edit</Button>
                 <Button type="button" onClick={()=>void removeSaved(item)}>Delete</Button>
               </div></td></tr>)}</tbody></table></div>:<p>No saved report preferences yet.</p>}

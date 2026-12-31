@@ -8,7 +8,7 @@ namespace Gymvoryn.Infrastructure.Identity;
 internal sealed record GymRow(Guid Id, string Code, string Name, int Status, long Version,
     string Email, string Currency, string Zone, string? Settings, Guid? DefaultBranch, bool? OwnerActive, DateTimeOffset CreatedAtUtc);
 internal sealed record TenantMonth(DateOnly Month, int Count);
-internal sealed record SiteRow(Guid Id, string Code, string Name, string Address, string? Phone, int Status, long Version);
+internal sealed record SiteRow(Guid Id, string Code, string Name, string Address, string? Phone, string? TimeZoneId, int Status, long Version);
 internal sealed record EditGym(long Version, GymInput Gym);
 internal sealed record EditSite(long Version, BranchInput Branch);
 internal sealed record Transition(long Version, string Action);
@@ -101,7 +101,7 @@ internal sealed partial class IdentityService
         var id = await TargetGym(w, target);
         if(!w.Platform)await LicenseApi.Demand(w,id,"branches",Now,true);
         var sites = w.Db.Database.SqlQuery<SiteRow>($"""
-            SELECT "Id","Code","Name","Address",phone AS "Phone","Status","Version"
+            SELECT "Id","Code","Name","Address",phone AS "Phone",time_zone_id AS "TimeZoneId","Status","Version"
             FROM public."Branches" WHERE "TenantId"={id}
             """);
         if (!w.Platform && actor.Role != "GymOwner")
@@ -196,7 +196,7 @@ internal sealed partial class IdentityService
                         .SingleAsync(x => x.Id == id && x.Status == TenantStatus.Active, ct);
                     await CommercialApi.RequireCapacity(w, id, false, Now);
                     var branch = parent.OpenBranch(input.Name, input.Address, input.Code);
-                    await InsertBranch(w, branch, input.Phone);
+                    await InsertBranch(w, branch, input.Phone, input.TimeZoneId);
                     site = branch.Id;
                 }
                 else
@@ -204,8 +204,11 @@ internal sealed partial class IdentityService
                     var name = Credentials.Text(input.Name, 150);
                     var address = Credentials.Text(input.Address, 300);
                     var phone = input.Phone == null ? null : GymPreferences.ValidatePhone(input.Phone);
+                    var branchTimeZone = BranchTimeZone.Validate(input.TimeZoneId);
+                    var updateTimeZone = input.TimeZoneId is not null;
                     Check(await db.ExecuteSqlInterpolatedAsync($"""
                         UPDATE public."Branches" SET "Name"={name},"Address"={address},phone={phone},
+                        time_zone_id=CASE WHEN {updateTimeZone} THEN {branchTimeZone} ELSE time_zone_id END,
                         "Version"="Version"+1,"UpdatedAtUtc"=now() WHERE "Id"={site} AND "TenantId"={id}
                         AND "Status"=1 AND "Version"={edit.Version} AND "Code"={input.Code}
                         """, ct));

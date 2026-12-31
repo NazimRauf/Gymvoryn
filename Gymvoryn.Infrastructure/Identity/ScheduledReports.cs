@@ -13,18 +13,21 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Gymvoryn.Infrastructure.Persistence;
+using ClosedXML.Excel;
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.IO;
 
 namespace Gymvoryn.Infrastructure.Identity;
 
 internal sealed record ScheduledReportJob(Guid Tenant, Guid Run, Guid Schedule, Guid Report, Guid Account,
-    Guid Branch, DateTimeOffset DueAt, int ScheduleVersion, DateOnly From, DateOnly To, string Currency,
+    Guid[] Branches, Guid Branch, DateTimeOffset DueAt, int ScheduleVersion, int ReportVersion, DateOnly From, DateOnly To, string Currency,
     string Format, string Comparison, int Attempts, Guid Lease);
 internal sealed record DueSchedule(Guid Id, Guid Report, Guid Account, DateTimeOffset DueAt, int Version,
-    string Cadence, TimeOnly LocalTime, string TimeZone, int? Weekday, int? MonthDay,
+    int ReportVersion,string Cadence, TimeOnly LocalTime, string TimeZone, int? Weekday, int? MonthDay,
     Guid[] Branches, string DateRange, DateOnly? From, DateOnly? To, string Currency, string Format,
     string Comparison, string Parameters);
-internal sealed record RetryReport(Guid Id, Guid Schedule, Guid Report, Guid Account, Guid Branch,
-    DateTimeOffset DueAt, int ScheduleVersion, DateOnly From, DateOnly To, string Currency,
+internal sealed record RetryReport(Guid Id, Guid Schedule, Guid Report, Guid Account, Guid[] Branches, Guid Branch,
+    DateTimeOffset DueAt, int ScheduleVersion,int ReportVersion,DateOnly From, DateOnly To, string Currency,
     string Format, string Comparison, int Attempts);
 internal sealed record GeneratedScheduledReport(byte[] Bytes, string ContentType, string FileName, bool ContainsFinancialData);
 internal sealed record ReportRunView(Guid Id, Guid Schedule, Guid Report, Guid Account, Guid Branch,
@@ -156,7 +159,8 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
 
             var retry = await w.Db.Database.SqlQuery<RetryReport>($"""
                 SELECT id AS "Id",schedule_id AS "Schedule",report_id AS "Report",account AS "Account",
-                    branch AS "Branch",due_at AS "DueAt",schedule_version AS "ScheduleVersion",from_day AS "From",
+                    branch AS "Branch",coalesce((SELECT array_agg(v::uuid ORDER BY v::uuid) FROM jsonb_array_elements_text(parameters->'branches') AS b(v)),ARRAY[branch]::uuid[]) AS "Branches",
+                    due_at AS "DueAt",schedule_version AS "ScheduleVersion",coalesce((parameters->>'reportVersion')::int,0) AS "ReportVersion",from_day AS "From",
                     to_day AS "To",currency AS "Currency",output_format AS "Format",
                     coalesce(parameters->>'comparison','none') AS "Comparison",attempts AS "Attempts"
                 FROM public.report_runs WHERE tenant={tenant} AND state='retry_wait' AND next_attempt_at<={now}
@@ -176,14 +180,14 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                         updated_at=clock_timestamp()
                     WHERE tenant={tenant} AND id={retry.Schedule}
                     """, w.Ct);
-                return new(tenant,retry.Id,retry.Schedule,retry.Report,retry.Account,retry.Branch,retry.DueAt,
-                    retry.ScheduleVersion,retry.From,retry.To,retry.Currency,retry.Format,retry.Comparison,retry.Attempts+1,lease);
+                return new(tenant,retry.Id,retry.Schedule,retry.Report,retry.Account,retry.Branches,retry.Branch,retry.DueAt,
+                    retry.ScheduleVersion,retry.ReportVersion,retry.From,retry.To,retry.Currency,retry.Format,retry.Comparison,retry.Attempts+1,lease);
             }
 
             var due = await w.Db.Database.SqlQuery<DueSchedule>($"""
                 SELECT s.id AS "Id",s.report_id AS "Report",s.account AS "Account",s.next_at AS "DueAt",
                     s.version AS "Version",s.cadence AS "Cadence",s.local_time AS "LocalTime",s.timezone AS "TimeZone",
-                    s.iso_weekday AS "Weekday",s.month_day AS "MonthDay",r.branch_ids AS "Branches",
+                    s.iso_weekday AS "Weekday",s.month_day AS "MonthDay",r.version AS "ReportVersion",r.branch_ids AS "Branches",
                     r.date_range AS "DateRange",r.from_day AS "From",r.to_day AS "To",r.currency AS "Currency",
                     r.output_format AS "Format",r.comparison AS "Comparison",r.parameters::text AS "Parameters"
                 FROM public.report_schedules s JOIN public.report_preferences r
@@ -193,23 +197,16 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                 ORDER BY s.next_at,s.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED
                 """).SingleOrDefaultAsync(w.Ct);
             if (due is null) return null;
-            if (due.Branches.Length != 1)
-            {
-                await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
-                    UPDATE public.report_schedules SET enabled=false,next_at=NULL,last_status='failed',
-                        failure_reason='multi_branch_schedule_unsupported',updated_at=clock_timestamp()
-                    WHERE tenant={tenant} AND id={due.Id} AND version={due.Version}
-                    """, w.Ct);
-                return null;
-            }
-            if (due.Format is not ("csv" or "xlsx"))
+            if (due.Branches is not { Length: > 0 and <= 32 } || due.Branches.Distinct().Count()!=due.Branches.Length)
+                throw new InvalidDataException("Saved report branch scope is invalid.");
+            if (!ScheduledReportFormatRules.IsSupported(due.Format))
                 throw new InvalidDataException("Unsupported stored report format.");
             var zone = TimeZoneInfo.FindSystemTimeZoneById(due.TimeZone);
             var rangeToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
             var range = SavedReportRules.Resolve(due.DateRange, rangeToday, due.From, due.To);
             var runId = Guid.NewGuid();
             var leaseToken = Guid.NewGuid();
-            var runParameters=JsonSerializer.Serialize(new { comparison=due.Comparison });
+            var runParameters=JsonSerializer.Serialize(new { comparison=due.Comparison, branches=due.Branches, reportVersion=due.ReportVersion });
             // Coalesce missed occurrences after an outage into one catch-up run, then resume from now.
             var next = SavedReportScheduleRules.Next(new(due.Cadence,due.LocalTime,due.TimeZone,due.Weekday,due.MonthDay,true),now);
             await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -225,7 +222,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                 WHERE tenant={tenant} AND id={due.Id} AND version={due.Version} AND enabled AND deleted_at IS NULL
                 """, w.Ct);
             if (advanced != 1) throw new DbUpdateConcurrencyException();
-            return new(tenant,runId,due.Id,due.Report,due.Account,due.Branches[0],due.DueAt,due.Version,
+            return new(tenant,runId,due.Id,due.Report,due.Account,due.Branches,due.Branches[0],due.DueAt,due.Version,due.ReportVersion,
                 range.From,range.To,due.Currency,due.Format,due.Comparison,1,leaseToken);
         },ct);
 
@@ -239,7 +236,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                   ON r.tenant=s.tenant AND r.id=s.report_id AND r.account=s.account
                 WHERE s.tenant={job.Tenant} AND s.id={job.Schedule} AND s.report_id={job.Report}
                   AND s.account={job.Account} AND s.version={job.ScheduleVersion} AND s.enabled
-                  AND s.deleted_at IS NULL AND r.deleted_at IS NULL AND r.branch_ids=ARRAY[{job.Branch}]::uuid[])
+                  AND s.deleted_at IS NULL AND r.deleted_at IS NULL AND r.branch_ids={job.Branches})
                 AS "Value"
                 """).SingleAsync(w.Ct);
             if (!schedule) throw new ReportExecutionRejected("schedule_or_report_revoked");
@@ -265,7 +262,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                     .Select(x=>x.BranchId).ToArrayAsync(w.Ct);
                 branches = branches.Intersect(granted).ToArray();
             }
-            if (!branches.Contains(job.Branch)) throw new ReportExecutionRejected("branch_access_revoked");
+            if (job.Branches.Length is <1 or >32 || job.Branches.Any(x=>!branches.Contains(x))) throw new ReportExecutionRejected("branch_access_revoked");
             if (!permissions.Contains("reports.view") || !permissions.Contains("reports.export"))
                 throw new ReportExecutionRejected("report_permission_revoked");
             var license = LicenseApi.Policy(await LicenseApi.Load(w,job.Tenant));
@@ -308,8 +305,18 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                     """).ToArrayAsync(w.Ct);
                 latestBranches = latestBranches.Intersect(granted).ToArray();
             }
-            if (!tenantStillActive || !latestBranches.Contains(job.Branch))
+            if (!tenantStillActive || job.Branches.Any(x=>!latestBranches.Contains(x)))
                 throw new ReportExecutionRejected("branch_or_tenant_revoked_during_execution");
+            var unchanged=await w.Db.Database.SqlQuery<bool>($"""
+                SELECT EXISTS(SELECT FROM public.report_schedules s JOIN public.report_preferences r
+                  ON r.tenant=s.tenant AND r.id=s.report_id AND r.account=s.account
+                WHERE s.tenant={job.Tenant} AND s.id={job.Schedule} AND s.report_id={job.Report}
+                  AND s.account={job.Account} AND s.version={job.ScheduleVersion} AND s.enabled
+                  AND s.deleted_at IS NULL AND r.deleted_at IS NULL AND r.version={job.ReportVersion}
+                  AND r.branch_ids={job.Branches} AND r.currency={job.Currency} AND r.output_format={job.Format}
+                  AND r.comparison={job.Comparison}) AS "Value"
+                """).SingleAsync(w.Ct);
+            if(!unchanged) throw new ReportExecutionRejected("saved_report_changed_during_execution");
             var latestLicense = LicenseApi.Policy(await LicenseApi.Load(w, job.Tenant));
             var latestCommercial = (await CommercialApi.Read(w, job.Tenant, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))).Single();
             if (latestLicense?.Features.Contains("reports") != true || latestCommercial.Entitlement?.Plan.Features.Contains("reports") != true)
@@ -434,14 +441,49 @@ internal static class ReportRetryPolicy
     }
 }
 
+internal static class ScheduledReportFormatRules
+{
+    internal static bool IsSupported(string? format) => format is "csv" or "xlsx" or "pdf";
+}
+
 internal static class ScheduledBusinessReportGenerator
 {
     private const int SourceLimit=100_000;
     internal static async Task<GeneratedScheduledReport> Generate(IdentityWork w,ScheduledReportJob job,
         string[] permissions,bool hasFinance,DateTimeOffset now,CancellationToken ct)
     {
-        var zoneId=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants"""
-            ).SingleAsync(ct);
+        if(job.Branches is not { Length: >0 and <=32 } || job.Branches.Distinct().Count()!=job.Branches.Length)
+            throw new ReportExecutionRejected("branch_scope_invalid");
+        if(job.Branches.Length==1) return await GenerateSingle(w,job with { Branch=job.Branches[0] },permissions,hasFinance,now,ct);
+        var pieces=new List<(Guid Branch,GeneratedScheduledReport Report)>();
+        long aggregate=0;
+        foreach(var branch in job.Branches)
+        {
+            ct.ThrowIfCancellationRequested();
+            var one=await GenerateSingle(w,job with { Branch=branch },permissions,hasFinance,now,ct);
+            aggregate+=one.Bytes.Length;
+            if(aggregate>16L*1024*1024) throw new ReportExecutionRejected("branch_source_limit");
+            pieces.Add((branch,one));
+        }
+        var merged=job.Format switch
+        {
+            "csv"=>CombineCsv(pieces),
+            "xlsx"=>CombineXlsx(pieces),
+            "pdf"=>CombinePdf(pieces),
+            _=>throw new ReportExecutionRejected("unsupported_report_format")
+        };
+        if(merged.Length>8*1024*1024) throw new ReportExecutionRejected("artifact_size_limit");
+        return new(merged,pieces[0].Report.ContentType,$"scheduled-report-{job.Run:N}.{job.Format}",pieces.Any(x=>x.Report.ContainsFinancialData));
+    }
+
+    private static async Task<GeneratedScheduledReport> GenerateSingle(IdentityWork w,ScheduledReportJob job,
+        string[] permissions,bool hasFinance,DateTimeOffset now,CancellationToken ct)
+    {
+        var zoneId=await w.Db.Database.SqlQuery<string>($"""
+            SELECT coalesce(nullif(b.time_zone_id,''),t."Details_TimeZoneId") AS "Value"
+            FROM public."Tenants" t JOIN public."Branches" b ON b."TenantId"=t."Id"
+            WHERE t."Id"={job.Tenant} AND b."Id"={job.Branch}
+            """).SingleAsync(ct);
         var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
         var range=new AnalyticsRange(job.From,job.To);
         var (previousRange,comparisonReason)=ReportComparisonBuilder.Resolve(range,job.Comparison);
@@ -525,6 +567,54 @@ internal static class ScheduledBusinessReportGenerator
         };
         if(output.Bytes.Length>8*1024*1024) throw new ReportExecutionRejected("artifact_size_limit");
         return output with {ContainsFinancialData=hasFinance};
+    }
+
+    internal static byte[] CombineCsv(IReadOnlyList<(Guid Branch,GeneratedScheduledReport Report)> pieces)
+    {
+        using var output=new MemoryStream(); using var writer=new StreamWriter(output,new UTF8Encoding(false),leaveOpen:true);
+        writer.WriteLine("Branch,"+Encoding.UTF8.GetString(pieces[0].Report.Bytes).Split("\r\n",StringSplitOptions.None)[0]);
+        foreach(var (branch,report) in pieces)
+        {
+            using var reader=new StringReader(Encoding.UTF8.GetString(report.Bytes)); _=reader.ReadLine();
+            while(reader.ReadLine() is { } line)
+                if(line.Length>0) writer.WriteLine(branch.ToString("D")+","+line);
+        }
+        writer.Flush(); return output.ToArray();
+    }
+
+    internal static byte[] CombineXlsx(IReadOnlyList<(Guid Branch,GeneratedScheduledReport Report)> pieces)
+    {
+        using var output=new XLWorkbook();
+        foreach(var (branch,report) in pieces)
+        {
+            using var input=new MemoryStream(report.Bytes,false); using var source=new XLWorkbook(input);
+            foreach(var origin in source.Worksheets)
+            {
+                var used=origin.RangeUsed(); if(used is null) continue;
+                var sheet=output.Worksheets.Add(("B-"+branch.ToString("N")[..10]+"-"+origin.Name)[..Math.Min(31,12+origin.Name.Length)]);
+                foreach(var cell in used.Cells())
+                {
+                    var target=sheet.Cell(cell.Address.RowNumber,cell.Address.ColumnNumber);
+                    target.Value=cell.Value; target.Style.NumberFormat.Format=cell.Style.NumberFormat.Format;
+                    target.Style.Font.Bold=cell.Style.Font.Bold;
+                }
+                sheet.SheetView.FreezeRows(Math.Min(7,used.RangeAddress.LastAddress.RowNumber));
+                sheet.Columns().AdjustToContents();
+            }
+        }
+        using var bytes=new MemoryStream(); output.SaveAs(bytes); return bytes.ToArray();
+    }
+
+    internal static byte[] CombinePdf(IReadOnlyList<(Guid Branch,GeneratedScheduledReport Report)> pieces)
+    {
+        using var output=new PdfDocument();
+        foreach(var (_,report) in pieces)
+        {
+            using var input=new MemoryStream(report.Bytes,false);
+            using var source=PdfReader.Open(input,PdfDocumentOpenMode.Import);
+            foreach(var page in source.Pages) output.AddPage(page);
+        }
+        using var bytes=new MemoryStream(); output.Save(bytes); return bytes.ToArray();
     }
 
     private static GeneratedScheduledReport CreateCsv(BusinessAnalytics summary,bool members,bool attendance,bool finance,
@@ -618,7 +708,8 @@ internal static partial class MemberApi
                   created_at AS "CreatedAt",generated_at AS "GeneratedAt",file_size AS "FileSize",
                   expires_at AS "ExpiresAt",contains_financial_data AS "ContainsFinancialData"
                 FROM public.report_runs WHERE tenant={w.Scope} AND report_id={id} AND account={p.UserId}
-                  AND branch=ANY({allowed}) AND (NOT contains_financial_data OR {p.Permissions.Contains("finance.reports")})
+                  AND coalesce((SELECT array_agg(v::uuid) FROM jsonb_array_elements_text(parameters->'branches') AS b(v)),ARRAY[branch]::uuid[]) <@ {allowed}
+                  AND (NOT contains_financial_data OR {p.Permissions.Contains("finance.reports")})
                   ORDER BY created_at DESC,id LIMIT 51 OFFSET {offset}
                 """).ToArrayAsync(ct);
             return new {page=page??1,pageSize=50,hasMore=rows.Length>50,serverNow=clock.GetUtcNow(),items=rows.Take(50).ToArray()};
@@ -636,13 +727,13 @@ internal static partial class MemberApi
                   created_at AS "CreatedAt",generated_at AS "GeneratedAt",file_size AS "FileSize",
                   expires_at AS "ExpiresAt",contains_financial_data AS "ContainsFinancialData"
                 FROM public.report_runs WHERE tenant={w.Scope} AND id={run} AND account={p.UserId}
-                  AND branch=ANY({allowed})
+                  AND coalesce((SELECT array_agg(v::uuid) FROM jsonb_array_elements_text(parameters->'branches') AS b(v)),ARRAY[branch]::uuid[]) <@ {allowed}
                 """).SingleOrDefaultAsync(ct)??throw new AccessDenied();
             if(item.State!="completed"||item.ExpiresAt<=clock.GetUtcNow()||item.ContainsFinancialData&&!p.Permissions.Contains("finance.reports"))
                 throw new AccessDenied();
             var protectedBytes=await w.Db.Database.SqlQuery<byte[]>($"""
                 SELECT protected_content AS "Value" FROM public.report_runs WHERE tenant={w.Scope} AND id={run}
-                  AND account={p.UserId} AND branch=ANY({allowed}) AND state='completed'
+                  AND account={p.UserId} AND coalesce((SELECT array_agg(v::uuid) FROM jsonb_array_elements_text(parameters->'branches') AS b(v)),ARRAY[branch]::uuid[]) <@ {allowed} AND state='completed'
                 """).SingleAsync(ct);
             var protector=protection.CreateProtector("Gymvoryn.ScheduledReportArtifact.v1");
             byte[] bytes;

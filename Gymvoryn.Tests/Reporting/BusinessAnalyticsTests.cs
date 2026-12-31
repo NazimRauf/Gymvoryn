@@ -42,6 +42,36 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void VisitLimitUtilizationUsesConfiguredCapacityAndDeduplicatesObservations()
+    {
+        var range=new AnalyticsRange(new DateOnly(2026,12,1),new DateOnly(2026,12,2));
+        var member=Guid.NewGuid();
+        var first=Guid.NewGuid();
+        var result=VisitLimitUtilizationBuilder.Build(range,[new(member,2,4,8)],
+            [new(first,member,new DateOnly(2026,12,1)),new(first,member,new DateOnly(2026,12,1)),
+             new(Guid.NewGuid(),member,new DateOnly(2026,12,2)),new(Guid.NewGuid(),member,new DateOnly(2026,12,2))]);
+        Assert.True(result.Available);
+        Assert.Equal(75m,result.DailyPercent);
+        Assert.Equal(37.5m,result.WeeklyPercent);
+        Assert.Equal(18.75m,result.MonthlyPercent);
+    }
+
+    [Fact]
+    public void VisitLimitUtilizationDoesNotInventRatesForUncappedMembersOrIncompleteHistory()
+    {
+        var range=new AnalyticsRange(new DateOnly(2026,12,1),new DateOnly(2026,12,1));
+        var member=Guid.NewGuid();
+        var uncapped=VisitLimitUtilizationBuilder.Build(range,[new(member,null,null,null)],[]);
+        Assert.True(uncapped.Available);
+        Assert.Null(uncapped.DailyPercent);
+        Assert.Equal(1,uncapped.UncappedMembers);
+        var incomplete=VisitLimitUtilizationBuilder.Build(range,[new(member,1,null,null)],[],false);
+        Assert.False(incomplete.Available);
+        Assert.Equal("visit_history_limit",incomplete.Reason);
+        Assert.Null(incomplete.DailyPercent);
+    }
+
+    [Fact]
     public void BuildsInclusiveDailyAggregatesAndKeepsCollectionsSeparateFromIncome()
     {
         var member=Guid.NewGuid();

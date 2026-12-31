@@ -385,3 +385,43 @@ public static class BusinessForecastBuilder
             scheduled.Sum(x=>x.Outstanding),ambiguous);
     }
 }
+
+public sealed record VisitLimitPolicyFact(Guid Member,int? Daily,int? Weekly,int? Monthly);
+public sealed record VisitLimitVisitFact(Guid Operation,Guid Member,DateOnly Day);
+public sealed record VisitLimitUtilization(bool Available,string? Reason,int ConfiguredMembers,int UncappedMembers,
+    decimal? DailyPercent,decimal? WeeklyPercent,decimal? MonthlyPercent);
+
+/// <summary>Compares observed, deduplicated visit records with configured policy capacity; it is not occupancy.</summary>
+public static class VisitLimitUtilizationBuilder
+{
+    public static VisitLimitUtilization Build(AnalyticsRange range,IEnumerable<VisitLimitPolicyFact> policySource,
+        IEnumerable<VisitLimitVisitFact> visitSource,bool historyComplete=true)
+    {
+        if(range.To<range.From || range.To.DayNumber-range.From.DayNumber>=366)
+            throw new ArgumentException("Report range must be bounded to less than one year.",nameof(range));
+        var policies=policySource.ToArray();
+        if(policies.Any(x=>x.Member==Guid.Empty || x.Daily is <=0 || x.Weekly is <=0 || x.Monthly is <=0) ||
+            policies.Select(x=>x.Member).Distinct().Count()!=policies.Length)
+            throw new InvalidDataException("Visit-limit policy identities are invalid or duplicated.");
+        if(!historyComplete) return new(false,"visit_history_limit",policies.Length,policies.Count(x=>x.Daily is null&&x.Weekly is null&&x.Monthly is null),null,null,null);
+        var membership=policies.ToDictionary(x=>x.Member);
+        var visits=visitSource.Where(x=>x.Operation!=Guid.Empty && membership.ContainsKey(x.Member) && x.Day>=range.From && x.Day<=range.To)
+            .DistinctBy(x=>x.Operation).ToArray();
+        var days=range.To.DayNumber-range.From.DayNumber+1;
+        var firstMonday=range.From.AddDays(-((int)range.From.DayOfWeek+6)%7);
+        var lastMonday=range.To.AddDays(-((int)range.To.DayOfWeek+6)%7);
+        var weeks=(lastMonday.DayNumber-firstMonday.DayNumber)/7+1;
+        var months=(range.To.Year-range.From.Year)*12+range.To.Month-range.From.Month+1;
+        decimal? Ratio(int? cap,int periods)
+        {
+            var capped=policies.Where(x=>cap switch { 1=>x.Daily,2=>x.Weekly,_=>x.Monthly } is not null).ToArray();
+            if(capped.Length==0) return null;
+            var limits=capped.ToDictionary(x=>x.Member,x=>cap switch { 1=>x.Daily!.Value,2=>x.Weekly!.Value,_=>x.Monthly!.Value });
+            var numerator=visits.Where(x=>limits.ContainsKey(x.Member)).GroupBy(x=>x.Member).Sum(x=>(decimal)x.Count());
+            var denominator=limits.Values.Sum(x=>(decimal)x)*periods;
+            return denominator==0?null:decimal.Round(numerator*100m/denominator,2,MidpointRounding.AwayFromZero);
+        }
+        return new(true,null,policies.Length,policies.Count(x=>x.Daily is null&&x.Weekly is null&&x.Monthly is null),
+            Ratio(1,days),Ratio(2,weeks),Ratio(3,months));
+    }
+}
