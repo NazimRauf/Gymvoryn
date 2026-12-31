@@ -2,7 +2,7 @@
 
 ## Current source checkpoint
 
-- Source checkpoint 12.9: `11c2a93` on `main`; documentation verification record pending.
+- Source checkpoint 12.10: `aa1c413` on `main`; documentation status checkpoint is `f1e980c`.
 - Phase: 12 active; partial implementation and partial verification.
 - Preserved unrelated workspace state: `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` modified; private handover/login files remain untracked and unread.
 
@@ -18,6 +18,8 @@
 | `39f9ee1` | Preserved Phase 13 theme/animation requirements and blocker | Documentation only; no Phase 13 code. |
 | `7f102b3` | Capped receivable aging and repository continuity files | Backend Release test-project build passed (0 warnings/errors); Gym Web/SuperAdmin builds, 31/31 and 18/18 tests and app lint passed. xUnit aging tests not executed. |
 | `f052264` (12.8) | Active membership counts by historical package version; accessible Report Center table | Backend Release test-project build passed (0 warnings/errors); Gym Web 31/31 and SuperAdmin 18/18 tests passed, both production builds and ESLint passed. Focused backend VSTest failed to connect to testhost after 10 seconds, exit 1, zero tests executed. |
+| `11c2a93` (12.9) | Account movement, complete-window 30-day retention, weekday/hour heatmap and genuine XLSX | Full solution Release build 0/0; five direct test bodies passed (not xUnit); Gym Web 31/31 and SuperAdmin 18/18; app builds/lint passed; VSTest remains blocked. |
+| `aa1c413` (12.10) | Recorded payment-method collection/refund breakdown in API, XLSX and Report Center | Backend/full solution Release builds 0/0; new test body direct-invoked; Gym Web 31/31 after mock update, SuperAdmin 18/18; app builds/lint passed. VSTest 0 executed due host connection. |
 
 ## Current continuation state
 
@@ -39,6 +41,7 @@
 - Focused VSTest attempt exits 1 after 10 seconds, matches the DLL but executes/discovers 0 tests; existing diagnostics identify loopback `SocketException (10013)`. Do not count backend xUnit cases as executed. A first Gym Web run failed 1 test because the fixture lacked the added API field; fixture was updated and the full suite passed on rerun. The first run is not concealed.
 - The new payment-method test body was invoked directly by a temporary .NET console harness and passed. This is synthetic/direct method verification, not an xUnit run. Restore reported NU1900 because nuget.org vulnerability metadata could not be reached.
 - Source and test increment is locally checkpointed at `aa1c413` (`Add recorded payment method reporting`). The checkpoint includes report JSON, XLSX and accessible Report Center table, plus the focused test body. Phase 12 remains incomplete; next substantive gaps remain logical slot utilization, branch comparisons, PDF, saved/scheduled reports, forecast and platform analytics.
+- Documentation continuity checkpoint `f1e980c` records the source hash and verification. The current workspace still preserves unrelated launch and Phase 10F report edits plus unread private untracked files.
 
 ## Next step
 

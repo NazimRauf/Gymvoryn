@@ -2,7 +2,7 @@
 
 **Phase:** Advanced reporting and business analytics. Phase 12 remains incomplete; do not start Phase 13.
 
-**Latest source checkpoint:** `aa1c413` (`Add recorded payment method reporting`). Its backend case passed only through direct method invocation; VSTest remains unexecuted. Prior source checkpoint 12.9 is `11c2a93`; verification record `d5080a7`.
+**Latest source checkpoint:** `aa1c413` (`Add recorded payment method reporting`). Its backend case passed only through direct method invocation; VSTest remains unexecuted. Documentation status checkpoint: `f1e980c`.
 
 ## Implemented in the active continuation
 
