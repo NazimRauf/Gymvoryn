@@ -81,3 +81,5 @@ Installer review found no WiX, Inno Setup or NSIS authoring project/tool/package
 Gym Web: **41/41** and SuperAdmin: **26/26** passed. Both React production builds and both ESLint checks passed; shared frontend ESLint passed. Full `Gymvoryn.slnx` Release build succeeded with **0 errors and 5 NU1900** warnings from unavailable NuGet advisory metadata. Backend xUnit attempt stalled before discovery/results, **0 cases counted**. No PostgreSQL migration, RLS, API persistence, installer, update install/rollback, production browser workflow or runtime performance qualification was performed.
 
 Keep all inherited Phase 12, PostgreSQL, backup/recovery, accounting, device/hardware, automatic member data push/readback, standalone access, offline staff authentication, disconnected financial posting and security gates open. Phase 13 remains partial and is not commercial release qualification.
+
+Source checkpoint: `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`Add Phase 13 appearance and update staging`). A follow-up continuity commit records that checkpoint and does not change source. Unrelated launch/report modifications and private untracked files remain uncommitted.

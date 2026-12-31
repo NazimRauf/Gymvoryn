@@ -304,4 +304,6 @@ Prompt 68 checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` — `Close bran
 - Installer reconnaissance: no WiX/Inno Setup/NSIS tool/project/package cache and no approved deployment contract. No actual installer was built. No service or tool was installed.
 - Verification: Gym Web 41/41, SuperAdmin 26/26, both production builds, both app ESLint checks and shared frontend ESLint passed. Full `Gymvoryn.slnx` Release build succeeded with 0 errors, 5 NU1900 advisory connectivity warnings. Backend xUnit did not return discovery/results; 0 cases counted. PostgreSQL tests remain deferred.
 - Build-only performance evidence: Vite processed 3,438 modules each; build phases 0.749 s / 0.830 s; main bundles 468.10 kB / 468.11 kB raw and 155.16 kB gzip. Runtime startup, memory, database/API latency, payment/attendance workflows and large data table measurements remain outstanding.
-- Next: finalize exact staged-file review and local source checkpoint; retain the offline sync, installer, update install/rollback, performance, database, hardware, backup/recovery and security blockers.
+- Source was staged by explicit filenames, reviewed, and checkpointed; retain the offline sync, installer, update install/rollback, performance, database, hardware, backup/recovery and security blockers.
+
+Source checkpoint: `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`Add Phase 13 appearance and update staging`). It contains 18 intended source/test/continuity files. Unrelated `Gymvoryn.slnLaunch`, the modified Phase 10F report, and all private untracked files were excluded.

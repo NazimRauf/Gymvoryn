@@ -1,6 +1,6 @@
 # Current task - Phase 13 appearance, UX, installer and update workstreams
 
-**Resume checkpoint:** ca79af38be4ffd557e48dbefc4dbca3e062e21a1 (ca79af3), branch main; Phase 13 is active by Prompt 68/69. The Prompt 69 source and verification record are committed at ca79af3. Preserve unrelated and private files as stated below.
+**Resume checkpoint:** `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`ab81a16`), branch main. Phase 13 remains active. Prompt 70 appearance page, search debounce, and signed update staging source are committed here; see the Prompt 70 section below for verification and gates. Preserve unrelated and private files as stated below.
 
 ## Implemented in this source batch
 
@@ -81,7 +81,7 @@ Verification on the current frontend source: Gym Web 39/39, SuperAdmin 24/24; bo
 
 Current build outputs observed: Gym Web main JavaScript 467.23 kB raw / 154.89 kB gzip; SuperAdmin 467.24 kB / 154.89 kB gzip. Vite build phases reported 1.02 and 1.26 seconds. These are build observations, not startup, runtime-memory, API or database performance measurements.
 
-Appearance is source implemented but PostgreSQL/RLS unverified. Local appearance fallback is a scoped non-secret browser cache, not offline protocol sync. Built-in logo marks work; custom logo upload does not. Theme/branding controls are a menu, not a dedicated settings page. Animation integration covers existing motion wrappers/login/menu/workspace; complete business-state/chart/skeleton coverage and browser accessibility qualification remain. Installer source/tooling was not found (no WXS/ISS project; candle.exe, light.exe and ISCC.exe absent from PATH). Signed manifest validation is not integrated into acquisition/install/rollback and has no production trust anchor.
+At the Prompt 69 baseline, appearance was in a compact menu and update support stopped at manifest validation. Prompt 70 adds a dedicated settings page and signed package staging; current gaps and evidence are recorded in the Prompt 70 continuation below. Appearance migration/RLS remains unverified, offline synchronization remains unavailable, and installation/rollback still require a reviewed installer and update deployment contract.
 
 Normal Visual Studio 2026 Developer PowerShell backend verification command:
 
@@ -97,7 +97,7 @@ Follow-up source checkpoint: `c1a8165b4590d9270b7f7bf9307ab635067d975c` (`Harden
 
 Current-source verification for this UI-only follow-up: Gym Web 39/39; SuperAdmin 24/24; shared frontend ESLint passed; both React production builds and both app ESLint checks passed. No backend files changed, so the previously recorded backend VSTest stall (zero cases counted) and full Release build evidence remain as recorded above; this follow-up does not add backend xUnit evidence. `git diff --check` passed. PostgreSQL migration/RLS and browser persistence qualification remain outstanding.
 
-## Prompt 70 continuation — current source before checkpoint
+## Prompt 70 continuation
 
 - Added a dedicated `#/appearance` route in both Gym Web and SuperAdmin. It exposes the existing ten-theme preview/apply/reset controls, account animation modes, and permission-gated tenant/branch colors and built-in logo marks. The page labels offline changes device-local only. No supported offline appearance outbox/sync contract was found; do not invent one or weaken local-auth boundaries.
 - Added `useDebouncedValue` (220 ms) to member directory and finance member lookup so every keystroke does not create a new API query key. Fake-timer tests cover cancellation of stale search values.

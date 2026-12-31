@@ -2,7 +2,7 @@
 
 **Authorization:** Prompt 68 authorized Phase 13 after Phase 12 source closeout. Prompt 69 explicitly continues Phase 13 across appearance, animation/UX, performance, Windows installer, and secure update workstreams.
 
-**Current checkpoint:** ca79af38be4ffd557e48dbefc4dbca3e062e21a1 (ca79af3). This document is the durable acceptance baseline; implementation notes distinguish source, frontend tests, database evidence, and deployment qualification.
+**Current checkpoint:** `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`ab81a16`). This document is the durable acceptance baseline; implementation notes distinguish source, frontend tests, database evidence, and deployment qualification.
 
 ## Status vocabulary
 
