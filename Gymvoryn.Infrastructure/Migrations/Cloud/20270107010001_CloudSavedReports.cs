@@ -25,15 +25,16 @@ public sealed class CloudSavedReports : Migration
             output_format text NOT NULL CHECK(output_format IN ('csv','xlsx')),
             parameters jsonb NOT NULL DEFAULT '{}'::jsonb CHECK(jsonb_typeof(parameters)='object' AND pg_column_size(parameters)<=16384),
             version int NOT NULL DEFAULT 1 CHECK(version>0),
+            deleted_at timestamptz,
             created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
             updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
             PRIMARY KEY(tenant,id),
             UNIQUE(tenant,id,account),
-            UNIQUE(tenant,account,name),
             FOREIGN KEY(tenant,account) REFERENCES public."Accounts"("ScopeId","Id") ON DELETE RESTRICT,
             CHECK((date_range='custom' AND from_day IS NOT NULL AND to_day IS NOT NULL AND from_day<=to_day
                 AND to_day-from_day<366) OR (date_range<>'custom' AND from_day IS NULL AND to_day IS NULL))
         );
+        CREATE UNIQUE INDEX report_preferences_name ON public.report_preferences(tenant,account,name) WHERE deleted_at IS NULL;
         CREATE INDEX report_preferences_owner ON public.report_preferences(tenant,account,updated_at DESC);
         CREATE TABLE public.report_schedules(
             tenant uuid NOT NULL,
@@ -58,14 +59,15 @@ public sealed class CloudSavedReports : Migration
             updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
             deleted_at timestamptz,
             PRIMARY KEY(tenant,id),
-            UNIQUE(tenant,report_id),
-            FOREIGN KEY(tenant,report_id,account) REFERENCES public.report_preferences(tenant,id,account) ON DELETE CASCADE,
+            UNIQUE(tenant,id,report_id,account),
+            FOREIGN KEY(tenant,report_id,account) REFERENCES public.report_preferences(tenant,id,account) ON DELETE RESTRICT,
             CHECK((cadence='daily' AND iso_weekday IS NULL AND month_day IS NULL) OR
                   (cadence='weekly' AND iso_weekday BETWEEN 1 AND 7 AND month_day IS NULL) OR
                   (cadence='monthly' AND iso_weekday IS NULL AND month_day BETWEEN 1 AND 31)),
             CHECK(enabled=(next_at IS NOT NULL)),
             CHECK(deleted_at IS NULL OR NOT enabled)
         );
+        CREATE UNIQUE INDEX report_schedule_report ON public.report_schedules(tenant,report_id) WHERE deleted_at IS NULL;
         CREATE INDEX report_schedule_due ON public.report_schedules(next_at) WHERE enabled AND deleted_at IS NULL;
         CREATE TABLE public.report_runs(
             tenant uuid NOT NULL,
@@ -84,6 +86,10 @@ public sealed class CloudSavedReports : Migration
             created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
             PRIMARY KEY(tenant,id),
             UNIQUE(tenant,schedule_id,due_at),
+            FOREIGN KEY(tenant,schedule_id,report_id,account)
+                REFERENCES public.report_schedules(tenant,id,report_id,account) ON DELETE RESTRICT,
+            FOREIGN KEY(tenant,report_id,account)
+                REFERENCES public.report_preferences(tenant,id,account) ON DELETE RESTRICT,
             FOREIGN KEY(tenant,account) REFERENCES public."Accounts"("ScopeId","Id") ON DELETE RESTRICT,
             FOREIGN KEY(tenant,branch) REFERENCES public."Branches"("TenantId","Id") ON DELETE RESTRICT
         );
@@ -103,8 +109,9 @@ public sealed class CloudSavedReports : Migration
         CREATE POLICY tenant_scope ON public.report_preferences TO gym_cloud
           USING (tenant=nullif(current_setting('gym.tenant_id',true),'')::uuid)
           WITH CHECK (tenant=nullif(current_setting('gym.tenant_id',true),'')::uuid);
-        GRANT SELECT,INSERT,UPDATE,DELETE ON public.report_preferences TO gym_cloud;
-        GRANT SELECT,INSERT,UPDATE,DELETE ON public.report_schedules TO gym_cloud;
+        REVOKE ALL ON public.report_preferences,public.report_schedules,public.report_runs FROM PUBLIC,gym_cloud,gym_console,gym_platform;
+        GRANT SELECT,INSERT,UPDATE ON public.report_preferences TO gym_cloud;
+        GRANT SELECT,INSERT,UPDATE ON public.report_schedules TO gym_cloud;
         GRANT SELECT,INSERT ON public.report_runs TO gym_cloud;
         """);
 

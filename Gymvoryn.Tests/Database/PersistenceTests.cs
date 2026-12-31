@@ -26,26 +26,49 @@ public sealed class PersistenceTests
     {
         using GymContext db = local ? new LocalFactory().CreateDbContext([]) : new CloudFactory().CreateDbContext([]);
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(local ? 11 : 14, db.Database.GetMigrations().Count());
-        Assert.EndsWith(local ? "_IdentityLocal" : "_IdentityCloud", db.Database.GetMigrations().ElementAt(1));
-        if (!local) Assert.EndsWith("_Onboarding", db.Database.GetMigrations().ElementAt(2));
-        Assert.EndsWith(local ? "_LocalActivation" : "_Activation", db.Database.GetMigrations().SkipLast(local ? 8 : 10).Last());
-        Assert.EndsWith(local ? "_LocalSync" : "_CloudSync", db.Database.GetMigrations().ElementAt(local ? 3 : 4));
-        if (!local) Assert.EndsWith("_Billing", db.Database.GetMigrations().ElementAt(5));
-        Assert.EndsWith(local ? "_LocalLicenses" : "_CloudLicenses", db.Database.GetMigrations().SkipLast(local ? 6 : 7).Last());
-        Assert.EndsWith(local ? "_LocalMembers" : "_CloudMembers",db.Database.GetMigrations().SkipLast(local ? 5 : 6).Last());
-        Assert.EndsWith(local ? "_LocalMemberships" : "_CloudMemberships",db.Database.GetMigrations().SkipLast(local ? 4 : 5).Last());
-        Assert.EndsWith(local ? "_LocalMemberFinance" : "_CloudMemberFinance",db.Database.GetMigrations().SkipLast(local ? 3 : 4).Last());
-        Assert.EndsWith(local ? "_LocalBranchFinance" : "_CloudBranchFinance",db.Database.GetMigrations().SkipLast(local ? 2 : 3).Last());
-        Assert.EndsWith("Attendance", db.Database.GetMigrations().SkipLast(local ? 1 : 2).Last());
-        Assert.EndsWith("AccessJournal", db.Database.GetMigrations().SkipLast(local ? 0 : 1).Last());
-        if (!local) Assert.EndsWith("CloudAccessSettings",db.Database.GetMigrations().Last());
+        var migrations = db.Database.GetMigrations().ToArray();
+        Assert.Equal(local ? 11 : 15, migrations.Length);
+        Assert.EndsWith(local ? "_IdentityLocal" : "_IdentityCloud", migrations[1]);
+        if (!local) Assert.EndsWith("_Onboarding", migrations[2]);
+        Assert.EndsWith(local ? "_LocalActivation" : "_Activation", migrations[local ? 2 : 3]);
+        Assert.EndsWith(local ? "_LocalSync" : "_CloudSync", migrations[local ? 3 : 4]);
+        if (!local) Assert.EndsWith("_Billing", migrations[5]);
+        Assert.EndsWith(local ? "_LocalLicenses" : "_CloudLicenses", migrations[local ? 4 : 6]);
+        Assert.EndsWith(local ? "_LocalMembers" : "_CloudMembers", migrations[local ? 5 : 7]);
+        Assert.EndsWith(local ? "_LocalMemberships" : "_CloudMemberships", migrations[local ? 6 : 8]);
+        Assert.EndsWith(local ? "_LocalMemberFinance" : "_CloudMemberFinance", migrations[local ? 7 : 9]);
+        Assert.EndsWith(local ? "_LocalBranchFinance" : "_CloudBranchFinance", migrations[local ? 8 : 10]);
+        Assert.EndsWith("Attendance", migrations[local ? 9 : 11]);
+        Assert.EndsWith("AccessJournal", migrations[local ? 10 : 12]);
+        if (!local)
+        {
+            Assert.EndsWith("CloudAccessSettings", migrations[13]);
+            Assert.EndsWith("CloudSavedReports", migrations[14]);
+            Assert.DoesNotContain(migrations, x => x.Contains("_Local", StringComparison.Ordinal));
+        }
         var sql = db.GetService<IMigrator>().GenerateScript();
         Assert.Contains(local ? "__LocalHistory" : "__CloudHistory", sql);
         Assert.Equal(local, sql.Contains("CREATE TABLE public.local_binding"));
         Assert.DoesNotContain("ON DELETE CASCADE", sql);
-        Assert.Equal(local ? 23 : 29, sql.Split("FORCE ROW LEVEL SECURITY").Length - 1);
-        Assert.Equal(local ? 23 : 29, sql.Split("CREATE POLICY tenant_scope").Length - 1);
+        if (!local)
+        {
+            Assert.Contains("CREATE TABLE public.report_preferences", sql);
+            Assert.Contains("CREATE TABLE public.report_schedules", sql);
+            Assert.Contains("CREATE TABLE public.report_runs", sql);
+            Assert.Contains("REFERENCES public.report_schedules(tenant,id,report_id,account) ON DELETE RESTRICT", sql);
+            Assert.Contains("REFERENCES public.report_preferences(tenant,id,account) ON DELETE RESTRICT", sql);
+            Assert.Contains("GRANT SELECT,INSERT,UPDATE ON public.report_preferences TO gym_cloud;", sql);
+            Assert.Contains("GRANT SELECT,INSERT,UPDATE ON public.report_schedules TO gym_cloud;", sql);
+            Assert.Contains("GRANT SELECT,INSERT ON public.report_runs TO gym_cloud;", sql);
+        }
+        else
+        {
+            Assert.DoesNotContain("public.report_preferences", sql);
+            Assert.DoesNotContain("public.report_schedules", sql);
+            Assert.DoesNotContain("public.report_runs", sql);
+        }
+        Assert.Equal(local ? 23 : 32, sql.Split("FORCE ROW LEVEL SECURITY").Length - 1);
+        Assert.Equal(local ? 23 : 32, sql.Split("CREATE POLICY tenant_scope").Length - 1);
         Assert.Contains(local ? "GRANT USAGE ON SCHEMA public TO gym_local_setup;" :
             "GRANT USAGE ON SCHEMA public TO gym_console;", sql);
         Assert.Contains("WITH CHECK", sql);

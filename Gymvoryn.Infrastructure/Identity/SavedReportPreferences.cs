@@ -129,7 +129,7 @@ internal static partial class MemberApi
                 var offset = ((page ?? 1) - 1) * 50;
                 var total = await w.Db.Database.SqlQuery<int>($"""
                     SELECT count(*)::int AS "Value" FROM public.report_preferences
-                    WHERE tenant={w.Scope} AND account={p.UserId} AND branch_ids <@ {allowed}
+                    WHERE tenant={w.Scope} AND account={p.UserId} AND branch_ids <@ {allowed} AND deleted_at IS NULL
                     """).SingleAsync(ct);
                 var rows = await w.Db.Database.SqlQuery<SavedReportRow>($"""
                     SELECT id AS "Id",account AS "Account",name AS "Name",report_type AS "Type",
@@ -137,7 +137,7 @@ internal static partial class MemberApi
                         comparison AS "Comparison",currency AS "Currency",output_format AS "Format",
                         parameters::text AS "Parameters",version AS "Version",created_at AS "Created",updated_at AS "Updated"
                     FROM public.report_preferences WHERE tenant={w.Scope} AND account={p.UserId}
-                        AND branch_ids <@ {allowed}
+                        AND branch_ids <@ {allowed} AND deleted_at IS NULL
                     ORDER BY updated_at DESC,id LIMIT 50 OFFSET {offset}
                     """).ToArrayAsync(ct);
                 return new { total, page = page ?? 1, pageSize = 50, items = rows };
@@ -175,7 +175,7 @@ internal static partial class MemberApi
                         currency={value.Currency},output_format={value.Format},parameters={parameters}::jsonb,
                         version=version+1,updated_at=clock_timestamp()
                     WHERE tenant={w.Scope} AND id={id} AND account={p.UserId} AND version={value.Version}
-                        AND branch_ids <@ {allowed}
+                        AND branch_ids <@ {allowed} AND deleted_at IS NULL
                     """, ct);
                 if (changed != 1) throw new DbUpdateConcurrencyException();
                 w.Record("reports.preference.update", id);
@@ -187,9 +187,15 @@ internal static partial class MemberApi
             async (w, p, allowed) =>
             {
                 if (!p.Permissions.Contains("reports.view") || id == Guid.Empty || input.Version < 1) throw new AccessDenied();
+                await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE public.report_schedules SET enabled=false,next_at=NULL,deleted_at=clock_timestamp(),
+                        last_status='cancelled',version=version+1,updated_at=clock_timestamp()
+                    WHERE tenant={w.Scope} AND report_id={id} AND account={p.UserId} AND deleted_at IS NULL;
+                    """, ct);
                 var changed = await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
-                    DELETE FROM public.report_preferences WHERE tenant={w.Scope} AND id={id} AND account={p.UserId}
-                        AND version={input.Version} AND branch_ids <@ {allowed}
+                    UPDATE public.report_preferences SET deleted_at=clock_timestamp(),version=version+1,
+                        updated_at=clock_timestamp() WHERE tenant={w.Scope} AND id={id} AND account={p.UserId}
+                        AND version={input.Version} AND branch_ids <@ {allowed} AND deleted_at IS NULL
                     """, ct);
                 if (changed != 1) throw new DbUpdateConcurrencyException();
                 w.Record("reports.preference.delete", id);
@@ -207,7 +213,7 @@ internal static partial class MemberApi
                         comparison AS "Comparison",currency AS "Currency",output_format AS "Format",
                         parameters::text AS "Parameters",version AS "Version",created_at AS "Created",updated_at AS "Updated"
                     FROM public.report_preferences WHERE tenant={w.Scope} AND id={id} AND account={p.UserId}
-                        AND branch_ids <@ {allowed}
+                        AND branch_ids <@ {allowed} AND deleted_at IS NULL
                     """).SingleOrDefaultAsync(ct) ?? throw new AccessDenied();
                 if (saved.Type != "business" || saved.Branches.Length != 1) throw new InvalidInput();
                 var zoneId = await w.Db.Database.SqlQueryRaw<string>("""
@@ -246,7 +252,7 @@ internal static partial class MemberApi
                 var value = SavedReportScheduleRules.Validate(input);
                 var report = await w.Db.Database.SqlQuery<Guid>($"""
                     SELECT id AS "Value" FROM public.report_preferences WHERE tenant={w.Scope} AND id={id}
-                        AND account={p.UserId} AND branch_ids <@ {allowed}
+                        AND account={p.UserId} AND branch_ids <@ {allowed} AND deleted_at IS NULL
                     """).SingleOrDefaultAsync(ct);
                 if (report == Guid.Empty) throw new AccessDenied();
                 var next = value.Enabled ? SavedReportScheduleRules.Next(value, clock.GetUtcNow()) : (DateTimeOffset?)null;
