@@ -70,3 +70,5 @@ Review the eventual checkpoint hash and exact staged filenames in Git. Preserve 
 - Prompt 68 explicitly authorized Phase 13 after source closeout. Phase 13 has begun with the premium theme frontend slice. No durable theme persistence, tenant/branch branding, account preference precedence, appearance settings page, animation configuration, installer or secure updater is yet implemented.
 
 Run current-source tests from normal Developer PowerShell using the exact command above; build the Web/SuperAdmin React applications with `npm.cmd run build` and run `npm.cmd run lint` from each app directory. Keep PostgreSQL/forced-RLS and production/deployment gates open.
+
+Prompt 68 source checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` (`Close branch-local reporting and start theme gallery`). It includes branch-local current/comparison windows, the corrected CTE alias, stable scheduled retry windows, explicit recorded-observation labels and the initial theme gallery slice. Source verification limits remain as stated above.
