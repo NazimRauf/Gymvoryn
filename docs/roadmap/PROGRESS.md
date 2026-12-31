@@ -188,3 +188,5 @@ Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tr
 Checkpoint `fbd5c9c` is committed. It includes hosted worker, report-run migration/API/UI, retry tests and verification notes. No backend xUnit or PostgreSQL run is claimed. Existing unrelated/private files remain outside.
 
 Follow-up source increment: bounded run history to 51 rows per page, added the report-owner index, and kept schedule writes gated by `reports.export`. Verification: test-project build succeeded; Gym Web 33/33, production build and lint succeeded. xUnit still did not execute.
+
+Latest source checkpoint `39d4c16`: full Release build 0 errors/5 NU1900 warnings; test project compiled; Gym Web 33/33 and SuperAdmin 19/19, both production builds and ESLint passed. Backend xUnit has no executed cases for this source.

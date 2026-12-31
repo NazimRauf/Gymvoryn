@@ -300,3 +300,5 @@ Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tr
 Checkpoint status: `fbd5c9c` committed the worker/run-history increment. Frontend verified; backend source compiled; backend xUnit and all database-backed requirements remain deferred as stated above.
 
 Run-history query status: implemented bounded 50-row pagination (51-row lookahead) and a tenant/report/account/time index. Unit/database execution is still deferred; compilation and frontend tests/build/lint passed.
+
+Verification checkpoint `39d4c16`: solution build and both frontends verified as recorded in CURRENT_TASK. Backend xUnit, all PostgreSQL, worker and database security behaviors remain unverified.
