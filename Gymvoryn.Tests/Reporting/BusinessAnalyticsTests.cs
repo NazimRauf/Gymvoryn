@@ -70,6 +70,27 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void CalculatesThirtyDayRetentionOnlyForDistinctMembersWithCompleteObservation()
+    {
+        var range=new AnalyticsRange(new(2026,1,1),new(2026,4,30));
+        var renewedMember=Guid.NewGuid();
+        var notRenewedMember=Guid.NewGuid();
+        var summary=MembershipAnalyticsBuilder.Build(range,
+            [new("Expired","BASIC",new(2025,11,1),new(2026,1,1),Member:renewedMember),
+             new("Expired","PLUS",new(2025,12,1),new(2026,2,1),Member:renewedMember),
+             new("Expired","BASIC",new(2025,12,1),new(2026,2,1),Member:notRenewedMember),
+             new("Expired","VIP",new(2026,2,1),new(2026,4,20),Member:Guid.NewGuid())],
+            [new(new(2026,2,1),"renew",renewedMember,new(2026,2,1))]);
+
+        Assert.Equal(2,summary.RetentionEligibleMembers);
+        Assert.Equal(1,summary.RetainedWithin30Days);
+        Assert.Equal(50m,summary.RetentionRateWithin30Days);
+        var noCohort=MembershipAnalyticsBuilder.Build(new(new(2026,4,1),new(2026,4,30)),
+            [new("Expired","BASIC",new(2026,3,1),new(2026,4,20),Member:Guid.NewGuid())],[]);
+        Assert.Null(noCohort.RetentionRateWithin30Days);
+    }
+
+    [Fact]
     public void CountsExpiryWindowsFromVersionedActiveMembershipEnds()
     {
         var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));
@@ -105,6 +126,7 @@ public sealed class BusinessAnalyticsTests
         Assert.Equal(new AttendanceHour(18,2,1),Assert.Single(report.ByHour,x=>x.Hour==18));
         Assert.Contains(new AttendanceWeekday(4,2,1),report.ByWeekday);
         Assert.Contains(new AttendanceWeekday(7,1,1),report.ByWeekday);
+        Assert.Equal(new AttendanceHeatCell(4,18,2,1),Assert.Single(report.ByWeekdayHour,x=>x.IsoDay==4&&x.Hour==18));
     }
 
     [Fact]
@@ -178,6 +200,14 @@ public sealed class BusinessAnalyticsTests
         Assert.Equal(120,summary.CashInflow);
         Assert.Equal(15,summary.CashOutflow);
         Assert.Equal(105,summary.NetCashMovement);
+        var cash=Assert.Single(summary.AccountMovements,x=>x.Account=="GL/CASH");
+        Assert.Equal(0,cash.ExternalDebit);
+        Assert.Equal(500,cash.OpeningBalanceNet);
+        Assert.Equal(7,cash.InternalTransferNet);
+        var bank=Assert.Single(summary.AccountMovements,x=>x.Account=="GL/BANK");
+        Assert.Equal(20,bank.ExternalDebit);
+        Assert.Equal(5,bank.ExternalCredit);
+        Assert.Equal(-7,bank.InternalTransferNet);
     }
 
     [Fact]
@@ -188,6 +218,31 @@ public sealed class BusinessAnalyticsTests
         Assert.Throws<InvalidDataException>(()=>FinancialAnalyticsBuilder.Build(range,[row,row],"PKR"));
         Assert.Throws<InvalidDataException>(()=>FinancialAnalyticsBuilder.Build(range,
             [row with { Journal=[new("GL/BANK",10,0)] }],"PKR"));
+    }
+
+    [Fact]
+    public void WritesAnActualXlsxWorkbookWithTypedDatesNumbersAndAccountSheet()
+    {
+        var range=new AnalyticsRange(new(2026,12,1),new(2026,12,2));
+        var summary=AnalyticsBuilder.Build(range,[],[],[],"PKR");
+        var finance=FinancialAnalyticsBuilder.Build(range,
+            [Event("income",Guid.Empty,[new("GL/BANK",12.50m,0),new("Income/OTHER",0,12.50m)],new(2026,12,1))],"PKR");
+        var bytes=Gymvoryn.Infrastructure.Identity.ReportXlsxExporter.Create("=1+1",Guid.NewGuid(),range,"PKR",
+            summary,finance,null,null,DateTimeOffset.UnixEpoch);
+
+        Assert.StartsWith("PK",System.Text.Encoding.ASCII.GetString(bytes,0,2));
+        using var workbook=new ClosedXML.Excel.XLWorkbook(new MemoryStream(bytes));
+        Assert.Contains("Summary",workbook.Worksheets.Select(x=>x.Name));
+        Assert.Contains("Daily activity",workbook.Worksheets.Select(x=>x.Name));
+        Assert.Contains("Account movement",workbook.Worksheets.Select(x=>x.Name));
+        var gymName=workbook.Worksheet("Summary").Cell(2,2);
+        Assert.Equal("=1+1",gymName.GetString());
+        Assert.Equal(ClosedXML.Excel.XLDataType.Text,gymName.DataType);
+        Assert.Equal(string.Empty,gymName.FormulaA1);
+        Assert.Equal(ClosedXML.Excel.XLDataType.DateTime,workbook.Worksheet("Daily activity").Cell(2,1).DataType);
+        Assert.Equal(ClosedXML.Excel.XLDataType.Number,workbook.Worksheet("Daily activity").Cell(2,5).DataType);
+        Assert.Equal("GL/BANK",workbook.Worksheet("Account movement").Cell(2,1).GetString());
+        Assert.Equal(12.50m,workbook.Worksheet("Account movement").Cell(2,2).GetValue<decimal>());
     }
 
     private static Gymvoryn.Domain.Members.FinancialEvent Event(string action,Guid member,

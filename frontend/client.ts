@@ -218,6 +218,23 @@ export class Session {
     if (!this.ticket) throw new ApiError(401)
     return this.send<T>(this.path.slice(0, -4) + resource, data, this.ticket.accessToken, signal)
   }
+  async organizationBlob(resource: string) {
+    if (!/^(gym|tenants|billing|licenses)([/?]|$)/.test(resource) || resource.includes('..'))
+      throw new ApiError(400)
+    await this.renew
+    if (!this.ticket) throw new ApiError(401)
+    try {
+      const response=await this.api.get<Blob>(this.path.slice(0,-4)+resource,{
+        headers:{Authorization:'Bearer '+this.ticket.accessToken},responseType:'blob',signal:this.lifetime.signal,
+      })
+      if(this.lifetime.signal.aborted) throw new ApiError(0)
+      return response.data
+    } catch(error) {
+      const status=axios.isAxiosError(error)?(error.response?.status??0):0
+      if(status===401&&this.ticket) this.clear('expired')
+      throw new ApiError(status)
+    }
+  }
   async change(current: string, replacement: string) {
     await this.renew
     if (!this.ticket) throw new ApiError(401)

@@ -13,13 +13,14 @@ internal static partial class MemberApi
     private sealed record ReportMember(Guid Id,DateOnly Registered,bool Active);
     private static void MapReports(WebApplication app)
     {
-        app.MapGet("/api/v1/gym/reports", (Guid branch,DateOnly? from,DateOnly? to,string currency,bool? export,
+        app.MapGet("/api/v1/gym/reports", (Guid branch,DateOnly? from,DateOnly? to,string currency,bool? export,string? format,
             IdentityStore store,RequestIdentity user,TimeProvider clock,CancellationToken ct)=>
             Run<IResult>(store,user,clock,false,async(w,p,allowed)=>
             {
                 if(!allowed.Contains(branch) || !p.Permissions.Contains("reports.view") ||
                     export==true && !p.Permissions.Contains("reports.export")) throw new AccessDenied();
                 if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper)) throw new InvalidInput();
+                if(format is not null && format is not ("csv" or "xlsx")) throw new InvalidInput();
                 var zoneId=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
                 var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
                 var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),zone).DateTime);
@@ -38,11 +39,11 @@ internal static partial class MemberApi
                 var members=memberRows.Select(x=>new AnalyticsMember(x.Id,x.Registered,x.Active)).ToArray();
 
                 var termEvents=hasMemberships?(await Events(w,branch).ToArrayAsync(ct)).Select(x=>x.Decode()).ToArray():[];
-                var latestTerms=termEvents.Where(x=>x.Term!=null).GroupBy(x=>x.Term!.Id).Select(x=>x.Last().Term!).ToArray();
+                var latestTerms=termEvents.Where(x=>x.Term!=null).GroupBy(x=>x.Term!.Id).Select(x=>x.Last()).ToArray();
                 var membershipReport=hasMemberships?MembershipAnalyticsBuilder.Build(window,
-                    latestTerms.Select(x=>new AnalyticsMembership(x.Status(end),x.Plan.Code,x.Start,x.End,x.Plan.Version)),
+                    latestTerms.Select(x=>new AnalyticsMembership(x.Term!.Status(end),x.Term.Plan.Code,x.Term.Start,x.Term.End,x.Term.Plan.Version,x.Member)),
                     termEvents.Where(x=>x.Action is "assign" or "renew").Select(x=>new AnalyticsMembershipChange(
-                        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(x.At,zone).DateTime),x.Action))):null;
+                        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(x.At,zone).DateTime),x.Action,x.Member,x.Term?.Start))):null;
 
                 var activityRows=hasAttendance?await Activities(w).Where(x=>x.Branch==branch && x.Kind=="in" && x.Day>=start && x.Day<=end)
                     .ToArrayAsync(ct):[];
@@ -91,7 +92,7 @@ internal static partial class MemberApi
                         otherIncome=financial.OtherIncome,expenses=financial.OperatingExpenses,
                         managementOperatingResult=financial.ManagementOperatingResult,
                         cashInflow=financial.CashInflow,cashOutflow=financial.CashOutflow,
-                        netCashMovement=financial.NetCashMovement,
+                        netCashMovement=financial.NetCashMovement,accountMovements=financial.AccountMovements,
                         receivables=new {available=receivableAging is not null,
                             current=receivableAging?.Current,days1To30=receivableAging?.Days1To30,
                             days31To60=receivableAging?.Days31To60,days61To90=receivableAging?.Days61To90,
@@ -108,6 +109,13 @@ internal static partial class MemberApi
                 static string N(int? n)=>n?.ToString(CultureInfo.InvariantCulture)??"";
                 static string M(decimal? n)=>n?.ToString("0.00",CultureInfo.InvariantCulture)??"";
                 w.Record("reports.export");
+                if(format=="xlsx")
+                {
+                    var gymName=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_Name" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
+                    var bytes=ReportXlsxExporter.Create(gymName,branch,window,currency,summary,financial,membershipReport,attendanceTime,
+                        TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc));
+                    return Results.File(bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","business-report.xlsx");
+                }
                 var csv=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");
                 if(hasFinance) csv.Append(",Net collections,Other income,Operating expenses");
                 csv.Append("\r\n");

@@ -9,12 +9,15 @@ type Report={from:string;to:string;currency:string;
   members:{registered:number;active:number;newMembers:number}|null;
   memberships:{active:number;frozen:number;suspended:number;expired:number;scheduled:number;cancelled:number;
     assignments:number;renewals:number;expiringWithin7Days:number;expiringWithin15Days:number;
-    expiringWithin30Days:number;activeByPlan:Record<string,number>;activeByPackageVersion:Record<string,number>}|null;
+    expiringWithin30Days:number;activeByPlan:Record<string,number>;activeByPackageVersion:Record<string,number>;
+    retentionEligibleMembers:number;retainedWithin30Days:number;retentionRateWithin30Days:number|null}|null;
   attendance:{confirmedEntries:number;uniqueVisitors:number;peakHour:number|null;
     byHour:{hour:number;recordedEntries:number;uniqueMembers:number}[];
-    byWeekday:{isoDay:number;recordedEntries:number;uniqueMembers:number}[]}|null;
+    byWeekday:{isoDay:number;recordedEntries:number;uniqueMembers:number}[];
+    byWeekdayHour:{isoDay:number;hour:number;recordedEntries:number;uniqueMembers:number}[]}|null;
   finance:{cashReceived:number;refunds:number;collections:number;invoicedCharges:number;otherIncome:number;
     expenses:number;managementOperatingResult:number;cashInflow:number;cashOutflow:number;netCashMovement:number;
+    accountMovements:{account:string;externalDebit:number;externalCredit:number;openingBalanceNet:number;internalTransferNet:number}[];
     receivables:{available:boolean;current:AgingBucket|null;days1To30:AgingBucket|null;days31To60:AgingBucket|null;
       days61To90:AgingBucket|null;over90:AgingBucket|null;missingDueDate:AgingBucket|null}}|null;
   daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
@@ -54,6 +57,17 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
       notify('Report CSV downloaded.')
     } catch {notify('Export denied or unavailable.')}
   }
+  async function exportXlsx() {
+    try {
+      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR&export=true&format=xlsx${
+        applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}`
+      const blob=await session.organizationBlob(query)
+      const url=URL.createObjectURL(blob)
+      const link=document.createElement('a');link.href=url;link.download='business-report.xlsx';link.click()
+      setTimeout(()=>URL.revokeObjectURL(url),1000)
+      notify('Report XLSX downloaded.')
+    } catch {notify('XLSX export denied or unavailable.')}
+  }
   if(!branch || session.local)return <Card>Select an authorized cloud branch to view business reports.</Card>
   if(!data)return <Card><h2>Business reports</h2><p>{report.isError?'Report data is unavailable. Check access and try again.':'Loading branch report…'}</p></Card>
   return <section className="org">
@@ -64,7 +78,8 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
         <label>From<input aria-label="Report from" type="date" required value={range.from||data.from} onChange={e=>choose({...range,from:e.target.value})}/></label>
         <label>To<input aria-label="Report to" type="date" required value={range.to||data.to} onChange={e=>choose({...range,to:e.target.value})}/></label>
         <Button type="submit">Apply date range</Button>
-        {canExport&&<Button type="button" onClick={exportCsv}>Export CSV</Button>}
+        {canExport&&<><Button type="button" onClick={exportCsv}>Export CSV</Button>
+          <Button type="button" onClick={exportXlsx}>Export XLSX</Button></>}
       </form>
       <p role="status">{message}</p>
       <p>{date(data.from)} – {date(data.to)}. Figures use branch records for this inclusive business-date range.</p>
@@ -91,6 +106,14 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
         <tbody>{data.attendance.byWeekday.map(row=><tr key={row.isoDay}><th scope="row">{row.isoDay}</th>
           <td>{row.recordedEntries.toLocaleString()}</td><td>{row.uniqueMembers.toLocaleString()}</td></tr>)}</tbody>
       </table></div>
+      <div className="table-scroll"><table><caption>Attendance heatmap by weekday and local hour (recorded observations)</caption>
+        <thead><tr><th scope="col">Weekday</th>{Array.from({length:24},(_,hour)=><th scope="col" key={hour}>{String(hour).padStart(2,'0')}</th>)}</tr></thead>
+        <tbody>{Array.from({length:7},(_,day)=>day+1).map(day=><tr key={day}><th scope="row">{day}</th>
+          {Array.from({length:24},(_,hour)=>{
+            const count=data.attendance!.byWeekdayHour.find(cell=>cell.isoDay===day&&cell.hour===hour)?.recordedEntries??0
+            return <td key={hour} aria-label={`${count} recorded observations`}>{count.toLocaleString()}</td>
+          })}</tr>)}</tbody>
+      </table><p>Monday is 1, Sunday is 7. Cells count observations in tenant-local time; they do not estimate occupancy.</p></div>
     </Card>}
     {canFinance&&data.finance&&<Card>
       <h3>Financial activity</h3>
@@ -105,6 +128,13 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
         <div>Management operating result<strong>{amount(data.finance.managementOperatingResult,data.currency,locale)}</strong></div>
         <div>Net cash movement<strong>{amount(data.finance.netCashMovement,data.currency,locale)}</strong></div>
       </div>
+      <div className="table-scroll"><table><caption>Journal movement by financial account for the selected period</caption>
+        <thead><tr><th scope="col">Account</th><th scope="col">External debits</th><th scope="col">External credits</th>
+          <th scope="col">Opening balance movement</th><th scope="col">Internal transfer net</th></tr></thead>
+        <tbody>{data.finance.accountMovements.map(row=><tr key={row.account}><th scope="row">{row.account}</th>
+          <td>{amount(row.externalDebit,data.currency,locale)}</td><td>{amount(row.externalCredit,data.currency,locale)}</td>
+          <td>{amount(row.openingBalanceNet,data.currency,locale)}</td><td>{amount(row.internalTransferNet,data.currency,locale)}</td></tr>)}</tbody>
+      </table><p>Account journal movements are not closing account balances. Opening entries and transfers are shown separately from external movement.</p></div>
       <h4>Outstanding receivables by actual invoice due date</h4>
       {data.finance.receivables.available?<div className="table-scroll"><table><caption>Receivable aging as of {date(data.to)}</caption>
         <thead><tr><th scope="col">Aging bucket</th><th scope="col">Outstanding invoices</th><th scope="col">Balance</th></tr></thead>
@@ -129,6 +159,9 @@ export default function BusinessReports({session,branch,permissions,locale}:{ses
         <div>Expiring within 7 days<strong>{data.memberships.expiringWithin7Days.toLocaleString()}</strong></div>
         <div>Expiring within 15 days<strong>{data.memberships.expiringWithin15Days.toLocaleString()}</strong></div>
         <div>Expiring within 30 days<strong>{data.memberships.expiringWithin30Days.toLocaleString()}</strong></div>
+        <div>Members with complete 30-day retention window<strong>{data.memberships.retentionEligibleMembers.toLocaleString()}</strong></div>
+        <div>Renewed within 30 days<strong>{data.memberships.retainedWithin30Days.toLocaleString()}</strong></div>
+        <div>30-day retention rate<strong>{data.memberships.retentionRateWithin30Days==null?'Unavailable':`${data.memberships.retentionRateWithin30Days.toFixed(2)}%`}</strong></div>
       </div>
       {!!Object.keys(data.memberships.activeByPlan).length&&<ul aria-label="Active memberships by package">
         {Object.entries(data.memberships.activeByPlan).sort(([a],[b])=>a.localeCompare(b)).map(([plan,count])=><li key={plan}>{plan} · {count.toLocaleString()}</li>)}

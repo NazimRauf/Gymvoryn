@@ -17,13 +17,16 @@ public sealed record AnalyticsMember(Guid Id,DateOnly Registered,bool Active);
 public sealed record AnalyticsVisit(Guid Operation,Guid Member,DateOnly Day,bool ConfirmedEntry,int? LocalHour=null);
 public sealed record AttendanceHour(int Hour,int RecordedEntries,int UniqueMembers);
 public sealed record AttendanceWeekday(int IsoDay,int RecordedEntries,int UniqueMembers);
+public sealed record AttendanceHeatCell(int IsoDay,int Hour,int RecordedEntries,int UniqueMembers);
 public sealed record AttendanceTimeAnalytics(int RecordedEntries,int UniqueMembers,int? PeakHour,
-    AttendanceHour[] ByHour,AttendanceWeekday[] ByWeekday);
+    AttendanceHour[] ByHour,AttendanceWeekday[] ByWeekday,AttendanceHeatCell[] ByWeekdayHour);
 public sealed record AnalyticsLedger(Guid Operation,DateOnly Day,string Currency,decimal Collections,
     decimal Income,decimal Expenses);
 public sealed record FinancialAnalytics(decimal CashReceived,decimal Refunds,decimal NetCollections,
     decimal InvoicedCharges,decimal OtherIncome,decimal OperatingExpenses,decimal ManagementOperatingResult,
-    decimal CashInflow,decimal CashOutflow,decimal NetCashMovement);
+    decimal CashInflow,decimal CashOutflow,decimal NetCashMovement,IReadOnlyList<FinancialAccountMovement> AccountMovements);
+public sealed record FinancialAccountMovement(string Account,decimal ExternalDebit,decimal ExternalCredit,
+    decimal OpeningBalanceNet,decimal InternalTransferNet);
 public sealed record ReceivableAgingBucket(int InvoiceCount,decimal Outstanding);
 public sealed record ReceivableAging(ReceivableAgingBucket Current,ReceivableAgingBucket Days1To30,
     ReceivableAgingBucket Days31To60,ReceivableAgingBucket Days61To90,ReceivableAgingBucket Over90,
@@ -32,11 +35,12 @@ public sealed record AnalyticsDay(DateOnly Day,int NewMembers,int ConfirmedEntri
     decimal Collections,decimal Income,decimal Expenses);
 public sealed record BusinessAnalytics(int Registered,int Active,int NewMembers,int ConfirmedEntries,
     int UniqueVisitors,decimal Collections,decimal Income,decimal Expenses,AnalyticsDay[] Daily);
-public sealed record AnalyticsMembership(string Status,string Plan,DateOnly? Start=null,DateOnly? End=null,int Version=1);
-public sealed record AnalyticsMembershipChange(DateOnly Day,string Action);
+public sealed record AnalyticsMembership(string Status,string Plan,DateOnly? Start=null,DateOnly? End=null,int Version=1,Guid? Member=null);
+public sealed record AnalyticsMembershipChange(DateOnly Day,string Action,Guid? Member=null,DateOnly? Start=null);
 public sealed record MembershipAnalytics(int Active,int Frozen,int Suspended,int Expired,int Scheduled,int Cancelled,
     int Assignments,int Renewals,int ExpiringWithin7Days,int ExpiringWithin15Days,int ExpiringWithin30Days,
-    IReadOnlyDictionary<string,int> ActiveByPlan,IReadOnlyDictionary<string,int> ActiveByPackageVersion);
+    IReadOnlyDictionary<string,int> ActiveByPlan,IReadOnlyDictionary<string,int> ActiveByPackageVersion,
+    int RetentionEligibleMembers,int RetainedWithin30Days,decimal? RetentionRateWithin30Days);
 
 /// <summary>Aggregates already-authorized, branch-scoped facts without exposing member identifiers.</summary>
 public static class AnalyticsBuilder
@@ -96,8 +100,11 @@ public static class AttendanceTimeAnalyticsBuilder
         var byWeekday=rows.GroupBy(x=>((int)x.Day.DayOfWeek+6)%7+1)
             .Select(g=>new AttendanceWeekday(g.Key,g.Count(),g.Select(x=>x.Member).Distinct().Count()))
             .OrderBy(x=>x.IsoDay).ToArray();
+        var heat=timed.GroupBy(x=>(IsoDay:((int)x.Day.DayOfWeek+6)%7+1,Hour:x.LocalHour!.Value))
+            .Select(g=>new AttendanceHeatCell(g.Key.IsoDay,g.Key.Hour,g.Count(),g.Select(x=>x.Member).Distinct().Count()))
+            .OrderBy(x=>x.IsoDay).ThenBy(x=>x.Hour).ToArray();
         int? peak=byHour.Length==0?null:byHour.OrderByDescending(x=>x.RecordedEntries).ThenBy(x=>x.Hour).First().Hour;
-        return new(rows.Length,rows.Select(x=>x.Member).Distinct().Count(),peak,byHour,byWeekday);
+        return new(rows.Length,rows.Select(x=>x.Member).Distinct().Count(),peak,byHour,byWeekday,heat);
     }
 }
 
@@ -118,11 +125,18 @@ public static class MembershipAnalyticsBuilder
             .ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.Ordinal);
         var versionCounts=active.GroupBy(x=>$"{x.Plan}@v{x.Version}",StringComparer.Ordinal)
             .ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.Ordinal);
+        var observedThrough=DateOnly.FromDayNumber(Math.Max(0,range.To.DayNumber-30));
+        var cohort=periods.Where(x=>x.Status=="Expired" && x.Member.HasValue && x.End is { } end &&
+                end>=range.From && end<=observedThrough)
+            .GroupBy(x=>x.Member!.Value).Select(g=>g.OrderByDescending(x=>x.End).First()).ToArray();
+        var retained=cohort.Count(period=>changes.Any(change=>change.Action=="renew" && change.Member==period.Member &&
+            period.End is { } expiry && change.Start is { } start && start>=expiry && start<=expiry.AddDays(30)));
+        decimal? retentionRate=cohort.Length==0?null:decimal.Round(retained*100m/cohort.Length,2,MidpointRounding.AwayFromZero);
         return new(periods.Count(x=>x.Status=="Active"),periods.Count(x=>x.Status=="Frozen"),
             periods.Count(x=>x.Status=="Suspended"),periods.Count(x=>x.Status=="Expired"),
             periods.Count(x=>x.Status=="Scheduled"),periods.Count(x=>x.Status=="Cancelled"),
             actions.Count(x=>x.Action=="assign"),actions.Count(x=>x.Action=="renew"),
-            Expiring(7),Expiring(15),Expiring(30),planCounts,versionCounts);
+            Expiring(7),Expiring(15),Expiring(30),planCounts,versionCounts,cohort.Length,retained,retentionRate);
     }
 }
 
@@ -160,8 +174,15 @@ public static class FinancialAnalyticsBuilder
         var cashOut=rows.Where(x=>x.Command.Action is not ("opening" or "transfer"))
             .SelectMany(x=>x.Journal).Where(x=>x.Account=="Collections" || x.Account.StartsWith("GL/",StringComparison.Ordinal))
             .Sum(x=>x.Credit);
+        var accountMovements=rows.SelectMany(row=>row.Journal.Select(entry=>(row.Command.Action,Entry:entry)))
+            .GroupBy(x=>x.Entry.Account,StringComparer.Ordinal).Select(group=>new FinancialAccountMovement(group.Key,
+                group.Where(x=>x.Action is not ("opening" or "transfer")).Sum(x=>x.Entry.Debit),
+                group.Where(x=>x.Action is not ("opening" or "transfer")).Sum(x=>x.Entry.Credit),
+                group.Where(x=>x.Action=="opening").Sum(x=>x.Entry.Debit-x.Entry.Credit),
+                group.Where(x=>x.Action=="transfer").Sum(x=>x.Entry.Debit-x.Entry.Credit)))
+            .OrderBy(x=>x.Account,StringComparer.Ordinal).ToArray();
         return new(cashReceived,refunds,cashReceived-refunds,billed,income,expenses,billed+income-expenses,
-            cashIn,cashOut,cashIn-cashOut);
+            cashIn,cashOut,cashIn-cashOut,accountMovements);
     }
 }
 

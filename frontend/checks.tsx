@@ -100,33 +100,41 @@ export function portalTests(path: PortalPath) {
       action:'configure',branch:'branch',policy:expect.objectContaining({hours:6,enabled:true})}))
   })
   if (!platform) it('shows actual branch analytics and separates collections from income and invoice charges',async()=>{
+    const organizationBlob=vi.fn(async ()=>new Blob(['PK']))
     const organization=vi.fn(async ()=>({from:'2026-12-01',to:'2026-12-02',currency:'PKR',
       members:{registered:20,active:17,newMembers:2},attendance:{confirmedEntries:8,uniqueVisitors:6,peakHour:18,
-        byHour:[{hour:18,recordedEntries:5,uniqueMembers:4}],byWeekday:[{isoDay:2,recordedEntries:8,uniqueMembers:6}]},
+        byHour:[{hour:18,recordedEntries:5,uniqueMembers:4}],byWeekday:[{isoDay:2,recordedEntries:8,uniqueMembers:6}],
+        byWeekdayHour:[{isoDay:2,hour:18,recordedEntries:5,uniqueMembers:4}]},
       memberships:{active:10,frozen:1,suspended:1,expired:2,scheduled:1,cancelled:1,assignments:2,renewals:1,
         expiringWithin7Days:1,expiringWithin15Days:2,expiringWithin30Days:4,activeByPlan:{BASIC:8,PLUS:2},
-        activeByPackageVersion:{'BASIC@v1':6,'BASIC@v2':2,'PLUS@v1':2}},
+        activeByPackageVersion:{'BASIC@v1':6,'BASIC@v2':2,'PLUS@v1':2},
+        retentionEligibleMembers:6,retainedWithin30Days:4,retentionRateWithin30Days:66.67},
       finance:{cashReceived:1000,refunds:0,collections:1000,invoicedCharges:900,otherIncome:850,expenses:200,
         managementOperatingResult:1550,cashInflow:1000,cashOutflow:200,netCashMovement:800,
+        accountMovements:[{account:'Collections',externalDebit:1000,externalCredit:0,openingBalanceNet:0,internalTransferNet:0}],
         receivables:{available:true,current:{invoiceCount:1,outstanding:100},days1To30:{invoiceCount:1,outstanding:50},
           days31To60:{invoiceCount:0,outstanding:0},days61To90:{invoiceCount:0,outstanding:0},
           over90:{invoiceCount:0,outstanding:0},missingDueDate:{invoiceCount:0,outstanding:0}}},daily:[{day:'2026-12-01',newMembers:2,
         confirmedEntries:8,uniqueMembers:6,collections:1000,income:850,expenses:200}]}))
     render(<QueryClientProvider client={new QueryClient()}><BusinessReports
-      session={{organization} as unknown as Session} branch="branch" locale="en-PK"
+      session={{organization,organizationBlob} as unknown as Session} branch="branch" locale="en-PK"
       permissions={['reports.view','reports.export','finance.reports']}/></QueryClientProvider>)
-    expect(await screen.findAllByText('Collections')).toHaveLength(2)
+    expect(await screen.findAllByText('Collections')).toHaveLength(3)
     expect(screen.getAllByText('Income')).toHaveLength(1)
     expect(screen.getByText('Other income')).toBeVisible()
     expect(screen.getByText('Invoiced charges')).toBeVisible()
+    expect(screen.getByRole('table',{name:'Journal movement by financial account for the selected period'})).toBeVisible()
     expect(screen.getByRole('table',{name:/Receivable aging/})).toBeVisible()
     expect(screen.getByText('Membership activity')).toBeVisible()
     expect(screen.getByText('Expiring within 30 days')).toBeVisible()
+    expect(screen.getByText('30-day retention rate')).toBeVisible()
     expect(screen.getByRole('table',{name:'Active memberships by historical package version'})).toBeVisible()
     expect(screen.getByText('Attendance observations by local hour and weekday')).toBeVisible()
+    expect(screen.getByRole('table',{name:'Attendance heatmap by weekday and local hour (recorded observations)'})).toBeVisible()
     expect(screen.getByText(/Peak recorded observation hour/)).toBeVisible()
     expect(screen.getByText(/Recorded entries are software observations/)).toBeVisible()
     expect(screen.getByRole('button',{name:'Export CSV'})).toBeVisible()
+    expect(screen.getByRole('button',{name:'Export XLSX'})).toBeVisible()
     expect(organization).toHaveBeenCalledWith(expect.stringContaining('gym/reports?branch=branch&currency=PKR'),undefined,expect.anything())
   })
   if (!platform) it('withholds financial report metrics without finance.reports',async()=>{
