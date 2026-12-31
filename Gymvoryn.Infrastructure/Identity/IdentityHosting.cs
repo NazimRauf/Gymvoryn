@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -45,16 +46,20 @@ internal sealed class SessionHandler(IOptionsMonitor<AuthenticationSchemeOptions
 public static class IdentityHosting
 {
     public static IServiceCollection AddGymIdentity(this IServiceCollection services,
-        bool local, string? connection, string? consoleConnection = null)
+        bool local, string? connection, string? consoleConnection = null,
+        string? reportWorkerConnection = null, IConfiguration? configuration = null)
     {
-        services.AddSingleton(new StoreSettings(local, connection, local ? null : consoleConnection));
-        services.AddDataProtection().SetApplicationName(local ? "Gymvoryn.Local" : "Gymvoryn.Cloud");
+        services.AddSingleton(new StoreSettings(local, connection, local ? null : consoleConnection,
+            local ? null : reportWorkerConnection));
+        var dataProtection = services.AddDataProtection().SetApplicationName(local ? "Gymvoryn.Local" : "Gymvoryn.Cloud");
+        var reportWorker = ReportWorkerRuntime.Configure(services, local, reportWorkerConnection, configuration, dataProtection);
+        services.AddSingleton(reportWorker);
         services.AddSingleton(TimeProvider.System);
         if(!local)
         {
             services.AddSingleton<BackupRegistry>();
             services.AddHostedService<BackupWorker>();
-            services.AddHostedService<ScheduledReportWorker>();
+            if (reportWorker.Enabled) services.AddHostedService<ScheduledReportWorker>();
         }
         if (!local) services.AddSingleton<ILicenseKey,CertificateKey>();
         services.AddSingleton<Credentials>();

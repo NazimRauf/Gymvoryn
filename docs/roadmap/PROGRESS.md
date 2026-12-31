@@ -190,3 +190,12 @@ Checkpoint `fbd5c9c` is committed. It includes hosted worker, report-run migrati
 Follow-up source increment: bounded run history to 51 rows per page, added the report-owner index, and kept schedule writes gated by `reports.export`. Verification: test-project build succeeded; Gym Web 33/33, production build and lint succeeded. xUnit still did not execute.
 
 Latest source checkpoint `39d4c16`: full Release build 0 errors/5 NU1900 warnings; test project compiled; Gym Web 33/33 and SuperAdmin 19/19, both production builds and ESLint passed. Backend xUnit has no executed cases for this source.
+
+## 2026-12-31 — Prompt 63 worker security increment
+
+- Recorded owner’s rebuilt backend result at `cb60600`: 311 discovered / 269 passed / 0 failed / 42 PostgreSQL skips; build 21.2 seconds and 5 NU1900 warnings. Frontend 33/33 and SuperAdmin 19/19 are separate runs. The results do not cover this continuation’s changes.
+- Added dedicated `gym_report_worker` connection enforcement and a cloud migration with tenant-scoped RLS and narrow grants. The migration requires prior operator provisioning of a non-inheriting, non-privileged role with no memberships; it does not create roles or relax RLS.
+- Added durable protected Data Protection key-ring configuration using existing certificate infrastructure, explicit app isolation, SHA-256 cert pins and previous-certificate support. Worker stays disabled when the dedicated identity or durable protected key ring is unavailable. No paths, certificates or ACLs were provisioned here.
+- Revalidated account, branch, custom permissions, report entitlement and finance permission after report rendering and before publication; added a least-privilege migration inventory test and normal-role rejection test.
+- Test project build: passed. Full Release solution build: passed, 0 errors and 5 NU1900 warnings. Focused VSTest: 1 assembly matched, collector loopback timeout at 15 seconds, 0 cases executed, exit 1. `git diff --check`: passed. PostgreSQL migration and RLS remain unexecuted.
+- Remaining: complete SuperAdmin operational aggregates, run current xUnit externally, qualify role/RLS and worker behavior against approved isolated PostgreSQL, finish PDF visual/crash follow-up, and preserve existing hardware/backup/Phase 13 blockers.

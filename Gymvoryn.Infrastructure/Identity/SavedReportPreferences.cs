@@ -230,7 +230,7 @@ internal static partial class MemberApi
             }, ct, "reports"));
 
         app.MapGet(root + "/{id:guid}/schedule", (Guid id, IdentityStore store, RequestIdentity user,
-            TimeProvider clock, CancellationToken ct) => Run<object>(store, user, clock, false, async (w, p, allowed) =>
+            TimeProvider clock, ReportWorkerAvailability worker, CancellationToken ct) => Run<object>(store, user, clock, false, async (w, p, allowed) =>
             {
                 if (!p.Permissions.Contains("reports.view") || id == Guid.Empty) throw new AccessDenied();
                 var row = await w.Db.Database.SqlQuery<SavedReportScheduleRow>($"""
@@ -242,13 +242,17 @@ internal static partial class MemberApi
                         AND deleted_at IS NULL AND EXISTS(SELECT FROM public.report_preferences r
                             WHERE r.tenant={w.Scope} AND r.id=report_id AND r.account={p.UserId} AND r.branch_ids <@ {allowed})
                     """).SingleOrDefaultAsync(ct);
-                return new { schedule = row, automaticDelivery = false, execution = "hosted-worker", externalDelivery = "unavailable" };
+                return new { schedule = row, automaticDelivery = false,
+                    execution = worker.Enabled ? "hosted-worker" : "unavailable",
+                    executionReason = worker.Reason, externalDelivery = "unavailable" };
             }, ct, "reports"));
 
         app.MapPost(root + "/{id:guid}/schedule", (Guid id, SavedReportScheduleCommand input,
-            IdentityStore store, RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
+            IdentityStore store, RequestIdentity user, TimeProvider clock, ReportWorkerAvailability worker, CancellationToken ct) =>
             Run<IResult>(store, user, clock, true, async (w, p, allowed) =>
             {
+                if (!worker.Enabled) return Results.Problem(statusCode: 503, title: "Scheduled report execution unavailable",
+                    extensions: new Dictionary<string, object?> { ["reason"] = worker.Reason });
                 if (!p.Permissions.Contains("reports.view") || !p.Permissions.Contains("reports.export") || id == Guid.Empty) throw new AccessDenied();
                 var value = SavedReportScheduleRules.Validate(input);
                 var report = await w.Db.Database.SqlQuery<Guid>($"""

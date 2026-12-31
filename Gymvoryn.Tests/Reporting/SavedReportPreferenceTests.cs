@@ -97,4 +97,13 @@ public sealed class SavedReportPreferenceTests
         Assert.False(ReportRetryPolicy.ShouldRetry(3, 1, permanent: true));
         Assert.False(ReportRetryPolicy.ShouldRetry(0, 1));
     }
+
+    [Fact]
+    public async Task ScheduledWorkerRejectsTheOrdinaryCloudRuntimeIdentity()
+    {
+        var store = new IdentityStore(new StoreSettings(false,
+            "Host=localhost;Username=gym_cloud", null, "Host=localhost;Username=gym_cloud"));
+        await Assert.ThrowsAsync<AuthDenied>(() => store.RunReportWorker(Guid.NewGuid(), Guid.NewGuid(),
+            _ => Task.FromResult(true), CancellationToken.None));
+    }
 }

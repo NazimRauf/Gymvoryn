@@ -31,6 +31,7 @@ internal sealed record ReportRunView(Guid Id, Guid Schedule, Guid Report, Guid A
     string? Failure, int Attempts, DateTimeOffset CreatedAt, DateTimeOffset? GeneratedAt,
     long? FileSize, DateTimeOffset? ExpiresAt, bool ContainsFinancialData);
 internal sealed record ReportRunDelete(Guid Version);
+internal sealed record ReportWorkerAccount(bool Active, DateTimeOffset? LockedUntil, string Role, Guid? CustomId);
 
 internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimeProvider clock,
     IDataProtectionProvider protection, ILogger<ScheduledReportWorker> log) : BackgroundService
@@ -95,7 +96,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
     }
 
     private async Task<ScheduledReportJob?> Claim(IdentityStore store, Guid tenant, CancellationToken ct) =>
-        await store.Run<ScheduledReportJob?>(tenant, Guid.NewGuid(), async w =>
+        await store.RunReportWorker<ScheduledReportJob?>(tenant, Guid.NewGuid(), async w =>
         {
             if (!await w.ActiveTenant()) return null;
             var now = clock.GetUtcNow();
@@ -226,7 +227,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
 
     private async Task Execute(IdentityStore store, ScheduledReportJob job, CancellationToken ct)
     {
-        await store.Run(job.Tenant, job.Run, async w =>
+        await store.RunReportWorker(job.Tenant, job.Run, async w =>
         {
             if (!await w.ActiveTenant()) throw new ReportExecutionRejected("tenant_unavailable");
             var schedule = await w.Db.Database.SqlQuery<bool>($"""
@@ -238,11 +239,20 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                 AS "Value"
                 """).SingleAsync(w.Ct);
             if (!schedule) throw new ReportExecutionRejected("schedule_or_report_revoked");
-            var account = await w.Accounts.SingleOrDefaultAsync(x=>x.Id==job.Account,w.Ct);
+            var account = await w.Db.Database.SqlQuery<ReportWorkerAccount>($"""
+                SELECT "Active" AS "Active","LockedUntil" AS "LockedUntil","Role" AS "Role","CustomId" AS "CustomId"
+                FROM public."Accounts" WHERE "ScopeId"={job.Tenant} AND "Id"={job.Account} FOR SHARE
+                """).SingleOrDefaultAsync(w.Ct);
             if (account is null || !account.Active || account.LockedUntil > clock.GetUtcNow())
                 throw new ReportExecutionRejected("account_unavailable");
-            var permissions = account.CustomId is Guid custom
-                ? (await w.Roles.SingleOrDefaultAsync(x=>x.Id==custom,w.Ct))?.Grants.Where(AccessRules.CanDelegate).ToArray() ?? []
+            var customGrants = account.CustomId is Guid custom
+                ? await w.Db.Database.SqlQuery<string[]>($"""
+                    SELECT "Grants" AS "Value" FROM public."CustomRoles"
+                    WHERE "ScopeId"={job.Tenant} AND "Id"={custom}
+                    """).SingleOrDefaultAsync(w.Ct)
+                : null;
+            var permissions = account.CustomId.HasValue
+                ? customGrants?.Where(AccessRules.CanDelegate).ToArray() ?? []
                 : AccessRules.Grants(account.Role);
             var branches = await w.Branches();
             if (account.Role != "GymOwner")
@@ -262,6 +272,44 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
             var financialPermission = permissions.Contains("finance.reports");
             var generated = await ScheduledBusinessReportGenerator.Generate(w,job,permissions,financialPermission,clock.GetUtcNow(),ct);
             if (generated.Bytes.Length is < 1 or > 8*1024*1024) throw new ReportExecutionRejected("artifact_size_limit");
+            // Revalidate live ownership and grants after potentially expensive generation and before publication.
+            var latest = await w.Db.Database.SqlQuery<ReportWorkerAccount>($"""
+                SELECT "Active" AS "Active","LockedUntil" AS "LockedUntil","Role" AS "Role","CustomId" AS "CustomId"
+                FROM public."Accounts" WHERE "ScopeId"={job.Tenant} AND "Id"={job.Account} FOR SHARE
+                """).SingleOrDefaultAsync(w.Ct);
+            if (latest is null || !latest.Active || latest.LockedUntil > clock.GetUtcNow())
+                throw new ReportExecutionRejected("account_revoked_during_execution");
+            var latestCustom = latest.CustomId is Guid latestCustomId
+                ? await w.Db.Database.SqlQuery<string[]>($"""
+                    SELECT "Grants" AS "Value" FROM public."CustomRoles"
+                    WHERE "ScopeId"={job.Tenant} AND "Id"={latestCustomId} FOR SHARE
+                    """).SingleOrDefaultAsync(w.Ct)
+                : null;
+            var latestPermissions = latest.CustomId.HasValue
+                ? latestCustom?.Where(AccessRules.CanDelegate).ToArray() ?? []
+                : AccessRules.Grants(latest.Role);
+            if (!latestPermissions.Contains("reports.view") || !latestPermissions.Contains("reports.export") ||
+                generated.ContainsFinancialData && !latestPermissions.Contains("finance.reports"))
+                throw new ReportExecutionRejected("report_permission_revoked_during_execution");
+            var tenantStillActive = await w.ActiveTenant();
+            var latestBranches = await w.Db.Database.SqlQuery<Guid>($"""
+                SELECT "Id" AS "Value" FROM public."Branches"
+                WHERE "TenantId"={job.Tenant} AND "Status"=1 FOR SHARE
+                """).ToArrayAsync(w.Ct);
+            if (latest.Role != "GymOwner")
+            {
+                var granted = await w.Db.Database.SqlQuery<Guid>($"""
+                    SELECT "BranchId" AS "Value" FROM public."BranchGrants"
+                    WHERE "ScopeId"={job.Tenant} AND "UserId"={job.Account} AND "Enabled" FOR SHARE
+                    """).ToArrayAsync(w.Ct);
+                latestBranches = latestBranches.Intersect(granted).ToArray();
+            }
+            if (!tenantStillActive || !latestBranches.Contains(job.Branch))
+                throw new ReportExecutionRejected("branch_or_tenant_revoked_during_execution");
+            var latestLicense = LicenseApi.Policy(await LicenseApi.Load(w, job.Tenant));
+            var latestCommercial = (await CommercialApi.Read(w, job.Tenant, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))).Single();
+            if (latestLicense?.Features.Contains("reports") != true || latestCommercial.Entitlement?.Plan.Features.Contains("reports") != true)
+                throw new ReportExecutionRejected("report_entitlement_revoked_during_execution");
             var protectedBytes = _protector.Protect(generated.Bytes);
             var hash = Convert.ToHexString(SHA256.HashData(generated.Bytes));
             var now = clock.GetUtcNow();
@@ -295,7 +343,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
         {
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
-            await store.Run(job.Tenant,job.Run,async w=>
+            await store.RunReportWorker(job.Tenant,job.Run,async w=>
             {
                 var limits=await w.Db.Database.SqlQuery<int>($"""
                     SELECT max_attempts::int AS "Value" FROM public.report_schedules
@@ -348,7 +396,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
 
     private async Task ExpireArtifacts(IdentityStore store, Guid tenant, CancellationToken ct)
     {
-        await store.Run(tenant,Guid.NewGuid(),async w=>
+        await store.RunReportWorker(tenant,Guid.NewGuid(),async w=>
         {
             await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE public.report_runs SET state='expired',protected_content=NULL

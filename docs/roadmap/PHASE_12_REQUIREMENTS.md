@@ -302,3 +302,19 @@ Checkpoint status: `fbd5c9c` committed the worker/run-history increment. Fronten
 Run-history query status: implemented bounded 50-row pagination (51-row lookahead) and a tenant/report/account/time index. Unit/database execution is still deferred; compilation and frontend tests/build/lint passed.
 
 Verification checkpoint `39d4c16`: solution build and both frontends verified as recorded in CURRENT_TASK. Backend xUnit, all PostgreSQL, worker and database security behaviors remain unverified.
+
+## Prompt 63 status delta (source after parent HEAD cb60600)
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| Owner backend baseline | Externally reported | Parent HEAD cb60600: 311 discovered, 269 passed, 0 failed, 42 PostgreSQL-dependent skipped; rebuilt in normal VS Developer PowerShell. Five NU1900 warnings; 21.2 seconds. Not evidence for later source changes. |
+| Dedicated report-worker identity | Implemented, build verified | `ReportWorkerDatabase` only accepts `gym_report_worker`; scheduled tenant operations no longer use `gym_cloud`. Worker registration requires the dedicated identity and protected durable key configuration. xUnit and DB role verification pending. |
+| Least-privilege report-worker grants | Implemented in migration source | New cloud-only migration extends existing tenant RLS policies and limits grants to required report source columns/tables. Requires privileged deployment to pre-provision a no-membership, non-inheriting, non-privileged login role. Migration not executed. |
+| Durable Data Protection key ring | Partially implemented | Existing directory, SHA-256-pinned CurrentUser protector cert, app isolation, previous cert pins and shared-ring flag. No ACL changes. Restart, certificate rotation, host replacement and multi-host recovery not verified. |
+| Permission revocation during report execution | Implemented in source; build verified | Account and custom role rechecked and locked before publication; branch, permission, financial entitlement and license revalidated. DB concurrency behavior unverified. |
+| xUnit for Prompt 63 source | Not executed | Focused VSTest matched one assembly, then data-collector loopback connection timed out after 15 seconds; exit 1, 0 tests executed. Test assembly builds. |
+| SuperAdmin operational aggregate | Partially implemented | Existing tenant/SaaS aggregate analytics and per-tenant installation/backup/license views remain. Cross-tenant utilization, device quota, license trend, sync health and backup readiness aggregate endpoint is still not complete. |
+| PDF reader / crash follow-up | Deferred | Existing renderer preserved. No new desktop reader evidence; `PdfCheck.exe` exception origin remains unresolved. |
+| PostgreSQL qualification | Deferred | Migration inventory source is now local 11 / cloud 18; no migration, RLS or worker test ran against approved isolated PostgreSQL. |
+
+All other checklist entries retain their prior status. Do not interpret this delta as closing database, export authorization, hardware, backup/recovery or production release gates.

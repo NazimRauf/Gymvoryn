@@ -271,3 +271,13 @@ Checkpoint `fbd5c9c` contains the Prompt 62 scheduled report source. The working
 A follow-up hardening increment bounds generated-run history reads with 50-row pages and a 51-row lookahead, backed by a report-owner index. Schedule write actions now require export permission at the API and UI. Source compiles and Gym Web tests/build/lint pass; no backend xUnit cases ran.
 
 Latest source checkpoint is `39d4c16`. Full Release build succeeded with 0 errors and 5 NU1900 vulnerability-index warnings; frontend and test/build results are recorded in CURRENT_TASK. No backend xUnit cases ran on this source.
+
+## Prompt 63 continuation status (2026-12-31)
+
+Parent source was `cb60600`. Owner-reported rebuilt backend xUnit at that exact HEAD: 311 discovered, 269 passed, 0 failed, 42 PostgreSQL-dependent skipped; build time 21.2 seconds and five NU1900 advisory-source warnings. Gym Web 33/33 and SuperAdmin 19/19 are separate prior frontend results. Those results do not cover this continuation's edits.
+
+Implemented after the parent HEAD: dedicated cloud report-worker connection identity (`gym_report_worker`), fail-closed worker activation without dedicated identity and durable protected key configuration, migration source for tenant-RLS-scoped least-privilege report source access, custom account/branch permission and entitlement revalidation before artifact publication, certificate-pinned persistent Data Protection configuration, and migration/identity regression test source. No new SuperAdmin cross-tenant operational aggregate was completed.
+
+Verification on this source: infrastructure and test project compile; full solution Release build passed with 0 errors and five NU1900 vulnerability service warnings. Focused xUnit attempt matched one DLL, timed out connecting to the data collector after 15 seconds, exited 1, and executed 0 cases. `git diff --check` passed. No PostgreSQL database, migration, RLS, role, durable key-ring restart, worker concurrency or artifact retrieval was executed. No new PDF was visually inspected. Current backend xUnit counts remain unverified for this source.
+
+Status: **PHASE 12 SOFTWARE FOUNDATION — PARTIAL VERIFICATION**. See `docs/roadmap/PHASE_12_REQUIREMENTS.md`, `docs/roadmap/CURRENT_TASK.md` and `docs/RELEASE_BLOCKERS.md` for requirement status and exact external test command. Phase 13 has not started.

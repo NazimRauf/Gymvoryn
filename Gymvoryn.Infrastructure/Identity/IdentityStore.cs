@@ -17,6 +17,20 @@ internal sealed class IdentityStore(StoreSettings settings)
         if (Local && platform) throw new AuthDenied();
         var connection = platform ? settings.ConsoleConnection : settings.Connection;
         var expected = platform ? "gym_console" : Local ? provisioning ? "gym_local_setup" : "gym_local" : "gym_cloud";
+        return await RunCore(scope, correlation, action, ct, connection, expected, provisioning, bindEmpty);
+    }
+
+    internal Task<T> RunReportWorker<T>(Guid tenant, Guid correlation, Func<IdentityWork, Task<T>> action,
+        CancellationToken ct)
+    {
+        if (Local || tenant == Guid.Empty) throw new AuthDenied();
+        return RunCore(tenant, correlation, action, ct, settings.ReportWorkerConnection, "gym_report_worker");
+    }
+
+    private async Task<T> RunCore<T>(Guid scope, Guid correlation, Func<IdentityWork, Task<T>> action,
+        CancellationToken ct, string? connection, string expected, bool provisioning = false, bool bindEmpty = false)
+    {
+        var platform = scope == Guid.Empty;
         if (string.IsNullOrWhiteSpace(connection) || new NpgsqlConnectionStringBuilder(connection).Username != expected)
             throw new AuthDenied();
 

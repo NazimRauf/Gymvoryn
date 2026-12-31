@@ -29,4 +29,5 @@ internal sealed class RequestIdentity : ITenantContext, IUserContext, IAuditCont
 internal sealed class AuthDenied : Exception;
 internal sealed class InvalidInput : Exception;
 internal sealed class AccessDenied : Exception;
-internal sealed record StoreSettings(bool Local, string? Connection, string? ConsoleConnection);
+internal sealed record StoreSettings(bool Local, string? Connection, string? ConsoleConnection,
+    string? ReportWorkerConnection = null);

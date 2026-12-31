@@ -196,3 +196,29 @@ Checkpoint correction: `fbd5c9c` is now committed on main. The preceding Prompt 
 Final review after `fbd5c9c`: report run history no longer performs an unbounded total count. It fetches at most 51 rows for 50-item pagination and adds a tenant/report/account/time index. Updated Web mock and migration inventory assertion. Verified test-project compilation and Gym Web 33/33 plus production build and lint. This query hardening is a separate source increment and still needs xUnit/PostgreSQL execution.
 
 Latest source checkpoint `39d4c16` (`Bound scheduled report history queries`). At that revision: full solution Release build succeeded (0 errors, 5 NU1900 vulnerability-index warnings); test project compiled; Gym Web 33/33 with production build/lint passed; SuperAdmin 19/19 with production build/lint passed. Backend focused VSTest was attempted earlier on the worker source and stalled before test cases. Rerun xUnit externally against the latest assembly; do not treat the previous build as test verification.
+
+## Prompt 63 continuation — worker identity and key-ring hardening
+
+Owner-reported verification at parent HEAD `cb60600` (fresh rebuild, normal Visual Studio 2026 Developer PowerShell): backend 311 discovered, 269 passed, 0 failed, 42 PostgreSQL-dependent skipped; build 21.2 seconds with five NU1900 advisory-connectivity warnings. Previously verified Gym Web 33/33 and SuperAdmin 19/19 are separate frontend runs. The combined 321-pass figure is not treated as a single run. These results predate the source changes below.
+
+Source changes after `cb60600`:
+
+- The cloud worker now uses a separate `ReportWorkerDatabase` connection and requires the PostgreSQL identity `gym_report_worker`; tenant work refuses the normal `gym_cloud` identity. Cloud API registration only starts the report worker when the dedicated role connection and a durable protected Data Protection key ring are configured. Schedule responses report unavailable with a safe reason otherwise.
+- Added cloud migration `20270107010004_CloudReportWorkerRole`. It requires operators to provision a non-inheriting login role with no role memberships, superuser, bypass-RLS, create-role, create-database or owned public tables. It extends existing tenant RLS policies and grants only required report/source columns and tables; no role creation or permission changes were run here. Migration count is now local 11 / cloud 18; forced RLS count remains 23 / 32.
+- Durable Data Protection setup requires an existing fully qualified, non-reparse key-ring directory and an active CurrentUser certificate pinned by SHA-256. It supports an explicit application name, shared-ring declaration and previous protector pins for planned rotation. Missing configuration disables the hosted report worker. Windows ACLs are not changed. Shared-host and certificate-rotation recovery remain unqualified.
+- Account/branch/report entitlement and permissions are checked at execution and checked again before artifact publication. The account and custom-role rows are locked for the final check. Report artifacts remain protected, hash-checked, expiry-bounded and reauthorized on download.
+- Added test source rejecting use of `gym_cloud` as the worker identity, plus migration inventory/least-privilege assertions. Test project and full solution Release build compile successfully. A bounded focused xUnit run matched one test assembly but VSTest data-collector loopback connection timed out after 15 seconds; exit 1, zero tests executed. No xUnit pass is claimed for this source. Full solution build: 0 errors, 5 NU1900 warnings due vulnerability service access. `git diff --check` passed; Git reported only CRLF normalization notices.
+
+Remaining continuation: provision and execute the cloud migration only in an approved isolated PostgreSQL environment; verify grants/RLS, atomic claims, concurrent workers, lease recovery, permission revocation and artifact retrieval there. Execute the newly rebuilt xUnit suite in normal Developer PowerShell. The latest owner 311/269/42 run is specifically for parent `cb60600`, not this source. SuperAdmin cross-tenant installation/device/license/sync/backup aggregate analytics remain partial; current per-tenant installation and backup views plus tenant/SaaS aggregate analytics do not constitute the requested complete operational aggregate. PDF visual inspection and `PdfCheck.exe` origin remain unresolved. See `PROGRESS.md` and `RELEASE_BLOCKERS.md` for status.
+
+Exact normal Developer PowerShell command for this source:
+
+```powershell
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+$env:VSTEST_CONNECTION_TIMEOUT = '60'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --blame-hang-timeout 90s --diag "$env:TEMP\Gymvoryn-prompt63-reportworker.diag.log"
+$testExit = $LASTEXITCODE
+"Backend xUnit exit: $testExit"
+```
+
+Retain the diagnostic log on failure and report discovered/passed/failed/skipped counts from that run. Do not count this build as a test pass.

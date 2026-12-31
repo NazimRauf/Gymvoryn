@@ -13,7 +13,8 @@ namespace Gymvoryn.Cloud.API
             builder.Services.AddCloudStore(builder.Configuration.GetConnectionString("CloudDatabase"));
 
             builder.Services.AddGymIdentity(false, builder.Configuration.GetConnectionString("CloudDatabase"),
-                builder.Configuration.GetConnectionString("PlatformIdentity"));
+                builder.Configuration.GetConnectionString("PlatformIdentity"),
+                builder.Configuration.GetConnectionString("ReportWorkerDatabase"), builder.Configuration);
             if (builder.Configuration.GetValue<bool>("Billing:SchedulerEnabled"))
                 builder.Services.AddHostedService<BillingScheduler>();
             builder.Services.AddControllers();
