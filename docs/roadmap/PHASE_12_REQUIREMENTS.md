@@ -40,10 +40,10 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 ### 8. Date/time filters
 
 - [ ] Today, yesterday, this/last week, this/last month, this quarter, this/last year, custom range: **Partially implemented** (custom inclusive dates only).
-- [ ] Previous equivalent period/month/year comparisons: **Unavailable**.
+- [x] Previous equivalent period/month/year comparisons: **Implemented; new xUnit cases compiled but current VSTest did not execute**. Report API, manual saved execution, scheduled CSV/XLSX, Report Center, CSV, XLSX and PDF summary accept the comparison mode; current/previous financial, membership, attendance and package-balance metrics are permission-scoped.
 - [ ] Authorized branch timezone, Asia/Karachi default, inclusive-start/exclusive-end rules: **Partially implemented** (tenant day and inclusive DateOnly endpoints; no preset boundary API).
 - [ ] Midnight, overnight, month/leap-year/timezone changes and incomplete-period semantics: **Partially implemented** (daily dates only; no session attribution).
-- [ ] Never compare unequal period lengths as equivalent: **Deferred** until comparison periods are implemented.
+- [x] Never compare unequal period lengths as equivalent: **Implemented in source**; unequal calendar periods retain actual totals but withhold total percentage and provide normalized daily-average percentage. Historical data coverage is not independently attested.
 
 ### 9â€“11. Financial, P&L and cash flow
 
@@ -350,3 +350,22 @@ Current verified implementation source checkpoint: `7351ee8` (`Add platform oper
 |---|---|---|
 | Operational trend charts and accessible values | Unit verified | Lightweight monthly bar visuals with role labels and exact-value semantic tables; Web 34/34 and SuperAdmin 19/19 after the chart change. Equivalent previous-period comparisons are not implemented. |
 | Latest source checkpoint | Implemented | `5155d1a` includes the platform chart UI; analytics backend/security checkpoint is `7351ee8`. No PostgreSQL or current-source backend xUnit result is implied. |
+
+## Prompt 65 comparison status delta
+
+| Requirement | Status | Evidence / limit |
+|---|---|---|
+| Equal-length previous-equivalent/month/year ranges | Implemented; unit test source added, not executed | `ReportComparisonBuilder` resolves exact inclusive lengths; unsupported calendar dates return unavailable. Tenant timezone supplies report dates. Branch timezone is unavailable. |
+| Financial comparisons | Implemented but unverified | Financial-permission-gated cash/net collections, invoice charges, other income, operating expenses and management result. Source dates are filtered per period. PostgreSQL and xUnit remain unverified. |
+| Membership and registration comparisons | Implemented but unverified | New registrations, active membership snapshot, assignments and renewals only when associated permissions exist. |
+| Attendance comparisons | Implemented but unverified | Eligible recorded entry observations and unique members with observations; not proof of physical entry/occupancy. |
+| Package comparison | Partially implemented | Compares historical package-version outstanding balances at the two as-of dates. Historical invoice/collection flow by package period is not independently compared. |
+| Report Center / exports | Implemented; frontend unit verified | Selection and table in the Report Center; authorized export query carries mode. CSV/XLSX comparison data; compact PDF comparison summary. Gym Web suite 34/34, builds/lint pass. Actual database-generated export not verified. |
+| Saved and scheduled settings | Partially implemented | Manual saved execution carries saved comparison. Scheduled CSV/XLSX snapshots and restores mode on retries. Multi-branch manual execution remains unsupported; scheduled PDF is rejected by current schema. |
+| Historical completeness | Partially implemented | Missing source facts return numeric zero; existing schemas lack coverage watermark to distinguish true zero from incomplete imported history. Report limitation explicitly recorded. |
+| Current backend xUnit | Implemented but unverified | Test assembly builds. Focused VSTest ended before execution: collector connection timeout, 0 executed. |
+| Phase 12 | Not complete | PostgreSQL/RLS, permission/export, worker, history-completeness, PDF font/reader, performance and inherited release blockers remain. |
+
+### External owner verification correction
+
+Separate, user-reported normal Developer PowerShell runs: `cb60600`: 311 discovered, 269 passed, 0 failed, 42 PostgreSQL-dependent skipped. `64d54fe`: 312 discovered, 270 passed, 0 failed, 42 skipped, 5 NU1900 connectivity warnings. Neither covers `559c6cf` or Prompt 65 source. Do not combine counts.

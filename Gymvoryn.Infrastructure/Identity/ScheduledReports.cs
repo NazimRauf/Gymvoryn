@@ -18,13 +18,14 @@ namespace Gymvoryn.Infrastructure.Identity;
 
 internal sealed record ScheduledReportJob(Guid Tenant, Guid Run, Guid Schedule, Guid Report, Guid Account,
     Guid Branch, DateTimeOffset DueAt, int ScheduleVersion, DateOnly From, DateOnly To, string Currency,
-    string Format, int Attempts, Guid Lease);
+    string Format, string Comparison, int Attempts, Guid Lease);
 internal sealed record DueSchedule(Guid Id, Guid Report, Guid Account, DateTimeOffset DueAt, int Version,
     string Cadence, TimeOnly LocalTime, string TimeZone, int? Weekday, int? MonthDay,
-    Guid[] Branches, string DateRange, DateOnly? From, DateOnly? To, string Currency, string Format, string Parameters);
+    Guid[] Branches, string DateRange, DateOnly? From, DateOnly? To, string Currency, string Format,
+    string Comparison, string Parameters);
 internal sealed record RetryReport(Guid Id, Guid Schedule, Guid Report, Guid Account, Guid Branch,
     DateTimeOffset DueAt, int ScheduleVersion, DateOnly From, DateOnly To, string Currency,
-    string Format, int Attempts);
+    string Format, string Comparison, int Attempts);
 internal sealed record GeneratedScheduledReport(byte[] Bytes, string ContentType, string FileName, bool ContainsFinancialData);
 internal sealed record ReportRunView(Guid Id, Guid Schedule, Guid Report, Guid Account, Guid Branch,
     DateTimeOffset DueAt, string State, DateOnly From, DateOnly To, string Currency, string Format,
@@ -156,7 +157,8 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
             var retry = await w.Db.Database.SqlQuery<RetryReport>($"""
                 SELECT id AS "Id",schedule_id AS "Schedule",report_id AS "Report",account AS "Account",
                     branch AS "Branch",due_at AS "DueAt",schedule_version AS "ScheduleVersion",from_day AS "From",
-                    to_day AS "To",currency AS "Currency",output_format AS "Format",attempts AS "Attempts"
+                    to_day AS "To",currency AS "Currency",output_format AS "Format",
+                    coalesce(parameters->>'comparison','none') AS "Comparison",attempts AS "Attempts"
                 FROM public.report_runs WHERE tenant={tenant} AND state='retry_wait' AND next_attempt_at<={now}
                 ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
                 """).SingleOrDefaultAsync(w.Ct);
@@ -175,7 +177,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                     WHERE tenant={tenant} AND id={retry.Schedule}
                     """, w.Ct);
                 return new(tenant,retry.Id,retry.Schedule,retry.Report,retry.Account,retry.Branch,retry.DueAt,
-                    retry.ScheduleVersion,retry.From,retry.To,retry.Currency,retry.Format,retry.Attempts+1,lease);
+                    retry.ScheduleVersion,retry.From,retry.To,retry.Currency,retry.Format,retry.Comparison,retry.Attempts+1,lease);
             }
 
             var due = await w.Db.Database.SqlQuery<DueSchedule>($"""
@@ -183,7 +185,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                     s.version AS "Version",s.cadence AS "Cadence",s.local_time AS "LocalTime",s.timezone AS "TimeZone",
                     s.iso_weekday AS "Weekday",s.month_day AS "MonthDay",r.branch_ids AS "Branches",
                     r.date_range AS "DateRange",r.from_day AS "From",r.to_day AS "To",r.currency AS "Currency",
-                    r.output_format AS "Format",r.parameters::text AS "Parameters"
+                    r.output_format AS "Format",r.comparison AS "Comparison",r.parameters::text AS "Parameters"
                 FROM public.report_schedules s JOIN public.report_preferences r
                   ON r.tenant=s.tenant AND r.id=s.report_id AND r.account=s.account
                 WHERE s.tenant={tenant} AND s.enabled AND s.deleted_at IS NULL AND s.next_at<={now}
@@ -200,13 +202,14 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                     """, w.Ct);
                 return null;
             }
-            if (due.Format is not ("csv" or "xlsx" or "pdf"))
+            if (due.Format is not ("csv" or "xlsx"))
                 throw new InvalidDataException("Unsupported stored report format.");
             var zone = TimeZoneInfo.FindSystemTimeZoneById(due.TimeZone);
             var rangeToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
             var range = SavedReportRules.Resolve(due.DateRange, rangeToday, due.From, due.To);
             var runId = Guid.NewGuid();
             var leaseToken = Guid.NewGuid();
+            var runParameters=JsonSerializer.Serialize(new { comparison=due.Comparison });
             // Coalesce missed occurrences after an outage into one catch-up run, then resume from now.
             var next = SavedReportScheduleRules.Next(new(due.Cadence,due.LocalTime,due.TimeZone,due.Weekday,due.MonthDay,true),now);
             await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -214,7 +217,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                     from_day,to_day,currency,output_format,schedule_version,attempts,lease_token,lease_until,parameters)
                 VALUES({tenant},{runId},{due.Id},{due.Report},{due.Account},{due.Branches[0]},{due.DueAt},'running',
                     {range.From},{range.To},{due.Currency},{due.Format},{due.Version},1,{leaseToken},{now + Lease},
-                    {due.Parameters}::jsonb)
+                    {runParameters}::jsonb)
                 """, w.Ct);
             var advanced = await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE public.report_schedules SET next_at={next},last_at={now},last_status='running',
@@ -223,7 +226,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
                 """, w.Ct);
             if (advanced != 1) throw new DbUpdateConcurrencyException();
             return new(tenant,runId,due.Id,due.Report,due.Account,due.Branches[0],due.DueAt,due.Version,
-                range.From,range.To,due.Currency,due.Format,1,leaseToken);
+                range.From,range.To,due.Currency,due.Format,due.Comparison,1,leaseToken);
         },ct);
 
     private async Task Execute(IdentityStore store, ScheduledReportJob job, CancellationToken ct)
@@ -441,6 +444,8 @@ internal static class ScheduledBusinessReportGenerator
             ).SingleAsync(ct);
         var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
         var range=new AnalyticsRange(job.From,job.To);
+        var (previousRange,comparisonReason)=ReportComparisonBuilder.Resolve(range,job.Comparison);
+        var sourceStart=previousRange is { } priorPeriod && priorPeriod.From<job.From?priorPeriod.From:job.From;
         var hasMembers=permissions.Contains("members.view");
         var hasAttendance=permissions.Contains("attendance.view");
         AnalyticsMember[] members=[];
@@ -454,7 +459,7 @@ internal static class ScheduledBusinessReportGenerator
         HashSet<Guid> corrected=[];
         if(hasAttendance)
         {
-            var rows=await MemberApi.Activities(w.Db).Where(x=>x.Branch==job.Branch && x.Kind=="in" && x.Day>=job.From && x.Day<=job.To)
+            var rows=await MemberApi.Activities(w.Db).Where(x=>x.Branch==job.Branch && x.Kind=="in" && x.Day>=sourceStart && x.Day<=job.To)
                 .OrderBy(x=>x.Revision).Take(SourceLimit+1).ToArrayAsync(ct);
             if(rows.Length>SourceLimit) throw new ReportExecutionRejected("attendance_source_limit");
             activities=rows.Select(x=>x.Decode()).ToArray();
@@ -470,7 +475,7 @@ internal static class ScheduledBusinessReportGenerator
                 TimeZoneInfo.ConvertTime(x.At,zone).Hour)).ToArray();
         var feeRows=hasFinance?await w.Db.Database.SqlQuery<FeeRow>($"""
             SELECT revision AS "Revision",data::text AS "Data" FROM public.member_finance
-            WHERE branch={job.Branch} AND business_day>={job.From} AND business_day<={job.To}
+            WHERE branch={job.Branch} AND business_day>={sourceStart} AND business_day<={job.To}
               AND currency={job.Currency}
             ORDER BY revision LIMIT {SourceLimit+1}
             """).ToArrayAsync(ct):[];
@@ -484,18 +489,46 @@ internal static class ScheduledBusinessReportGenerator
         }).ToArray();
         var summary=AnalyticsBuilder.Build(range,members,visits,ledger,job.Currency);
         var attendance=hasAttendance?AttendanceTimeAnalyticsBuilder.Build(range,visits):null;
+        ReportPeriodComparison comparison;
+        if(previousRange is { } previous)
+        {
+            var previousSummary=AnalyticsBuilder.Build(previous,members,visits,ledger,job.Currency);
+            var currentMetrics=new Dictionary<string,decimal>(StringComparer.Ordinal);
+            var previousMetrics=new Dictionary<string,decimal>(StringComparer.Ordinal);
+            if(hasMembers) { currentMetrics["members.newRegistrations"]=summary.NewMembers; previousMetrics["members.newRegistrations"]=previousSummary.NewMembers; }
+            if(hasAttendance)
+            {
+                currentMetrics["attendance.recordedEligibleEntries"]=summary.ConfirmedEntries;
+                previousMetrics["attendance.recordedEligibleEntries"]=previousSummary.ConfirmedEntries;
+                currentMetrics["attendance.uniqueMembersWithObservations"]=summary.UniqueVisitors;
+                previousMetrics["attendance.uniqueMembersWithObservations"]=previousSummary.UniqueVisitors;
+            }
+            if(hasFinance)
+            {
+                var previousFinance=FinancialAnalyticsBuilder.Build(previous,financialEvents,job.Currency);
+                currentMetrics["finance.netCollections"]=financial!.NetCollections; previousMetrics["finance.netCollections"]=previousFinance.NetCollections;
+                currentMetrics["finance.invoicedCharges"]=financial.InvoicedCharges; previousMetrics["finance.invoicedCharges"]=previousFinance.InvoicedCharges;
+                currentMetrics["finance.otherIncome"]=financial.OtherIncome; previousMetrics["finance.otherIncome"]=previousFinance.OtherIncome;
+                currentMetrics["finance.operatingExpenses"]=financial.OperatingExpenses; previousMetrics["finance.operatingExpenses"]=previousFinance.OperatingExpenses;
+                currentMetrics["finance.managementOperatingResult"]=financial.ManagementOperatingResult;
+                previousMetrics["finance.managementOperatingResult"]=previousFinance.ManagementOperatingResult;
+            }
+            comparison=ReportComparisonBuilder.Build(range,job.Comparison,currentMetrics,previousMetrics,comparisonReason);
+        }
+        else comparison=ReportComparisonBuilder.Build(range,job.Comparison,null,null,comparisonReason);
         var output=job.Format switch
         {
-            "csv"=>CreateCsv(summary,hasMembers,hasAttendance,hasFinance),
-            "xlsx"=>await CreateXlsx(w,job,summary,financial,attendance,now,ct),
-            "pdf"=>await CreatePdf(w,job,summary,financial,attendance,now,ct),
+            "csv"=>CreateCsv(summary,hasMembers,hasAttendance,hasFinance,comparison),
+            "xlsx"=>await CreateXlsx(w,job,summary,financial,attendance,now,comparison,ct),
+            "pdf"=>await CreatePdf(w,job,summary,financial,attendance,now,comparison,ct),
             _=>throw new ReportExecutionRejected("unsupported_report_format")
         };
         if(output.Bytes.Length>8*1024*1024) throw new ReportExecutionRejected("artifact_size_limit");
         return output with {ContainsFinancialData=hasFinance};
     }
 
-    private static GeneratedScheduledReport CreateCsv(BusinessAnalytics summary,bool members,bool attendance,bool finance)
+    private static GeneratedScheduledReport CreateCsv(BusinessAnalytics summary,bool members,bool attendance,bool finance,
+        ReportPeriodComparison comparison)
     {
         var text=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");
         if(finance) text.Append(",Net collections,Other income,Operating expenses");
@@ -511,11 +544,25 @@ internal static class ScheduledBusinessReportGenerator
                 .Append(',').Append(day.Expenses.ToString("0.00",CultureInfo.InvariantCulture));
             text.Append("\r\n");
         }
+        if(comparison.Available)
+        {
+            text.Append("\r\nComparison metric,Current,Previous,Absolute change,Percentage change,Daily average percentage change\r\n");
+            foreach(var (name,value) in comparison.Metrics.OrderBy(x=>x.Key,StringComparer.Ordinal))
+                text.Append('"').Append(name.Replace("\"","\"\"",StringComparison.Ordinal)).Append("\",")
+                    .Append(value.Current.ToString("0.00",CultureInfo.InvariantCulture)).Append(',')
+                    .Append(value.Previous.ToString("0.00",CultureInfo.InvariantCulture)).Append(',')
+                    .Append(value.AbsoluteChange.ToString("0.00",CultureInfo.InvariantCulture)).Append(',')
+                    .Append(value.PercentageChange is { } percent?percent.ToString("0.00",CultureInfo.InvariantCulture)+"%":"")
+                    .Append(',').Append(value.DailyAveragePercentageChange is { } dailyPercent?
+                        dailyPercent.ToString("0.00",CultureInfo.InvariantCulture)+"%":"")
+                    .Append("\r\n");
+        }
         return new(new UTF8Encoding(true).GetBytes(text.ToString()),"text/csv; charset=utf-8","scheduled-report.csv",finance);
     }
 
     private static async Task<GeneratedScheduledReport> CreateXlsx(IdentityWork w,ScheduledReportJob job,BusinessAnalytics summary,
-        FinancialAnalytics? financial,AttendanceTimeAnalytics? attendance,DateTimeOffset now,CancellationToken ct)
+        FinancialAnalytics? financial,AttendanceTimeAnalytics? attendance,DateTimeOffset now,
+        ReportPeriodComparison comparison,CancellationToken ct)
     {
         var gymName=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_Name" AS "Value" FROM public."Tenants"""
             ).SingleAsync(ct);
@@ -524,12 +571,13 @@ internal static class ScheduledBusinessReportGenerator
             """).SingleAsync(ct);
         var bytes=ReportXlsxExporter.Create(gymName,job.Branch,new(job.From,job.To),job.Currency,summary,financial,null,
             attendance,now,new(false,"scheduled_slot_history_not_loaded",0,[]),paymentAnalyticsAvailable:false,
-            packagePerformanceAvailable:false,forecastAvailable:false,branchName:branchName);
+            packagePerformanceAvailable:false,forecastAvailable:false,branchName:branchName,comparison:comparison);
         return new(bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","scheduled-report.xlsx",financial is not null);
     }
 
     private static async Task<GeneratedScheduledReport> CreatePdf(IdentityWork w,ScheduledReportJob job,BusinessAnalytics summary,
-        FinancialAnalytics? financial,AttendanceTimeAnalytics? attendance,DateTimeOffset now,CancellationToken ct)
+        FinancialAnalytics? financial,AttendanceTimeAnalytics? attendance,DateTimeOffset now,
+        ReportPeriodComparison comparison,CancellationToken ct)
     {
         var gymName=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_Name" AS "Value" FROM public."Tenants"""
             ).SingleAsync(ct);
@@ -544,7 +592,7 @@ internal static class ScheduledBusinessReportGenerator
             attendance=attendance is null?null:new {confirmedEntries=attendance.RecordedEntries,uniqueVisitors=attendance.UniqueMembers,peakHour=attendance.PeakHour},
             memberships=(object?)null,timeSlots=new {available=false,slots=Array.Empty<object>()},
             finance=financial is null?null:new {collections=financial.NetCollections,expenses=financial.OperatingExpenses,
-                managementOperatingResult=financial.ManagementOperatingResult,receivables=(object?)null}
+                managementOperatingResult=financial.ManagementOperatingResult,receivables=(object?)null},comparison
         };
         using var document=JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(report,MemberApi.Json));
         var bytes=ReportPdfExporter.Create(gymName,branchName,job.Branch,new(job.From,job.To),job.Currency,now,

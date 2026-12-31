@@ -10,7 +10,8 @@ internal static class ReportXlsxExporter
         AttendanceTimeAnalytics? attendance,DateTimeOffset generatedAt,ReportSlotAnalytics? timeSlots=null,
         PaymentAnalytics? payments=null,bool paymentAnalyticsAvailable=true,
         IReadOnlyList<PackageInvoicePerformance>? packagePerformance=null,bool packagePerformanceAvailable=true,
-        BusinessForecast? forecast=null,bool forecastAvailable=true,string? branchName=null)
+        BusinessForecast? forecast=null,bool forecastAvailable=true,string? branchName=null,
+        ReportPeriodComparison? comparison=null)
     {
         using var workbook=new XLWorkbook();
         var overview=workbook.Worksheets.Add("Summary");
@@ -50,6 +51,30 @@ internal static class ReportXlsxExporter
         }
         overview.Range(1,1,1,2).Merge().Style.Font.Bold=true;
         overview.SheetView.FreezeRows(1);
+
+        if(comparison is { Available:true })
+        {
+            var sheet=workbook.Worksheets.Add("Period comparison");
+            sheet.Cell(1,1).Value="Metric"; sheet.Cell(1,2).Value="Current";
+            sheet.Cell(1,3).Value="Previous"; sheet.Cell(1,4).Value="Absolute change";
+            sheet.Cell(1,5).Value="Percentage change"; sheet.Cell(1,6).Value="Daily average percentage change";
+            sheet.Range(1,1,1,6).Style.Font.Bold=true;
+            sheet.Cell(2,1).Value="Current period"; sheet.Cell(2,2).Value=$"{comparison.CurrentFrom:yyyy-MM-dd} to {comparison.CurrentTo:yyyy-MM-dd}";
+            sheet.Cell(3,1).Value="Previous period"; sheet.Cell(3,2).Value=$"{comparison.PreviousFrom:yyyy-MM-dd} to {comparison.PreviousTo:yyyy-MM-dd}";
+            var row=5;
+            foreach(var (name,value) in comparison.Metrics.OrderBy(x=>x.Key,StringComparer.Ordinal))
+            {
+                sheet.Cell(row,1).Value=name; sheet.Cell(row,2).Value=value.Current;
+                sheet.Cell(row,3).Value=value.Previous; sheet.Cell(row,4).Value=value.AbsoluteChange;
+                if(value.PercentageChange is { } percent) sheet.Cell(row,5).Value=percent/100m;
+                for(var column=2;column<=4;column++) sheet.Cell(row,column).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
+                sheet.Cell(row,5).Style.NumberFormat.Format="0.00%;[Red]-0.00%";
+                if(value.DailyAveragePercentageChange is { } dailyPercent) sheet.Cell(row,6).Value=dailyPercent/100m;
+                sheet.Cell(row,6).Style.NumberFormat.Format="0.00%;[Red]-0.00%";
+                row++;
+            }
+            sheet.SheetView.FreezeRows(4); sheet.RangeUsed()?.SetAutoFilter();
+        }
 
         var daily=workbook.Worksheets.Add("Daily activity");
         var headers=new[]{"Date","New members","Recorded eligible entries","Unique members","Net collections","Other income","Operating expenses"};

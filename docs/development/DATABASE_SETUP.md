@@ -33,3 +33,23 @@ dotnet test Gymvoryn.Tests -c Release
 ```
 
 The fixture applies migrations and writes synthetic rows. There is no automatic cleanup or destructive reset. Each repeat needs a fresh isolated pair. Without explicit opt-in PostgreSQL tests report skipped. With opt-in, invalid configuration fails setup. Never count skipped tests as verification.
+
+## Phase 12 report worker qualification addition
+
+The current Phase 12 report worker migration expects an operator-provisioned `gym_report_worker` LOGIN with `NOINHERIT`, `NOSUPERUSER`, `NOBYPASSRLS`, `NOCREATEROLE`, and `NOCREATEDB`, no role memberships, and only CONNECT before the cloud migration grants the required table/column rights and policies. Do not reuse `gym_cloud` as a qualification substitute. For the test process, provide `GYM_TEST_CLOUD_REPORT_WORKER` from a secure environment provider. Never write a connection string or password to source control, transcript, command-line SQL, or logs. This identity/migration combination is still unexecuted.
+
+Normal Visual Studio 2026 Developer PowerShell, after an authorized operator has already prepared clean dedicated loopback databases `gymvoryn_cloud_test` and `gymvoryn_local_test`, and secure environment configuration has set the seven existing `GYM_TEST_*` variables plus `GYM_TEST_CLOUD_REPORT_WORKER`:
+
+```powershell
+$env:GYM_TEST_POSTGRES = '1'
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+$env:VSTEST_CONNECTION_TIMEOUT = '30'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --blame-hang-timeout 90s --diag "$env:TEMP\Gymvoryn-phase12-postgres-qualification.diag.log"
+$testExit = $LASTEXITCODE
+Remove-Item Env:GYM_TEST_POSTGRES
+Remove-Item Env:VSTEST_CONNECTION_TIMEOUT
+Remove-Item Env:NUGET_PACKAGES
+"Backend qualification exit: $testExit"
+```
+
+Before running, confirm the fixture in `Gymvoryn.Tests/Database` still refuses non-loopback hosts, non-test database names, unexpected role names and populated public schemas. Use synthetic rows only. No automatic drop/cleanup occurs; a DBA must dispose only the authorized temporary pair and temporary credentials after saving sanitized results. This command applies migrations through tests; it does not create roles, start servers, install services, change firewall rules, or reset a database. No approved endpoint or PostgreSQL commands were available in the Prompt 65 execution.

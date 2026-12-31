@@ -280,7 +280,7 @@ Implemented after the parent HEAD: dedicated cloud report-worker connection iden
 
 Verification on this source: infrastructure and test project compile; full solution Release build passed with 0 errors and five NU1900 vulnerability service warnings. Focused xUnit attempt matched one DLL, timed out connecting to the data collector after 15 seconds, exited 1, and executed 0 cases. `git diff --check` passed. No PostgreSQL database, migration, RLS, role, durable key-ring restart, worker concurrency or artifact retrieval was executed. No new PDF was visually inspected. Current backend xUnit counts remain unverified for this source.
 
-Status: **PHASE 12 SOFTWARE FOUNDATION — PARTIAL VERIFICATION**. See `docs/roadmap/PHASE_12_REQUIREMENTS.md`, `docs/roadmap/CURRENT_TASK.md` and `docs/RELEASE_BLOCKERS.md` for requirement status and exact external test command. Phase 13 has not started.
+Status: **PHASE 12 SOFTWARE FOUNDATION ï¿½ PARTIAL VERIFICATION**. See `docs/roadmap/PHASE_12_REQUIREMENTS.md`, `docs/roadmap/CURRENT_TASK.md` and `docs/RELEASE_BLOCKERS.md` for requirement status and exact external test command. Phase 13 has not started.
 
 ### Verification after checkpoint 6154a2b
 
@@ -328,3 +328,13 @@ Local implementation checkpoint for this continuation: `7351ee8` (`Add platform 
 Follow-up UI checkpoint `5155d1a` adds monthly bar visuals using local CSS and preserves exact accessible tables, avoiding a new chart dependency. After this change Gym Web passed 34/34, SuperAdmin 19/19, both production builds and all three lint scopes passed. Trend rows are selected-period event/registration counts; equivalent prior-period comparisons remain unimplemented. Backend and PostgreSQL verification status remains unchanged.
 
 A full solution Release build was also rerun after checkpoint `5155d1a`: 0 errors, 5 NU1900 NuGet advisory-service warnings. React builds after the local chart change completed without chunk-size warnings.
+
+## Prompt 65 â€” comparison source and verification
+
+The source after `559c6cf` adds equal-length comparison range resolution, permission-aware metrics in API/Report Center, and export integration. Scheduled CSV/XLSX runs retain the comparison mode in the protected run parameter snapshot and retry using it. Package metric is historical outstanding balance at each as-of date, not package sales flow. Current xUnit attempt executed 0 due testhost/data-collector connection timeout; source tests were compiled only. Web 34/34, SuperAdmin 19/19, production builds/lint passed; Release build 0 errors with 5 NU1900 warnings. Real query/export, RLS, migration and worker execution are PostgreSQL-unverified.
+
+Comparison caveats: branch-specific timezone unavailable; unequal month/year shifts retain totals and include daily-average changes while withholding total percentage; historical-import completeness is not represented by a coverage watermark; saved parameter object remains empty-only; multi-branch saved execution is not supported; scheduled PDF remains unavailable. This does not complete Phase 12.
+
+Owner test baselines: `cb60600` 311 discovered/269 passed/42 skipped/0 failed; `64d54fe` 312/270/42/0 plus five NU1900 warnings. They are independent historical runs and not evidence for current source.
+
+Final Prompt 65 verification after calendar-duration normalization: full solution Release build succeeded with 0 errors and 5 NU1900 warnings; Gym Web 34/34; SuperAdmin 19/19; Gym Web and SuperAdmin production builds and ESLint passed; shared `frontend` lint passed using `Gymvoryn.Web/eslint.config.js` from repository root. Production-only offline npm audits reported 0 vulnerabilities in both applications. These do not verify xUnit or PostgreSQL.

@@ -62,7 +62,7 @@ internal static class ReportPdfExporter
                 new XPoint(left, 147));
 
             if (pageIndex == 0) DrawSummary(graphics, report, currency, left, 172, width, regular, bold);
-            var tableTop = pageIndex == 0 ? 300 : 172;
+            var tableTop = pageIndex == 0 ? 315 : 172;
             DrawTableHeader(graphics, left, tableTop, width, bold, headerFill);
             var first = pageIndex * RowsPerPage;
             var last = Math.Min(rows.Count, first + RowsPerPage);
@@ -173,6 +173,29 @@ internal static class ReportPdfExporter
               $"past due {currency} {late.ToString("N2", CultureInfo.InvariantCulture)}"
             : "Receivable aging: Unavailable";
         g.DrawString(Clip(receivableInfo, 180), regular, XBrushes.Black, new XPoint(x, y + 114));
+
+        var comparison = report.TryGetProperty("comparison", out var period) && period.ValueKind == JsonValueKind.Object
+            ? period : default;
+        if(comparison.ValueKind==JsonValueKind.Object && comparison.TryGetProperty("available",out var availableComparison) &&
+            availableComparison.ValueKind==JsonValueKind.True && comparison.TryGetProperty("metrics",out var metricRows) &&
+            metricRows.ValueKind==JsonValueKind.Object)
+        {
+            var rendered=metricRows.EnumerateObject().Take(2).Select(item=>
+            {
+                var currentValue=ReadDecimal(item.Value,"current"); var previousValue=ReadDecimal(item.Value,"previous");
+                var change=ReadDecimal(item.Value,"absoluteChange");
+                return $"{item.Name}: {currentValue?.ToString("N2",CultureInfo.InvariantCulture)??"Unavailable"} vs " +
+                    $"{previousValue?.ToString("N2",CultureInfo.InvariantCulture)??"Unavailable"} ("+
+                    $"{change?.ToString("+0.00;-0.00;0.00",CultureInfo.InvariantCulture)??"Unavailable"})";
+            });
+            var equalDuration=comparison.TryGetProperty("equalDuration",out var sameLength) && sameLength.ValueKind==JsonValueKind.True;
+            var duration=equalDuration?"equal days":
+                $"different durations ({ReadText(comparison,"currentDays")} vs {ReadText(comparison,"previousDays")} days; daily average)";
+            g.DrawString(Clip($"Period comparison ({duration}): "+string.Join("; ",rendered),180),regular,XBrushes.Black,new XPoint(x,y+132));
+        }
+        else if(comparison.ValueKind==JsonValueKind.Object)
+            g.DrawString("Period comparison: unavailable for selected dates or historical data.",regular,
+                XBrushes.DimGray,new XPoint(x,y+132));
     }
 
     private static decimal AgingTotal(JsonElement aging, string bucket) =>

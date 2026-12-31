@@ -6,6 +6,10 @@ import {Button,Card} from './ui'
 import './business-reports.css'
 
 type Report={from:string;to:string;currency:string;
+  comparison?:{available:boolean;mode:string;currentFrom:string;currentTo:string;previousFrom:string|null;previousTo:string|null;
+    currentDays:number;previousDays:number|null;equalDuration:boolean;reason:string|null;
+    metrics:Record<string,{current:number;previous:number;absoluteChange:number;percentageChange:number|null;
+      currentDailyAverage:number;previousDailyAverage:number;dailyAverageAbsoluteChange:number;dailyAveragePercentageChange:number|null}>};
   members:{registered:number;active:number;newMembers:number}|null;
   memberships:{active:number;frozen:number;suspended:number;expired:number;scheduled:number;cancelled:number;
     assignments:number;renewals:number;expiringWithin7Days:number;expiringWithin15Days:number;
@@ -58,6 +62,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   branches?:BranchChoice[];permissions:string[];locale:Locale}) {
   const [range,choose]=useState<Range>({from:'',to:''})
   const [applied,setApplied]=useState<Range>({from:'',to:''})
+  const [periodComparison,setPeriodComparison]=useState('none')
   const [comparisonBranches,setComparisonBranches]=useState<string[]>(branch?[branch]:[])
   const [message,notify]=useState('')
   const [savedName,setSavedName]=useState('')
@@ -90,9 +95,9 @@ export default function BusinessReports({session,branch,branches=[],permissions,
     if(!selectedSaved) return
     setScheduleOverrides(current=>({...(current?.reportId===selectedSaved.id?current:{reportId:selectedSaved.id}),...value}))
   }
-  const report=useQuery({queryKey:['business-report',branch,applied,canFinance],retry:false,
+  const report=useQuery({queryKey:['business-report',branch,applied,canFinance,periodComparison],retry:false,
     enabled:!!branch && !session.local && permissions.includes('reports.view'),
-    queryFn:({signal})=>session.organization<Report>(`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR${
+    queryFn:({signal})=>session.organization<Report>(`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR&comparison=${encodeURIComponent(periodComparison)}${
       applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}`,undefined,signal)})
   const data=report.data
   const comparison=useQuery({queryKey:['business-report-branches',comparisonBranches,applied],retry:false,
@@ -113,7 +118,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   }
   async function exportCsv() {
     try {
-      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR${
+      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR&comparison=${encodeURIComponent(periodComparison)}${
         applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}&export=true`
       const csv=await session.organization<string>(query)
       const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
@@ -124,7 +129,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   }
   async function exportXlsx() {
     try {
-      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR&export=true&format=xlsx${
+      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR&comparison=${encodeURIComponent(periodComparison)}&export=true&format=xlsx${
         applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}`
       const blob=await session.organizationBlob(query)
       const url=URL.createObjectURL(blob)
@@ -135,7 +140,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   }
   async function exportPdf() {
     try {
-      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR&export=true&format=pdf${
+      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR&comparison=${encodeURIComponent(periodComparison)}&export=true&format=pdf${
         applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}`
       const blob=await session.organizationBlob(query)
       const url=URL.createObjectURL(blob)
@@ -181,7 +186,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
         const link=document.createElement('a');link.href=url;link.download=`${item.name}.csv`;link.click()
         setTimeout(()=>URL.revokeObjectURL(url),1000)
       }
-      notify(item.comparison==='none'?'Saved report generated.':'Report generated. Its saved comparison preference is not yet calculated by this report.')
+      notify(item.comparison==='none'?'Saved report generated.':'Saved report generated with its comparison preference applied where authorized history is available.')
     } catch {notify('Report execution denied or unavailable.')}
   }
   async function saveSchedule(enabled:boolean) {
@@ -245,6 +250,20 @@ export default function BusinessReports({session,branch,branches=[],permissions,
           <Button type="button" onClick={exportXlsx}>Export XLSX</Button>
           <Button type="button" onClick={exportPdf}>Export PDF</Button></>}
       </form>
+      <label>Period comparison<select aria-label="Report period comparison" value={periodComparison} onChange={event=>setPeriodComparison(event.target.value)}>
+        <option value="none">No comparison</option><option value="previous-equivalent">Previous equal-length period</option>
+        <option value="previous-month">Same dates in previous month</option><option value="previous-year">Same dates in previous year</option>
+      </select></label>
+      {periodComparison!=='none'&&<Card><h3>Period comparison</h3>
+        {data.comparison?.available&&!data.comparison.equalDuration&&<p>Period lengths differ ({data.comparison.currentDays} and {data.comparison.previousDays} days). Total percentage changes are withheld; daily average changes are available.</p>}
+        {data.comparison?.available?<><p>{date(data.comparison.currentFrom)} – {date(data.comparison.currentTo)} compared with {date(data.comparison.previousFrom!)} – {date(data.comparison.previousTo!)}</p>
+          <div className="table-scroll"><table><caption>Metric changes for selected periods</caption><thead><tr><th>Metric</th><th>Current</th><th>Previous</th><th>Change</th><th>Total change %</th><th>Daily average change %</th></tr></thead>
+            <tbody>{Object.entries(data.comparison.metrics).map(([key,value])=><tr key={key}><th scope="row">{key}</th>
+              <td>{amount(value.current,data.currency,locale)}</td><td>{amount(value.previous,data.currency,locale)}</td>
+              <td>{amount(value.absoluteChange,data.currency,locale)}</td><td>{value.percentageChange===null?'Unavailable':`${value.percentageChange.toFixed(2)}%`}</td>
+              <td>{value.dailyAveragePercentageChange===null?'Unavailable':`${value.dailyAveragePercentageChange.toFixed(2)}%`}</td></tr>)}</tbody>
+          </table></div></>:<p role="status">Comparison unavailable: {data.comparison?.reason??'historical data is incomplete'}.</p>}
+      </Card>}
       {permissions.includes('reports.view')&&<section aria-labelledby="saved-report-heading" className="saved-report-preferences">
         <h3 id="saved-report-heading">Saved reports</h3>
         <p>Preferences contain report settings only. Each run checks current account, branch, entitlement and export permissions.</p>

@@ -262,3 +262,30 @@ Record actual discovery/pass/fail/skip counts. Do not count the build or interru
 ## Latest checkpoint after Prompt 64
 
 The latest source checkpoint is `5155d1a` (`Add accessible platform trend charts`), following analytics checkpoint `7351ee8`. The aggregate now renders compact local bar charts plus exact-value accessible tables; no chart dependency was added. Latest frontend verification after that change: Gym Web 34/34, SuperAdmin 19/19, both production builds and all three ESLint scopes pass. The local visualization keeps the shared Workspace JS chunk near 213 KB; no Vite chunk-size warning appeared. A full solution Release build after this UI checkpoint passed with 5 NU1900 advisory-source warnings / 0 errors. Backend xUnit and PostgreSQL remain as above. Trend comparisons between equivalent prior periods are still not implemented; selected-period monthly events are shown only.
+
+## Prompt 65 — equal-period comparisons (current continuation)
+
+**Source base:** `559c6cf443bb3d8c33a3a524777cb5e8bf966c63`. This section supersedes earlier “next work” notes above where they describe platform analytics or comparisons as not implemented.
+
+- Added `ReportComparisonBuilder` in `Gymvoryn.Application/Reporting/BusinessAnalytics.cs`: previous equal-length period, same dates shifted one month or one year, calendar length differences with daily-average normalization, absolute and percentage changes, and null percentage when the prior metric is zero. Previous period outside supported calendar or no authorized metric returns an explicit unavailable state.
+- `/api/v1/gym/reports` accepts a validated comparison mode. Its bounded date window is widened only to include the selected prior period, then current and previous aggregates are computed over respective inclusive dates. Metrics are individually permission-gated: new registrations, active memberships/assignments/renewals, recorded eligible attendance observations/unique observed members, financial collections/cash/invoiced charges/income/expenses/management result, and historical package outstanding-balance snapshots. Entry observations and unique observed members are not physical occupancy.
+- Report Center selects and displays comparisons. Saved manual report execution carries its saved mode into the authorized export URL. CSV and XLSX include comparison sections; PDF includes a compact summary. Scheduled report runs snapshot comparison mode in existing protected run `parameters` JSON and retry from that snapshot; scheduled CSV/XLSX emit available member, attendance and financial comparisons. Execution remains database-unverified.
+- Same-day windows use tenant timezone; branch-specific timezone is unavailable to this endpoint. Calendar shifts with unequal period lengths retain actual totals; total percentage change is withheld and daily-average percentage is reported. There is no separate historical coverage watermark, so source completeness cannot be independently attested. Saved parameters remain restricted to an empty object. Scheduled PDF remains unavailable because the existing run schema permits CSV/XLSX only.
+- Added xUnit source tests for equal-length periods, leap/month mismatch, percentage changes and zero baselines. Test project and solution compile. Focused sandbox VSTest matched one assembly but failed collector connection after 10 seconds: **0 tests executed**. New backend tests are not counted as passed.
+- Gym Web 34/34; SuperAdmin 19/19. Both production builds and app ESLint passed. Full Release build: 0 errors, 5 NU1900 advisory-connectivity warnings. No PostgreSQL tests were run.
+
+Owner-reported backend runs are separate historical evidence: `cb60600` = 311 discovered / 269 passed / 0 failed / 42 PostgreSQL skipped; `64d54fe` = 312 / 270 / 0 / 42, with five NU1900 warnings. Neither verifies `559c6cf` or comparison changes.
+
+Exact current-source external test command (normal Visual Studio 2026 Developer PowerShell, repository root):
+
+```powershell
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+$env:VSTEST_CONNECTION_TIMEOUT = '30'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --filter FullyQualifiedName~BusinessAnalyticsTests --blame-hang-timeout 60s --diag "$env:TEMP\Gymvoryn-prompt65-comparisons.diag.log"
+$testExit = $LASTEXITCODE
+Remove-Item Env:VSTEST_CONNECTION_TIMEOUT
+Remove-Item Env:NUGET_PACKAGES
+"Backend xUnit exit: $testExit"
+```
+
+`pg_ctl.exe`, `initdb.exe` and `postgres.exe` were not found on the execution PATH and no approved isolated PostgreSQL endpoint was supplied. Do not provision a service. Use the approved disposable loopback pair and seven `GYM_TEST_*` variables in `docs/development/DATABASE_SETUP.md`; add `GYM_TEST_CLOUD_REPORT_WORKER` for the narrowly provisioned worker login before qualifying grants/RLS. Every database, worker, artifact and migration gate remains open. Phase 13 is unopened.

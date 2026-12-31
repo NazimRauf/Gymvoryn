@@ -5,6 +5,43 @@ namespace Gymvoryn.Tests.Reporting;
 public sealed class BusinessAnalyticsTests
 {
     [Fact]
+    public void ResolvesEqualLengthComparisonsAndUsesNullPercentForZeroBaseline()
+    {
+        var current=new AnalyticsRange(new(2024,3,1),new(2024,3,31));
+        var month=ReportComparisonBuilder.Resolve(current,"previous-month");
+        Assert.Equal(new AnalyticsRange(new(2024,2,1),new(2024,2,29)),month.Previous);
+        var year=ReportComparisonBuilder.Resolve(new(new(2025,3,1),new(2025,3,31)),"previous-year");
+        Assert.Equal(new AnalyticsRange(new(2024,3,1),new(2024,3,31)),year.Previous);
+        var equivalent=ReportComparisonBuilder.Build(new(new(2026,12,1),new(2026,12,2)),"previous-equivalent",
+            new Dictionary<string,decimal>{{"finance.collections",125m},{"members.newRegistrations",4m}},
+            new Dictionary<string,decimal>{{"finance.collections",100m},{"members.newRegistrations",0m}});
+        Assert.True(equivalent.Available);
+        Assert.Equal(new DateOnly(2026,11,29),equivalent.PreviousFrom);
+        Assert.Equal(25m,equivalent.Metrics["finance.collections"].AbsoluteChange);
+        Assert.Equal(25m,equivalent.Metrics["finance.collections"].PercentageChange);
+        Assert.Null(equivalent.Metrics["members.newRegistrations"].PercentageChange);
+    }
+
+    [Fact]
+    public void NormalizesUnequalCalendarMonthComparisonsAndMarksMissingHistoryUnavailable()
+    {
+        var march=ReportComparisonBuilder.Resolve(new(new(2024,3,1),new(2024,3,31)),"previous-month");
+        Assert.Equal(new AnalyticsRange(new(2024,2,1),new(2024,2,29)),march.Previous);
+        var normalized=ReportComparisonBuilder.Build(new(new(2024,3,1),new(2024,3,31)),"previous-month",
+            new Dictionary<string,decimal>{{"finance.collections",310m}},
+            new Dictionary<string,decimal>{{"finance.collections",290m}});
+        Assert.False(normalized.EqualDuration);
+        Assert.Null(normalized.Metrics["finance.collections"].PercentageChange);
+        Assert.Equal(10m,normalized.Metrics["finance.collections"].CurrentDailyAverage);
+        Assert.Equal(10m,normalized.Metrics["finance.collections"].PreviousDailyAverage);
+        Assert.Equal(0m,normalized.Metrics["finance.collections"].DailyAveragePercentageChange);
+        var noHistory=ReportComparisonBuilder.Build(new(new(2026,12,1),new(2026,12,31)),"previous-equivalent",null,null);
+        Assert.False(noHistory.Available);
+        Assert.Equal("historical_data_unavailable",noHistory.Reason);
+        Assert.Throws<ArgumentException>(()=>ReportComparisonBuilder.Resolve(new(new(2026,1,1),new(2026,1,1)),"invented"));
+    }
+
+    [Fact]
     public void BuildsInclusiveDailyAggregatesAndKeepsCollectionsSeparateFromIncome()
     {
         var member=Guid.NewGuid();

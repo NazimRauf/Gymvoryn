@@ -224,9 +224,10 @@ internal static partial class MemberApi
                 var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
                 var range = SavedReportRules.Resolve(saved.DateRange, today, saved.From, saved.To);
                 var resource = $"gym/reports?branch={saved.Branches[0]}&from={range.From:yyyy-MM-dd}&to={range.To:yyyy-MM-dd}" +
-                    $"&currency={saved.Currency}&export=true&format={saved.Format}";
+                    $"&currency={saved.Currency}&comparison={saved.Comparison}&export=true&format={saved.Format}";
                 w.Record("reports.preference.execute", id);
-                return Results.Ok(new { url = resource, saved.Name, saved.Comparison, comparisonAvailable = false });
+                return Results.Ok(new { url = resource, saved.Name, saved.Comparison,
+                    comparisonRequested = saved.Comparison != "none" });
             }, ct, "reports"));
 
         app.MapGet(root + "/{id:guid}/schedule", (Guid id, IdentityStore store, RequestIdentity user,

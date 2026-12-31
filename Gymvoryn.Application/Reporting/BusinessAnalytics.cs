@@ -13,6 +13,69 @@ public sealed record AnalyticsRange(DateOnly From,DateOnly To)
     }
 }
 
+public sealed record ReportMetricComparison(decimal Current,decimal Previous,decimal AbsoluteChange,
+    decimal? PercentageChange,decimal CurrentDailyAverage,decimal PreviousDailyAverage,
+    decimal DailyAverageAbsoluteChange,decimal? DailyAveragePercentageChange);
+public sealed record ReportPeriodComparison(bool Available,string Mode,DateOnly CurrentFrom,DateOnly CurrentTo,
+    DateOnly? PreviousFrom,DateOnly? PreviousTo,int CurrentDays,int? PreviousDays,bool EqualDuration,
+    string? Reason,IReadOnlyDictionary<string,ReportMetricComparison> Metrics);
+
+/// <summary>Resolves equal-length calendar comparisons and computes deltas only for supplied authorized metrics.</summary>
+public static class ReportComparisonBuilder
+{
+    public static (AnalyticsRange? Previous,string? Reason) Resolve(AnalyticsRange current,string mode)
+    {
+        _=current.Days;
+        if(mode=="none") return (null,"comparison_not_requested");
+        if(mode is not ("previous-equivalent" or "previous-month" or "previous-year"))
+            throw new ArgumentException("Unsupported comparison mode.",nameof(mode));
+        try
+        {
+            var previous=mode switch
+            {
+                "previous-equivalent" => new AnalyticsRange(current.From.AddDays(-current.Days),current.From.AddDays(-1)),
+                "previous-month" => new AnalyticsRange(current.From.AddMonths(-1),current.To.AddMonths(-1)),
+                "previous-year" => new AnalyticsRange(current.From.AddYears(-1),current.To.AddYears(-1)),
+                _ => throw new ArgumentOutOfRangeException(nameof(mode))
+            };
+            return (previous,null);
+        }
+        catch(ArgumentOutOfRangeException) { return (null,"comparison_outside_supported_calendar"); }
+    }
+
+    public static ReportPeriodComparison Build(AnalyticsRange current,string mode,
+        IReadOnlyDictionary<string,decimal>? currentMetrics,IReadOnlyDictionary<string,decimal>? previousMetrics,
+        string? unavailableReason=null)
+    {
+        var (previous,reason)=Resolve(current,mode);
+        if(mode=="none") return new(false,mode,current.From,current.To,null,null,current.Days,null,false,reason,
+            new Dictionary<string,ReportMetricComparison>(StringComparer.Ordinal));
+        if(previous is null || currentMetrics is null || previousMetrics is null)
+            return new(false,mode,current.From,current.To,previous?.From,previous?.To,current.Days,previous?.Days,
+                previous?.Days==current.Days,
+                unavailableReason??reason??"historical_data_unavailable",
+                new Dictionary<string,ReportMetricComparison>(StringComparer.Ordinal));
+        var metrics=new Dictionary<string,ReportMetricComparison>(StringComparer.Ordinal);
+        var equalDuration=previous.Days==current.Days;
+        foreach(var (name,currentValue) in currentMetrics)
+        {
+            if(!previousMetrics.TryGetValue(name,out var previousValue)) continue;
+            var change=currentValue-previousValue;
+            var currentDaily=decimal.Round(currentValue/current.Days,4,MidpointRounding.AwayFromZero);
+            var previousDaily=decimal.Round(previousValue/previous.Days,4,MidpointRounding.AwayFromZero);
+            var dailyChange=currentDaily-previousDaily;
+            metrics.Add(name,new(currentValue,previousValue,change,
+                !equalDuration || previousValue==0?null:decimal.Round(change*100m/Math.Abs(previousValue),2,MidpointRounding.AwayFromZero),
+                currentDaily,previousDaily,dailyChange,previousDaily==0?null:
+                    decimal.Round(dailyChange*100m/Math.Abs(previousDaily),2,MidpointRounding.AwayFromZero)));
+        }
+        if(metrics.Count==0)
+            return new(false,mode,current.From,current.To,previous.From,previous.To,current.Days,previous.Days,equalDuration,
+                "no_authorized_comparable_metrics",metrics);
+        return new(true,mode,current.From,current.To,previous.From,previous.To,current.Days,previous.Days,equalDuration,null,metrics);
+    }
+}
+
 public sealed record AnalyticsMember(Guid Id,DateOnly Registered,bool Active);
 public sealed record AnalyticsVisit(Guid Operation,Guid Member,DateOnly Day,bool ConfirmedEntry,int? LocalHour=null);
 public sealed record AttendanceHour(int Hour,int RecordedEntries,int UniqueMembers);

@@ -22,7 +22,7 @@ internal static partial class MemberApi
     {
         MapSavedReportPreferences(app);
         MapScheduledReportRuns(app);
-        app.MapGet("/api/v1/gym/reports", (Guid branch,DateOnly? from,DateOnly? to,string currency,bool? export,string? format,
+        app.MapGet("/api/v1/gym/reports", (Guid branch,DateOnly? from,DateOnly? to,string currency,bool? export,string? format,string? comparison,
             IdentityStore store,RequestIdentity user,TimeProvider clock,CancellationToken ct)=>
             Run<IResult>(store,user,clock,false,async(w,p,allowed)=>
             {
@@ -30,6 +30,9 @@ internal static partial class MemberApi
                     export==true && !p.Permissions.Contains("reports.export")) throw new AccessDenied();
                 if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper)) throw new InvalidInput();
                 if(format is not null && format is not ("csv" or "xlsx" or "pdf")) throw new InvalidInput();
+                comparison ??= "none";
+                if(comparison is not ("none" or "previous-equivalent" or "previous-month" or "previous-year"))
+                    throw new InvalidInput();
                 var zoneId=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
                 var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
                 var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),zone).DateTime);
@@ -37,6 +40,8 @@ internal static partial class MemberApi
                 var end=to??today;
                 if(start>end || end.DayNumber-start.DayNumber>=366) throw new InvalidInput();
                 var window=new AnalyticsRange(start,end);
+                var (previousWindow,comparisonReason)=ReportComparisonBuilder.Resolve(window,comparison);
+                var sourceStart=previousWindow is { } previous && previous.From<start?previous.From:start;
                 var hasMembers=p.Permissions.Contains("members.view");
                 var hasMemberships=p.Permissions.Contains("memberships.view");
                 var hasAttendance=p.Permissions.Contains("attendance.view");
@@ -54,7 +59,7 @@ internal static partial class MemberApi
                     termEvents.Where(x=>x.Action is "assign" or "renew").Select(x=>new AnalyticsMembershipChange(
                         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(x.At,zone).DateTime),x.Action,x.Member,x.Term?.Start))):null;
 
-                var activityRows=hasAttendance?await Activities(w).Where(x=>x.Branch==branch && x.Kind=="in" && x.Day>=start && x.Day<=end)
+                var activityRows=hasAttendance?await Activities(w).Where(x=>x.Branch==branch && x.Kind=="in" && x.Day>=sourceStart && x.Day<=end)
                     .ToArrayAsync(ct):[];
                 var operationIds=activityRows.Select(x=>x.Operation).ToArray();
                 var corrected=operationIds.Length==0?[]:await w.Db.Database.SqlQuery<Guid>($"""
@@ -118,7 +123,7 @@ internal static partial class MemberApi
                             snapshots.Add(new(row.Controller,row.Revision,row.Recorded,assignments,unresolved,packageAssignments));
                         }
                     }
-                    var slotVisits=activityFacts.Select(x=>
+                    var slotVisits=activityFacts.Where(x=>x.Day>=start).Select(x=>
                     {
                         var local=TimeZoneInfo.ConvertTime(x.At,zone).DateTime;
                         var member=x.Input.Member??Guid.Empty;
@@ -146,7 +151,7 @@ internal static partial class MemberApi
                 var ledgerRows=hasFinance?await w.Db.Database.SqlQuery<FeeRow>($"""
                     SELECT revision AS "Revision",data::text AS "Data" FROM public.member_finance
                     WHERE tenant={w.Scope} AND branch={branch} AND currency={currency}
-                      AND business_day>={start} AND business_day<={end} ORDER BY revision
+                      AND business_day>={sourceStart} AND business_day<={end} ORDER BY revision
                     """).ToArrayAsync(ct):[];
                 const int agingHistoryLimit=2000;
                 var agingRows=hasFinance?await w.Db.Database.SqlQuery<FeeRow>($"""
@@ -176,9 +181,79 @@ internal static partial class MemberApi
                             daily.OtherIncome,daily.OperatingExpenses);
                     }).ToArray():[];
                 var summary=AnalyticsBuilder.Build(window,members,visits,ledger,currency);
+                var comparisonMetrics=new Dictionary<string,decimal>(StringComparer.Ordinal);
+                IReadOnlyDictionary<string,decimal>? priorMetrics=null;
+                if(previousWindow is { } previousRange)
+                {
+                    var prior=new Dictionary<string,decimal>(StringComparer.Ordinal);
+                    if(hasMembers)
+                    {
+                        var priorSummary=AnalyticsBuilder.Build(previousRange,members,visits,[],currency);
+                        comparisonMetrics["members.newRegistrations"]=summary.NewMembers;
+                        prior["members.newRegistrations"]=priorSummary.NewMembers;
+                    }
+                    if(hasAttendance)
+                    {
+                        var priorSummary=AnalyticsBuilder.Build(previousRange,[],visits,[],currency);
+                        comparisonMetrics["attendance.recordedEligibleEntries"]=summary.ConfirmedEntries;
+                        prior["attendance.recordedEligibleEntries"]=priorSummary.ConfirmedEntries;
+                        comparisonMetrics["attendance.uniqueMembersWithObservations"]=summary.UniqueVisitors;
+                        prior["attendance.uniqueMembersWithObservations"]=priorSummary.UniqueVisitors;
+                    }
+                    if(hasMemberships && membershipReport is not null)
+                    {
+                        var priorMembership=MembershipAnalyticsBuilder.Build(previousRange,
+                            latestTerms.Select(x=>new AnalyticsMembership(x.Term!.Status(previousRange.To),x.Term.Plan.Code,
+                                x.Term.Start,x.Term.End,x.Term.Plan.Version,x.Member)),
+                            termEvents.Where(x=>x.Action is "assign" or "renew").Select(x=>new AnalyticsMembershipChange(
+                                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(x.At,zone).DateTime),x.Action,x.Member,x.Term?.Start)));
+                        comparisonMetrics["memberships.active"]=membershipReport.Active;
+                        prior["memberships.active"]=priorMembership.Active;
+                        comparisonMetrics["memberships.newAssignments"]=membershipReport.Assignments;
+                        prior["memberships.newAssignments"]=priorMembership.Assignments;
+                        comparisonMetrics["memberships.renewals"]=membershipReport.Renewals;
+                        prior["memberships.renewals"]=priorMembership.Renewals;
+                    }
+                    if(hasFinance)
+                    {
+                        var priorFinance=FinancialAnalyticsBuilder.Build(previousRange,financialEvents,currency);
+                        comparisonMetrics["finance.netCollections"]=financial!.NetCollections;
+                        prior["finance.netCollections"]=priorFinance.NetCollections;
+                        comparisonMetrics["finance.cashReceived"]=financial.CashReceived;
+                        prior["finance.cashReceived"]=priorFinance.CashReceived;
+                        comparisonMetrics["finance.invoicedCharges"]=financial.InvoicedCharges;
+                        prior["finance.invoicedCharges"]=priorFinance.InvoicedCharges;
+                        comparisonMetrics["finance.otherIncome"]=financial.OtherIncome;
+                        prior["finance.otherIncome"]=priorFinance.OtherIncome;
+                        comparisonMetrics["finance.operatingExpenses"]=financial.OperatingExpenses;
+                        prior["finance.operatingExpenses"]=priorFinance.OperatingExpenses;
+                        comparisonMetrics["finance.managementOperatingResult"]=financial.ManagementOperatingResult;
+                        prior["finance.managementOperatingResult"]=priorFinance.ManagementOperatingResult;
+                    }
+                    if(packagePerformanceAvailable)
+                    {
+                        var priorPackage=PackageInvoicePerformanceBuilder.Build(previousRange.To,agingRows.Select(x=>x.Decode()),
+                            historicalPeriods,currency);
+                        foreach(var package in packagePerformance)
+                        {
+                            comparisonMetrics[$"packages.{package.PackageVersion}.outstanding"]=package.Outstanding;
+                            prior[$"packages.{package.PackageVersion}.outstanding"]=priorPackage
+                                .FirstOrDefault(x=>x.PackageVersion==package.PackageVersion)?.Outstanding??0m;
+                        }
+                        foreach(var package in priorPackage.Where(x=>packagePerformance.All(y=>y.PackageVersion!=x.PackageVersion)))
+                        {
+                            comparisonMetrics[$"packages.{package.PackageVersion}.outstanding"]=0m;
+                            prior[$"packages.{package.PackageVersion}.outstanding"]=package.Outstanding;
+                        }
+                    }
+                    priorMetrics=prior;
+                }
+                var periodComparison=ReportComparisonBuilder.Build(window,comparison,previousWindow is null?null:comparisonMetrics,
+                    previousWindow is null?null:priorMetrics,comparisonReason);
                 var response=new
                 {
                     from=start,to=end,currency,
+                    comparison=periodComparison,
                     members=hasMembers?new {summary.Registered,summary.Active,summary.NewMembers}:null,
                     memberships=membershipReport,
                     attendance=hasAttendance?new {summary.ConfirmedEntries,summary.UniqueVisitors,
@@ -229,7 +304,7 @@ internal static partial class MemberApi
                     var bytes=ReportXlsxExporter.Create(gymName,branch,window,currency,summary,financial,membershipReport,attendanceTime,
                         TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc),slotAnalytics,paymentAnalytics,
                         !hasFinance || paymentAnalytics is not null,packagePerformance,packagePerformanceAvailable,
-                        forecast,forecastAvailable,branchName);
+                        forecast,forecastAvailable,branchName,periodComparison);
                     return Results.File(bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","business-report.xlsx");
                 }
                 var csv=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");
@@ -243,6 +318,17 @@ internal static partial class MemberApi
                         .Append(N(hasAttendance?day.UniqueMembers:null));
                     if(hasFinance) csv.Append(',').Append(M(day.Collections)).Append(',').Append(M(day.Income)).Append(',').Append(M(day.Expenses));
                     csv.Append("\r\n");
+                }
+                if(periodComparison.Available)
+                {
+                    csv.Append("\r\nComparison metric,Current,Previous,Absolute change,Percentage change,Daily average percentage change\r\n");
+                    foreach(var (name,metric) in periodComparison.Metrics.OrderBy(x=>x.Key,StringComparer.Ordinal))
+                        csv.Append('"').Append(name.Replace("\"","\"\"",StringComparison.Ordinal)).Append('"').Append(',')
+                            .Append(M(metric.Current)).Append(',').Append(M(metric.Previous)).Append(',')
+                            .Append(M(metric.AbsoluteChange)).Append(',')
+                            .Append(metric.PercentageChange is { } percent?percent.ToString("0.00",CultureInfo.InvariantCulture)+"%":"").Append(',')
+                            .Append(metric.DailyAveragePercentageChange is { } dailyPercent?dailyPercent.ToString("0.00",CultureInfo.InvariantCulture)+"%":"")
+                            .Append("\r\n");
                 }
                 return Results.File(Encoding.UTF8.GetBytes(csv.ToString()),"text/csv; charset=utf-8","business-report.csv");
             },ct,"reports"));

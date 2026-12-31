@@ -109,7 +109,11 @@ export function portalTests(path: PortalPath) {
           collections:1000,invoicedCharges:900,otherIncome:850,operatingExpenses:200,managementOperatingResult:1550},
         {branch:'branch-2',registered:8,active:6,newMembers:1,confirmedEntries:3,uniqueVisitMembers:2,
           collections:300,invoicedCharges:400,otherIncome:20,operatingExpenses:100,managementOperatingResult:320}]
-    }:{from:'2026-12-01',to:'2026-12-02',currency:'PKR',
+    }:{from:'2026-12-01',to:'2026-12-02',currency:'PKR',comparison:{available:true,mode:'previous-equivalent',
+      currentFrom:'2026-12-01',currentTo:'2026-12-02',previousFrom:'2026-11-29',previousTo:'2026-11-30',
+      currentDays:2,previousDays:2,equalDuration:true,reason:null,
+      metrics:{'finance.netCollections':{current:1000,previous:800,absoluteChange:200,percentageChange:25,
+        currentDailyAverage:500,previousDailyAverage:400,dailyAverageAbsoluteChange:100,dailyAveragePercentageChange:25}}},
       members:{registered:20,active:17,newMembers:2},attendance:{confirmedEntries:8,uniqueVisitors:6,peakHour:18,
         byHour:[{hour:18,recordedEntries:5,uniqueMembers:4}],byWeekday:[{isoDay:2,recordedEntries:8,uniqueMembers:6}],
         byWeekdayHour:[{isoDay:2,hour:18,recordedEntries:5,uniqueMembers:4}]},
@@ -142,6 +146,9 @@ export function portalTests(path: PortalPath) {
       branches={[{id:'branch',name:'Main'},{id:'branch-2',name:'Second'}]}
       permissions={['reports.view','reports.export','finance.reports','members.view','attendance.view']}/></QueryClientProvider>)
     await screen.findByText('Financial activity')
+    fireEvent.change(screen.getByLabelText('Report period comparison'),{target:{value:'previous-equivalent'}})
+    expect(await screen.findByRole('table',{name:'Metric changes for selected periods'})).toBeVisible()
+    expect(screen.getAllByText('25.00%')).toHaveLength(2)
     expect(screen.getByText('Invoice status and payment reconciliation')).toBeTruthy()
     expect(screen.getByText('Invoices with outstanding balance')).toBeTruthy()
     expect(screen.getByText('Historical package invoice performance')).toBeTruthy()
