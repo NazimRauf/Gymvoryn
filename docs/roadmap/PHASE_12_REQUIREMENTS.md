@@ -265,3 +265,18 @@ Update this table and corresponding status bullets at every subsequent local che
 - PDF scope remains the current single-branch daily business report and summary. Multi-branch PDF, saved-report comparisons, schedules, generated-report history and authorized re-download are not implemented.
 - Do not treat source wiring or frontend mocks as actual PDF endpoint/PostgreSQL verification.
 Checkpoint 88389a8 records the Gym Web PDF action and saved PDF selection; frontend unit/build/lint passed. No background schedule execution or persisted artifact history was added.
+### Prompt 61 continuation status
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| PDF summary, daily table, metadata, limits | Implemented | Updated source uses authorized report JSON; sample output structurally reopened by PDFsharp (3 pages, 87,899 bytes, title and font resource present). Desktop-reader visual check did not complete. |
+| PDF xUnit verification | Deferred | Focused VSTest matched assembly, data collector loopback handshake failed after 90 seconds; zero cases executed. |
+| Local font / Unicode | Partially implemented | Local Windows Arial resolution; no redistributed font. Unicode Café metadata present. Urdu shaping and visual glyph coverage not qualified. |
+| Schedule CRUD | Implemented in source | New version-checked, tenant/account/branch scoped soft-delete route; create/update/enable/disable already existed. No PostgreSQL execution. |
+| Schedule management UI | Implemented; Gym Web unit-verified | Frequency/time/timezone/day, save-enable, disable, delete, next planned time; clearly says execution/history unavailable. 33/33 frontend tests passed. |
+| Hosted scheduler and generated history | Unavailable | No due-job discovery/claim, executor, retries, protected artifact persistence, run history/download, expiry or retention. |
+| SuperAdmin operational analytics | Partially implemented | Prior tenant growth/subscription/MRR/ARR remains. Installation/device/licensing/sync/backup operational expansion was not added in this batch. |
+| Full solution build | Verified | Release build 0 warnings/errors with process-local package cache override. |
+| PostgreSQL/RLS and report API | Deferred | No approved isolated PostgreSQL run; preserve migration, forced-RLS, tenant/branch and authorization blockers. |
+
+Checkpoint follows source changes only after the staged diff is reviewed. Do not treat direct PDF harness output as xUnit or PostgreSQL evidence.

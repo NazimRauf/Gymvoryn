@@ -9,6 +9,7 @@ internal sealed record SavedReportCommand(string Name, string Type, Guid[] Branc
     DateOnly? From, DateOnly? To, string Comparison, string Currency, string Format,
     JsonElement Parameters, int Version = 0);
 internal sealed record SavedReportDelete(int Version);
+internal sealed record SavedReportScheduleDelete(int Version);
 internal sealed record SavedReportScheduleCommand(string Cadence, TimeOnly LocalTime, string TimeZone,
     int? Weekday, int? MonthDay, bool Enabled, int MaxAttempts = 3, int RetryMinutes = 5, int Version = 0);
 internal sealed record SavedReportScheduleRow(Guid Id, Guid ReportId, string Cadence, TimeOnly LocalTime,
@@ -280,6 +281,25 @@ internal static partial class MemberApi
                 if (changed != 1) throw new DbUpdateConcurrencyException();
                 w.Record("reports.schedule.update", id);
                 return Results.Ok(new { id, version = value.Version + 1, next });
+            }, ct, "reports"));
+
+        app.MapPost(root + "/{id:guid}/schedule/delete", (Guid id, SavedReportScheduleDelete input,
+            IdentityStore store, RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
+            Run<IResult>(store, user, clock, true, async (w, p, allowed) =>
+            {
+                if (!p.Permissions.Contains("reports.view") || id == Guid.Empty || input.Version < 1)
+                    throw new AccessDenied();
+                var changed = await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE public.report_schedules SET enabled=false,next_at=NULL,deleted_at=clock_timestamp(),
+                        last_status='cancelled',failure_reason=NULL,version=version+1,updated_at=clock_timestamp()
+                    WHERE tenant={w.Scope} AND report_id={id} AND account={p.UserId} AND version={input.Version}
+                        AND deleted_at IS NULL AND EXISTS(SELECT FROM public.report_preferences r
+                            WHERE r.tenant={w.Scope} AND r.id=report_id AND r.account={p.UserId}
+                                AND r.branch_ids <@ {allowed} AND r.deleted_at IS NULL)
+                    """, ct);
+                if (changed != 1) throw new DbUpdateConcurrencyException();
+                w.Record("reports.schedule.delete", id);
+                return Results.NoContent();
             }, ct, "reports"));
     }
 }

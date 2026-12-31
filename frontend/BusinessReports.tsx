@@ -1,4 +1,4 @@
-import {useState,type FormEvent} from 'react'
+import {useEffect,useState,type FormEvent} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import type {Session} from './client'
 import {formatAmount,type Locale} from './region'
@@ -43,6 +43,9 @@ type BranchComparison={branch:string;registered:number|null;active:number|null;n
   uniqueVisitMembers:number|null;collections:number|null;invoicedCharges:number|null;otherIncome:number|null;operatingExpenses:number|null;managementOperatingResult:number|null}
 type SavedReport={id:string;account:string;name:string;type:string;branches:string[];dateRange:string;from:string|null;to:string|null;
   comparison:string;currency:string;format:'csv'|'xlsx'|'pdf';parameters:string;version:number;created:string;updated:string}
+type ReportSchedule={id:string;reportId:string;cadence:'daily'|'weekly'|'monthly';localTime:string;timeZone:string;
+  weekday:number|null;monthDay:number|null;enabled:boolean;next:string|null;last:string|null;status:string;failure:string|null;
+  attempts:number;maxAttempts:number;retryMinutes:number;version:number}
 const date=(value:string)=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'))
 const amount=(value:number,currency:string,locale:Locale)=>formatAmount(value,locale,currency)
 const count=(value:number|null)=>value==null?'Unavailable':value.toLocaleString()
@@ -58,11 +61,27 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   const [savedRange,setSavedRange]=useState('last-30-days')
   const [savedComparison,setSavedComparison]=useState('none')
   const [savedFormat,setSavedFormat]=useState<'csv'|'xlsx'|'pdf'>('xlsx')
+  const [scheduleCadence,setScheduleCadence]=useState<'daily'|'weekly'|'monthly'>('weekly')
+  const [scheduleTime,setScheduleTime]=useState('09:00')
+  const [scheduleZone,setScheduleZone]=useState('Asia/Karachi')
+  const [scheduleWeekday,setScheduleWeekday]=useState(1)
+  const [scheduleMonthDay,setScheduleMonthDay]=useState(1)
   const canFinance=permissions.includes('finance.reports')
   const canExport=permissions.includes('reports.export')
   const saved=useQuery({queryKey:['saved-business-reports'],retry:false,
     enabled:!!branch && !session.local && permissions.includes('reports.view'),
     queryFn:({signal})=>session.organization<{total:number;items:SavedReport[]}>('gym/reports/saved',undefined,signal)})
+  const schedule=useQuery({queryKey:['saved-business-report-schedule',selectedSaved?.id],retry:false,
+    enabled:!!selectedSaved && !session.local,
+    queryFn:({signal})=>session.organization<{schedule:ReportSchedule|null}>(
+      `gym/reports/saved/${selectedSaved!.id}/schedule`,undefined,signal)})
+  useEffect(()=>{
+    const value=schedule.data?.schedule
+    if(!value) return
+    setScheduleCadence(value.cadence);setScheduleTime(value.localTime.slice(0,5));setScheduleZone(value.timeZone)
+    if(value.weekday) setScheduleWeekday(value.weekday)
+    if(value.monthDay) setScheduleMonthDay(value.monthDay)
+  },[schedule.data])
   const report=useQuery({queryKey:['business-report',branch,applied,canFinance],retry:false,
     enabled:!!branch && !session.local && permissions.includes('reports.view'),
     queryFn:({signal})=>session.organization<Report>(`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR${
@@ -156,6 +175,25 @@ export default function BusinessReports({session,branch,branches=[],permissions,
       notify(item.comparison==='none'?'Saved report generated.':'Report generated. Its saved comparison preference is not yet calculated by this report.')
     } catch {notify('Report execution denied or unavailable.')}
   }
+  async function saveSchedule(enabled:boolean) {
+    if(!selectedSaved) return
+    try {
+      const current=schedule.data?.schedule
+      await session.organization(`gym/reports/saved/${selectedSaved.id}/schedule`,{
+        cadence:scheduleCadence,localTime:scheduleTime,timeZone:scheduleZone,
+        weekday:scheduleCadence==='weekly'?scheduleWeekday:null,
+        monthDay:scheduleCadence==='monthly'?scheduleMonthDay:null,enabled,
+        maxAttempts:current?.maxAttempts??3,retryMinutes:current?.retryMinutes??5,version:current?.version??0})
+      await schedule.refetch();await saved.refetch();notify(enabled?'Schedule settings saved. Automatic execution is not configured.':'Schedule disabled.')
+    } catch {notify('Could not update this schedule. Access may have changed.')}
+  }
+  async function deleteSchedule() {
+    if(!selectedSaved||!schedule.data?.schedule) return
+    try {
+      await session.organization(`gym/reports/saved/${selectedSaved.id}/schedule/delete`,{version:schedule.data.schedule.version})
+      await schedule.refetch();notify('Schedule deleted.')
+    } catch {notify('Could not delete this schedule. Access may have changed.')}
+  }
   if(!branch || session.local)return <Card>Select an authorized cloud branch to view business reports.</Card>
   if(!data)return <Card><h2>Business reports</h2><p>{report.isError?'Report data is unavailable. Check access and try again.':'Loading branch report…'}</p></Card>
   return <section className="org">
@@ -221,6 +259,28 @@ export default function BusinessReports({session,branch,branches=[],permissions,
                   if(item.dateRange==='custom'&&item.from&&item.to){choose({from:item.from,to:item.to});setApplied({from:item.from,to:item.to})}}}>Edit</Button>
                 <Button type="button" onClick={()=>void removeSaved(item)}>Delete</Button>
               </div></td></tr>)}</tbody></table></div>:<p>No saved report preferences yet.</p>}
+      </section>}
+      {selectedSaved&&<section aria-labelledby="report-schedule-heading" className="saved-report-preferences">
+        <h3 id="report-schedule-heading">Schedule “{selectedSaved.name}”</h3>
+        <p>Schedule configuration is persisted. Automatic background execution and generated report history are not yet available; saving this configuration will not generate or deliver a report.</p>
+        {schedule.isError?<p role="status">Schedule settings are unavailable.</p>:schedule.isPending?<p role="status">Loading schedule settings…</p>:<>
+          {schedule.data?.schedule&&<p>Current state: {schedule.data.schedule.enabled?'Enabled':'Disabled'} · {schedule.data.schedule.status}
+            {schedule.data.schedule.next?` · Next planned: ${new Date(schedule.data.schedule.next).toLocaleString()}`:''}
+            {schedule.data.schedule.last?` · Last execution: ${new Date(schedule.data.schedule.last).toLocaleString()}`:''}</p>}
+          <form className="row" onSubmit={event=>{event.preventDefault();void saveSchedule(true)}}>
+            <label>Frequency<select aria-label="Report schedule frequency" value={scheduleCadence} onChange={event=>setScheduleCadence(event.target.value as 'daily'|'weekly'|'monthly')}>
+              <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+            <label>Execution time<input aria-label="Report schedule time" type="time" value={scheduleTime} onChange={event=>setScheduleTime(event.target.value)}/></label>
+            <label>Timezone<input aria-label="Report schedule timezone" maxLength={80} value={scheduleZone} onChange={event=>setScheduleZone(event.target.value)}/></label>
+            {scheduleCadence==='weekly'&&<label>Weekday<select aria-label="Report schedule weekday" value={scheduleWeekday} onChange={event=>setScheduleWeekday(Number(event.target.value))}>
+              <option value={1}>Monday</option><option value={2}>Tuesday</option><option value={3}>Wednesday</option><option value={4}>Thursday</option>
+              <option value={5}>Friday</option><option value={6}>Saturday</option><option value={7}>Sunday</option></select></label>}
+            {scheduleCadence==='monthly'&&<label>Day of month<input aria-label="Report schedule month day" type="number" min={1} max={31} value={scheduleMonthDay} onChange={event=>setScheduleMonthDay(Number(event.target.value))}/></label>}
+            <Button type="submit">Save and enable schedule</Button>
+            <Button type="button" disabled={!schedule.data?.schedule?.enabled} onClick={()=>void saveSchedule(false)}>Disable schedule</Button>
+            <Button type="button" disabled={!schedule.data?.schedule} onClick={()=>void deleteSchedule()}>Delete schedule</Button>
+          </form>
+        </>}
       </section>}
       <p role="status">{message}</p>
       <p>{date(data.from)} – {date(data.to)}. Figures use branch records for this inclusive business-date range.</p>

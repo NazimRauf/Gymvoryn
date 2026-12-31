@@ -192,6 +192,26 @@ export function portalTests(path: PortalPath) {
       currency:'PKR',format:'pdf',parameters:{},version:0})))
     expect(JSON.stringify(organization.mock.calls)).not.toContain('memberName')
   })
+  if (!platform) it('shows persisted schedule configuration without implying an execution has occurred',async()=>{
+    const report={id:'saved-1',account:'owner',name:'Month close',type:'business',branches:['branch'],dateRange:'last-month',
+      from:null,to:null,comparison:'none',currency:'PKR',format:'csv',parameters:'{}',version:1,created:'2026-12-01',updated:'2026-12-01'}
+    const organization=vi.fn(async (route:string,body?:unknown) => {
+      if(route==='gym/reports/saved')return {total:1,items:[report]}
+      if(route.startsWith('gym/reports?branch='))return {from:'2026-12-01',to:'2026-12-30',currency:'PKR',members:null,attendance:null,memberships:null,finance:null,daily:[]}
+      if(route.endsWith('/schedule'))return {schedule:null,automaticDelivery:false,execution:'not-configured'}
+      if(body)return {id:'schedule-1',version:1,next:'2027-01-04T04:00:00Z'}
+      return {}
+    })
+    render(<QueryClientProvider client={new QueryClient()}><BusinessReports
+      session={{organization} as unknown as Session} branch="branch" locale="en-PK" permissions={['reports.view']}/></QueryClientProvider>)
+    await screen.findByText('Month close')
+    fireEvent.click(screen.getByRole('button',{name:'Edit'}))
+    expect(await screen.findByText(/Automatic background execution and generated report history are not yet available/)).toBeVisible()
+    fireEvent.click(await screen.findByRole('button',{name:'Save and enable schedule'}))
+    await waitFor(()=>expect(organization).toHaveBeenCalledWith('gym/reports/saved/saved-1/schedule',expect.objectContaining({
+      cadence:'weekly',localTime:'09:00',timeZone:'Asia/Karachi',weekday:1,enabled:true,version:0})))
+    expect(await screen.findByRole('status')).toHaveTextContent('Automatic execution is not configured')
+  })
   if (!platform) it('withholds financial report metrics without finance.reports',async()=>{
     const organization=vi.fn(async ()=>({from:'2026-12-01',to:'2026-12-01',currency:'PKR',
       members:null,attendance:null,

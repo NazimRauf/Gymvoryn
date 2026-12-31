@@ -162,3 +162,10 @@ Normal external PowerShell rerun commands are recorded in `CURRENT_TASK.md`: reb
 - Backend PDF checkpoint fef6d48 is locally committed. Full solution Release build passed 0 warnings/errors. Focused backend xUnit still did not execute due testhost/data-collector connection timeout.
 - Scheduled execution/history and UI, actual PDF test execution/file review, PostgreSQL migration and RLS, full package advisory/revocation checks and the remainder of the Phase 12 checklist remain open.
 Local checkpoint 88389a8 adds Gym Web direct PDF export and saved PDF preference. React tests/builds/lint passed as recorded above. Backend PDF xUnit remains pending external execution.
+## Prompt 61 — current source continuation
+
+Implemented and compiled: broader PDF first-page summaries (membership, attendance provenance, slot evidence and receivable amounts); authorized schedule soft-delete with optimistic concurrency; accessible Gym Web schedule configuration lifecycle. UI does not claim a configured schedule has executed.
+
+Verified in this source run: Gym Web 33/33, SuperAdmin 19/19, both application production builds, both app ESLint checks, full solution Release build 0 warnings/errors. A synthetic PDF was generated and reopened with PDFsharp (3 pages, 87,899 bytes, correct Gym Café title, embedded font resource). This was a direct harness check. Desktop PDF reader visual inspection did not complete. Backend xUnit focused attempt: one test assembly matched, then VSTest failed connecting to its data collector after 90 seconds, exit 1, 0 cases executed. Do not claim backend xUnit success. PostgreSQL remains unverified/deferred.
+
+Still unavailable: hosted schedule execution, atomic claim, retries/restart recovery, persisted encrypted generated output/history, authorized run downloads and retention. No SuperAdmin operational metric expansion in this batch. Preserve NuGet product audit and certificate revocation checks, Urdu shaping, PostgreSQL/RLS, prior device/backup/recovery/security blockers and all Phase 13 requirements.

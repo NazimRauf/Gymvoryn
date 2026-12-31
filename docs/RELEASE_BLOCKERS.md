@@ -111,3 +111,11 @@ Hikvision is planning and fixture only. Require exact firmware contracts, licens
 - NuGet package signature verification returned exit 0 for the four reviewed package files, but NU3018/NU3028 reported revocation status unknown because revocation endpoints were unreachable in the sandbox. Preserve revocation-status and complete product-wide NuGet advisory review as open checks.
 - Report Center supports direct PDF download and PDF saved-format selection, but scheduled PDF execution/history and re-download are unavailable. Authenticated browser tests and actual PDF xUnit execution remain outstanding.
 Local Phase 12 checkpoints: fef6d48 PDF backend and 88389a8 PDF UI. Neither removes PostgreSQL, scheduled worker, generated history, PDF xUnit, package revocation or product advisory blockers.
+### Prompt 61 reporting blockers retained
+
+- Hosted scheduled-report worker, atomic claims, execution-time permission/entitlement revalidation, bounded retries and restart recovery are not implemented.
+- Protected persisted generated-report artifacts, integrity metadata, bounded retention, authorized history/download routes and duplicate-execution protection are not implemented.
+- Schedule configuration UI and API are not evidence of execution. External email/SMS/WhatsApp delivery remains unavailable.
+- PDF direct export is implemented and a synthetic direct-harness sample reopened through PDFsharp. Backend PDF xUnit did not execute; desktop reader inspection, API authorization/branch masking, final visual layout and Urdu shaping remain unverified. Full product transitive advisory scan and certificate revocation status are unresolved.
+- SuperAdmin installation/device quota, license-expiry trend, synchronization health and backup readiness aggregates remain incomplete or unavailable.
+- Preserve PostgreSQL migration/RLS/report-query qualification and all existing backup, recovery, hardware, offline-access, financial, device synchronization, Phase 13 theme/branding/animation, installer and secure-update blockers.

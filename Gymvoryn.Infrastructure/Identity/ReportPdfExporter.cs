@@ -62,7 +62,7 @@ internal static class ReportPdfExporter
                 new XPoint(left, 147));
 
             if (pageIndex == 0) DrawSummary(graphics, report, currency, left, 172, width, regular, bold);
-            var tableTop = pageIndex == 0 ? 245 : 172;
+            var tableTop = pageIndex == 0 ? 300 : 172;
             DrawTableHeader(graphics, left, tableTop, width, bold, headerFill);
             var first = pageIndex * RowsPerPage;
             var last = Math.Min(rows.Count, first + RowsPerPage);
@@ -144,7 +144,40 @@ internal static class ReportPdfExporter
                    $"Eligible entry observations: {ReadText(attendance, "confirmedEntries") ?? "Unavailable"}  |  " +
                    $"Unique visiting members: {ReadText(attendance, "uniqueVisitors") ?? "Unavailable"}";
         g.DrawString(Clip(info, 180), regular, XBrushes.Black, new XPoint(x, y + 62));
+
+        var memberships = report.TryGetProperty("memberships", out var membership) && membership.ValueKind == JsonValueKind.Object
+            ? membership : default;
+        var membershipInfo = "Memberships: " +
+            $"active {ReadText(memberships, "active") ?? "Unavailable"}, frozen {ReadText(memberships, "frozen") ?? "Unavailable"}, " +
+            $"suspended {ReadText(memberships, "suspended") ?? "Unavailable"}, expired {ReadText(memberships, "expired") ?? "Unavailable"}, " +
+            $"expiring in 30 days {ReadText(memberships, "expiringWithin30Days") ?? "Unavailable"}, " +
+            $"30-day retention {ReadText(memberships, "retentionRateWithin30Days") ?? "Unavailable"}%";
+        g.DrawString(Clip(membershipInfo, 180), regular, XBrushes.Black, new XPoint(x, y + 82));
+
+        var timeSlots = report.TryGetProperty("timeSlots", out var slots) && slots.ValueKind == JsonValueKind.Object ? slots : default;
+        var slotCount = timeSlots.ValueKind == JsonValueKind.Object && timeSlots.TryGetProperty("slots", out var slotRows) && slotRows.ValueKind == JsonValueKind.Array
+            ? slotRows.GetArrayLength() : 0;
+        var attendanceInfo = $"Attendance provenance: recorded eligible observations; peak local hour " +
+            $"{ReadText(attendance, "peakHour") ?? "Unavailable"}:00; logical slots with data {slotCount}";
+        g.DrawString(Clip(attendanceInfo, 180), regular, XBrushes.Black, new XPoint(x, y + 98));
+
+        var receivables = finance.ValueKind == JsonValueKind.Object && finance.TryGetProperty("receivables", out var aging) &&
+            aging.ValueKind == JsonValueKind.Object ? aging : default;
+        var current = AgingTotal(receivables, "current");
+        var late = AgingTotal(receivables, "days1To30") + AgingTotal(receivables, "days31To60") +
+                   AgingTotal(receivables, "days61To90") + AgingTotal(receivables, "over90");
+        var agingAvailable = receivables.ValueKind == JsonValueKind.Object && receivables.TryGetProperty("available", out var available) &&
+            available.ValueKind == JsonValueKind.True;
+        var receivableInfo = agingAvailable
+            ? $"Receivables: current {currency} {current.ToString("N2", CultureInfo.InvariantCulture)}; " +
+              $"past due {currency} {late.ToString("N2", CultureInfo.InvariantCulture)}"
+            : "Receivable aging: Unavailable";
+        g.DrawString(Clip(receivableInfo, 180), regular, XBrushes.Black, new XPoint(x, y + 114));
     }
+
+    private static decimal AgingTotal(JsonElement aging, string bucket) =>
+        aging.ValueKind == JsonValueKind.Object && aging.TryGetProperty(bucket, out var item) &&
+        item.ValueKind == JsonValueKind.Object ? ReadDecimal(item, "outstanding") ?? 0 : 0;
 
     private static void DrawTableHeader(XGraphics g, double x, double y, double width, XFont font, XBrush fill)
     {

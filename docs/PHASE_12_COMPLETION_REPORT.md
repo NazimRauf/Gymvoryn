@@ -239,3 +239,12 @@ Package follow-up: NuGet signature verification returned exit 0 for all four exa
 
 Gym Web's shared Business Reports screen now offers PDF download and allows PDF as a saved export preference. It calls the protected blob route and sanitizes saved export filenames. Gym Web passed 32/32, SuperAdmin 19/19, both React builds passed and both app ESLint checks passed after this source change. These results do not verify authenticated PDF endpoint behavior or database-backed saved preferences. Scheduled report UI, background execution, generated artifact history and downloads remain unimplemented.
 Local checkpoints: fef6d48 (backend PDF export/migration/source tests) and 88389a8 (Gym Web PDF action/saved format). Backend xUnit remains unexecuted for PDF; UI runs passed.
+## Prompt 61 source verification update
+
+Current source adds PDF summary figures for membership states, expiry/retention, attendance observation provenance, logical slot count and receivable aging. A temporary synthetic harness generated and reopened a three-page 87,899-byte PDF with a Gym Café metadata title and embedded font resource. Foxit viewer inspection did not complete. The sample is not an authenticated API export. No xUnit PDF case ran.
+
+The saved-report schedule UI can create/update, enable/disable and soft-delete schedule configuration with server version checks. The backend deletion path is tenant/account/branch scoped and emits audit history. The UI explicitly states that automatic execution and generated history are unavailable. No scheduler, run persistence, output encryption or download path was implemented in this batch.
+
+Fresh verification: solution Release build 0 warnings/errors, Gym Web 33/33 tests, SuperAdmin 19/19 tests, both production builds and both app ESLint checks. Focused backend VSTest failed before execution at the data-collector loopback handshake after 90 seconds (exit 1, zero executed cases). No new backend xUnit result. PostgreSQL remains unexecuted. NuGet certificate revocation and full product advisory status remain open.
+
+Phase 12 remains incomplete; commercial readiness is not claimed.
