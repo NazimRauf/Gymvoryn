@@ -42,7 +42,7 @@ type BranchChoice={id:string;name:string}
 type BranchComparison={branch:string;registered:number|null;active:number|null;newMembers:number|null;confirmedEntries:number|null;
   uniqueVisitMembers:number|null;collections:number|null;invoicedCharges:number|null;otherIncome:number|null;operatingExpenses:number|null;managementOperatingResult:number|null}
 type SavedReport={id:string;account:string;name:string;type:string;branches:string[];dateRange:string;from:string|null;to:string|null;
-  comparison:string;currency:string;format:'csv'|'xlsx';parameters:string;version:number;created:string;updated:string}
+  comparison:string;currency:string;format:'csv'|'xlsx'|'pdf';parameters:string;version:number;created:string;updated:string}
 const date=(value:string)=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'))
 const amount=(value:number,currency:string,locale:Locale)=>formatAmount(value,locale,currency)
 const count=(value:number|null)=>value==null?'Unavailable':value.toLocaleString()
@@ -57,7 +57,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   const [selectedSaved,setSelectedSaved]=useState<SavedReport>()
   const [savedRange,setSavedRange]=useState('last-30-days')
   const [savedComparison,setSavedComparison]=useState('none')
-  const [savedFormat,setSavedFormat]=useState<'csv'|'xlsx'>('xlsx')
+  const [savedFormat,setSavedFormat]=useState<'csv'|'xlsx'|'pdf'>('xlsx')
   const canFinance=permissions.includes('finance.reports')
   const canExport=permissions.includes('reports.export')
   const saved=useQuery({queryKey:['saved-business-reports'],retry:false,
@@ -106,6 +106,17 @@ export default function BusinessReports({session,branch,branches=[],permissions,
       notify('Report XLSX downloaded.')
     } catch {notify('XLSX export denied or unavailable.')}
   }
+  async function exportPdf() {
+    try {
+      const query=`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR&export=true&format=pdf${
+        applied.from&&applied.to?`&from=${applied.from}&to=${applied.to}`:''}`
+      const blob=await session.organizationBlob(query)
+      const url=URL.createObjectURL(blob)
+      const link=document.createElement('a');link.href=url;link.download='business-report.pdf';link.click()
+      setTimeout(()=>URL.revokeObjectURL(url),1000)
+      notify('Report PDF downloaded.')
+    } catch {notify('PDF export denied or unavailable.')}
+  }
   async function savePreferences() {
     if(!savedName.trim()) {notify('Enter a name for this report.');return}
     try {
@@ -130,9 +141,11 @@ export default function BusinessReports({session,branch,branches=[],permissions,
     try {
       const result=await session.organization<{url:string;comparison:string;comparisonAvailable:boolean}>(
         `gym/reports/saved/${item.id}/execute`)
-      if(item.format==='xlsx') {
+      if(item.format==='xlsx'||item.format==='pdf') {
         const blob=await session.organizationBlob(result.url)
-        const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`${item.name}.xlsx`;link.click()
+        const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url
+        const safeName=item.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').slice(0,80)||'saved-report'
+        link.download=`${safeName}.${item.format}`;link.click()
         setTimeout(()=>URL.revokeObjectURL(url),1000)
       } else {
         const csv=await session.organization<string>(result.url)
@@ -174,7 +187,8 @@ export default function BusinessReports({session,branch,branches=[],permissions,
         <label>To<input aria-label="Report to" type="date" required value={range.to||data.to} onChange={e=>choose({...range,to:e.target.value})}/></label>
         <Button type="submit">Apply date range</Button>
         {canExport&&<><Button type="button" onClick={exportCsv}>Export CSV</Button>
-          <Button type="button" onClick={exportXlsx}>Export XLSX</Button></>}
+          <Button type="button" onClick={exportXlsx}>Export XLSX</Button>
+          <Button type="button" onClick={exportPdf}>Export PDF</Button></>}
       </form>
       {permissions.includes('reports.view')&&<section aria-labelledby="saved-report-heading" className="saved-report-preferences">
         <h3 id="saved-report-heading">Saved reports</h3>
@@ -190,8 +204,8 @@ export default function BusinessReports({session,branch,branches=[],permissions,
           <label>Comparison preference<select aria-label="Comparison preference" value={savedComparison} onChange={event=>setSavedComparison(event.target.value)}>
             <option value="none">No comparison</option><option value="previous-equivalent">Previous equivalent period</option>
             <option value="previous-month">Previous month</option><option value="previous-year">Previous year</option></select></label>
-          <label>Saved export format<select aria-label="Saved export format" value={savedFormat} onChange={event=>setSavedFormat(event.target.value as 'csv'|'xlsx')}>
-            <option value="csv">CSV</option><option value="xlsx">Excel workbook</option></select></label>
+          <label>Saved export format<select aria-label="Saved export format" value={savedFormat} onChange={event=>setSavedFormat(event.target.value as 'csv'|'xlsx'|'pdf')}>
+            <option value="csv">CSV</option><option value="xlsx">Excel workbook</option><option value="pdf">PDF report</option></select></label>
           <Button type="submit">{selectedSaved?'Update saved report':'Save current report'}</Button>
           {selectedSaved&&<Button type="button" onClick={()=>{setSelectedSaved(undefined);setSavedName('');setSavedComparison('none')}}>Cancel edit</Button>}
         </form>

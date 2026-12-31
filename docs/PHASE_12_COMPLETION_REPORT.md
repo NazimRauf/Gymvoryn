@@ -235,3 +235,6 @@ Verification on this source: full solution Release build succeeded with 0 warnin
 
 Remaining: scheduled report execution, protected generated-report storage/history and authorized downloads, schedule UI, other reporting/security gaps, operational SuperAdmin analytics, output inspection through normal test runner and PostgreSQL qualification. Do not claim Phase 12 complete or production ready.
 Package follow-up: NuGet signature verification returned exit 0 for all four exact reviewed package files; this sandbox also emitted NU3018/NU3028 because certificate revocation endpoints could not be reached, so revocation checking remains open. Product-wide NuGet vulnerability lookup failed with socket 10013.
+## Report Center PDF wiring
+
+Gym Web's shared Business Reports screen now offers PDF download and allows PDF as a saved export preference. It calls the protected blob route and sanitizes saved export filenames. Gym Web passed 32/32, SuperAdmin 19/19, both React builds passed and both app ESLint checks passed after this source change. These results do not verify authenticated PDF endpoint behavior or database-backed saved preferences. Scheduled report UI, background execution, generated artifact history and downloads remain unimplemented.

@@ -169,6 +169,7 @@ export function portalTests(path: PortalPath) {
     expect(screen.getByText(/Recorded entries are software observations/)).toBeVisible()
     expect(screen.getByRole('button',{name:'Export CSV'})).toBeVisible()
     expect(screen.getByRole('button',{name:'Export XLSX'})).toBeVisible()
+    expect(screen.getByRole('button',{name:'Export PDF'})).toBeVisible()
     expect(organization).toHaveBeenCalledWith(expect.stringContaining('gym/reports?branch=branch&currency=PKR'),undefined,expect.anything())
   })
   if (!platform) it('creates account-scoped saved report preferences without storing report data',async()=>{
@@ -184,10 +185,11 @@ export function portalTests(path: PortalPath) {
     fireEvent.change(screen.getByLabelText('Saved report name'),{target:{value:'Month close'}})
     fireEvent.change(screen.getByLabelText('Preferred date range'),{target:{value:'last-month'}})
     fireEvent.change(screen.getByLabelText('Comparison preference'),{target:{value:'previous-year'}})
+    fireEvent.change(screen.getByLabelText('Saved export format'),{target:{value:'pdf'}})
     fireEvent.click(screen.getByRole('button',{name:'Save current report'}))
     await waitFor(()=>expect(organization).toHaveBeenCalledWith('gym/reports/saved',expect.objectContaining({
       name:'Month close',type:'business',branches:['branch'],dateRange:'last-month',comparison:'previous-year',
-      currency:'PKR',format:'xlsx',parameters:{},version:0})))
+      currency:'PKR',format:'pdf',parameters:{},version:0})))
     expect(JSON.stringify(organization.mock.calls)).not.toContain('memberName')
   })
   if (!platform) it('withholds financial report metrics without finance.reports',async()=>{

@@ -155,3 +155,9 @@ Normal external PowerShell rerun commands are recorded in `CURRENT_TASK.md`: reb
 - Scheduled report execution and persisted protected file history remain unimplemented. PostgreSQL migration/RLS and all 42 database-backed tests remain deferred.
 - Next: verify focused PDF tests and actual output in normal Developer PowerShell, then implement worker/history with idempotent DB claiming and permission/entitlement revalidation.
 - NuGet signature verification was run against all four reviewed package files: exit 0 for each, with author/repository signatures present as expected. NU3018/NU3028 warned revocation status was unknown because revocation servers were unreachable in this sandbox. Do not interpret exit 0 as a completed revocation check. Product vulnerability lookup separately failed with socket 10013.
+## PDF UI checkpoint continuation
+
+- Gym Web Business Reports now provides a direct PDF download and a PDF saved-format option; existing backend authorization gates the endpoint. Saved PDF execution uses the authorized blob API and sanitized download name.
+- Current frontend verification: Gym Web 32/32, SuperAdmin 19/19; both production builds and both app ESLint checks passed.
+- Backend PDF checkpoint fef6d48 is locally committed. Full solution Release build passed 0 warnings/errors. Focused backend xUnit still did not execute due testhost/data-collector connection timeout.
+- Scheduled execution/history and UI, actual PDF test execution/file review, PostgreSQL migration and RLS, full package advisory/revocation checks and the remainder of the Phase 12 checklist remain open.

@@ -259,3 +259,8 @@ Update this table and corresponding status bullets at every subsequent local che
 - PDF tests: implemented, not executed in this sandbox. Multipage, Unicode metadata, font resource, row/page cap and cancellation tests compile. Focused VSTest data-collector connection timed out after 60 seconds; zero tests executed. External 308/266/0/42 was pre-PDF.
 - Worker execution, generated report artifact history/download, Report Center PDF/schedule UI: deferred/unavailable. Schedule configuration only.
 - Preserve prior statuses for all other requirements. PostgreSQL, platform analytics gaps, worker, UI, cross-branch export, authenticated browser workflows and measured performance remain open.
+## Report Center PDF path update
+
+- Direct backend PDF export and Gym Web PDF download/saved format selection are implemented. Frontend tests, builds and ESLint pass at this source state. Backend PDF xUnit tests remain unexecuted.
+- PDF scope remains the current single-branch daily business report and summary. Multi-branch PDF, saved-report comparisons, schedules, generated-report history and authorized re-download are not implemented.
+- Do not treat source wiring or frontend mocks as actual PDF endpoint/PostgreSQL verification.
