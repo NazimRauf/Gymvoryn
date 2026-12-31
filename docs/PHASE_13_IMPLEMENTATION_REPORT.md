@@ -2,7 +2,7 @@
 
 **Status:** Partial implementation and partial verification. This is not a release-readiness claim.
 
-**Base commit:** `2527af48c626f2d19d64aa9f5ef9d5d2f18431d0` (`2527af4`), branch `main`. Source in this report is uncommitted pending the reviewed local checkpoint.
+**Source checkpoint:** ca79af38be4ffd557e48dbefc4dbca3e062e21a1 (ca79af3), branch main.
 
 ## Implemented source
 

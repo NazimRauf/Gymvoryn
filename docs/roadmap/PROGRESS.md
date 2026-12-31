@@ -2,7 +2,7 @@
 
 ## Current source checkpoint
 
-- Resume commit: 2527af4 on main. Prompt 69 is active; current implementation source is pending a local checkpoint.
+- Resume commit: ca79af3 on main. Prompt 69 source is checkpointed; Phase 13 is active.
 - Phase: 13 active by explicit owner authorization. Phase 12 database and inherited release qualification remain open.
 - Preserved unrelated workspace state: `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` modified; private handover/login files remain untracked and unread.
 
@@ -278,7 +278,7 @@ Prompt 68 checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` — `Close bran
 
 ## Prompt 69 — Phase 13 current source
 
-- Base: 2527af4. Source is pending its reviewed local checkpoint.
+- Source checkpoint: ca79af3. Prompt 69 appearance, animation and signed-manifest increment is committed.
 - Appearance: ten themes, classic modes, account > branch > tenant > system theme resolution, cloud tenant/branch/account endpoints, separate platform preference, authorized brand colors, built-in monogram/mountain/strength marks, account animation modes, live preview, and scoped non-secret cache source exist.
 - Animation: Disabled/Minimal/Smooth/Premium and reduced-motion override implemented. Login/menu/dialog/workspace transitions use current motion foundation. Full chart/counter/skeleton/business-confirmation coverage and real-browser low-spec/accessibility qualification remain.
 - Update: signed manifest validator source and test source exist; no current-source xUnit result, production trust anchor, installer integration or rollback.

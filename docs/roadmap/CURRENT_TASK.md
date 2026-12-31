@@ -1,6 +1,6 @@
 # Current task - Phase 13 appearance, UX, installer and update workstreams
 
-**Resume checkpoint:** 2527af48c626f2d19d64aa9f5ef9d5d2f18431d0 (2527af4), branch main; Prompt 69 explicitly authorizes Phase 13. Prompt 69 implementation source is pending a local checkpoint; see the current-source correction at the end of this file. Do not push. Preserve unrelated Gymvoryn.slnLaunch and docs/PHASE_10F_COMPLETION_REPORT.md changes and private untracked files; do not read or stage private files.
+**Resume checkpoint:** ca79af38be4ffd557e48dbefc4dbca3e062e21a1 (ca79af3), branch main; Phase 13 is active by Prompt 68/69. The Prompt 69 source and verification record are committed at ca79af3. Preserve unrelated and private files as stated below.
 
 ## Implemented in this source batch
 
@@ -75,7 +75,7 @@ Prompt 68 source checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` (`Close 
 
 ## Prompt 69 current-source continuation
 
-Base commit: 2527af48c626f2d19d64aa9f5ef9d5d2f18431d0. Phase 13 is active by explicit authorization. Current source adds cloud account/tenant/branch appearance preference APIs and migration, independent SuperAdmin appearance, three built-in gym logo marks, account animation modes, cache isolation/reset, shared motion policy, and a signed update manifest validator. No appearance migration was applied to a database.
+Implementation checkpoint: ca79af38be4ffd557e48dbefc4dbca3e062e21a1 (ca79af3). Phase 13 is active by explicit authorization. Current source adds cloud account/tenant/branch appearance preference APIs and migration, independent SuperAdmin appearance, three built-in gym logo marks, account animation modes, cache isolation/reset, shared motion policy, and a signed update manifest validator. No appearance migration was applied to a database.
 
 Verification on the current frontend source: Gym Web 39/39, SuperAdmin 24/24; both production builds and both app ESLint checks passed; shared frontend ESLint passed. Full solution Release build passed with 0 errors and 5 NU1900 advisory-service connectivity warnings. Current backend focused xUnit matched the test assembly but stalled before discovery/results; it was interrupted with exit 1 and 0 tests counted. Diagnostic: %TEMP%\gymvoryn-prompt69-current-source.diag.log.
 
