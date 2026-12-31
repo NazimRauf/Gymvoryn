@@ -76,3 +76,12 @@ Hikvision is planning and fixture only. Require exact firmware contracts, licens
 
 - Ten selectable premium themes, semantic tokens across all surfaces, tenant and branch branding, durable per-user preference precedence, offline preference synchronization, Appearance settings, and configurable accessible animation modes are not implemented or verified. The full checklist is in `roadmap/THEME_AND_ANIMATION_REQUIREMENTS.md`.
 - Preserve light/dark modes and SuperAdmin isolation. Do not remove this blocker based on documentation alone; close it only after source implementation and the listed tests pass, including real database verification for persisted preferences.
+
+### Prompt 59 additions — reporting
+
+- Saved report preferences and schedule configuration have source and cloud migration definitions, but the migration, forced RLS, cross-tenant/branch boundaries and API behavior have not been executed against PostgreSQL.
+- Automatic scheduled report execution is unavailable: no hosted scheduler, idempotent due-job claim, bounded retry processing, restart recovery, persisted artifact/run retrieval or UI schedule editor. The API explicitly reports `execution: not-configured`.
+- Genuine PDF export is unavailable. PDFsharp 6.2.4 was reviewed but not acquired. Its declared minimum PKCS dependency has published advisories; complete transitive review and a patched compatible dependency set are pending. No local font or generated PDF has been qualified; Urdu shaping is unverified.
+- Saved comparisons, arbitrary report parameters, multi-branch saved execution, scheduled output retrieval and external delivery providers remain unavailable. Current report exports are CSV/XLSX; endpoint authorization and query performance need PostgreSQL qualification.
+- Platform installation/device quota, license expiry, synchronization and backup readiness aggregates remain incomplete. Do not infer unavailable platform data.
+- Preserve all Phase 11 database/backup and prior hardware, device synchronization, standalone access, accounting, offline-authentication and financial-posting blockers. Preserve Phase 13 themes/branding/animations, Windows installer and secure updates as future scope.

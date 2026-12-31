@@ -49,3 +49,27 @@ If the normal-runner execution fails, retain its diagnostic log. Do not edit fir
 Source checkpoint `ff2690a` adds a 30-day exposure builder using actual future invoice due dates and stored membership package prices, excludes ambiguous active terms and labels renewal exposure as an assumption. Batch 12.15 adds tenant and SaaS platform trends. Continue with persisted saved/scheduled reports and broader device/license/sync/backup analytics. Genuine PDF remains blocked pending a commercially suitable, security-reviewed library and local Unicode font path. Branch, tenant-growth and billing queries still need real PostgreSQL/RLS verification.
 
 PostgreSQL remains deferred. Do not retry provisioning. `38ef1c7` is the latest source checkpoint. Next independent work is persisted saved/scheduled reports, broader device/license/sync/backup analytics, and revisiting PDF only with an acceptable library and font. Stage only reviewed paths; preserve unrelated launch/Phase 10F edits and all private untracked files. Never read private login files or push.
+
+## Phase 12 Prompt 59 continuation
+
+- Current source base before this increment: `9d8364e`. The saved report and schedule configuration source is uncommitted until an explicit reviewed local checkpoint is made.
+- Implemented source: account-owned saved report preferences with create/list/edit/delete/run-preflight; tenant-timezone date range resolution; daily, weekly, monthly schedule configuration validation; durable schema declarations with forced RLS; deterministic next occurrence planning and bounded retry metadata. Saved report parameter payloads are currently restricted to an empty object, comparison is stored but not calculated, and run supports only one branch.
+- Not implemented: automatic schedule worker, due-job claim/idempotency, retries, restart recovery, generated run persistence/retrieval, schedule UI, recipient delivery, PDF renderer, or expanded SuperAdmin device/license/sync/backup aggregates.
+- PDF review: exact `PDFsharp 6.2.4` package listing and source tag identify MIT/net10 support. NuGet access is blocked; its minimum Pkcs 8.0.1 dependency has published security advisories, so no dependency was added pending a patched compatible graph and full transitive audit. Noto Latin-Greek-Cyrillic does not establish Urdu script coverage/shaping. No PDF generated.
+- Current verification source: `Gymvoryn.slnx -c Release --no-restore` passed with 0 warnings/errors. Gym Web 32/32 and SuperAdmin 19/19 passed; both production builds and ESLint passed. Bounded backend VSTest matched the test DLL but failed connecting the data collector after 10 seconds; 0 test cases executed (exit 1). This turn has no new backend xUnit pass count.
+- PostgreSQL migration/RLS, actual saved report API authorization, actual scheduled execution, PDF, external notification, authenticated browser, NuGet advisory scan and inherited release qualification remain unverified/deferred.
+- Preserve unrelated dirty `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md`, plus private untracked files (unread). Do not push. Continue Phase 12 only; Phase 13 remains unstarted.
+
+## Latest checkpoint after Prompt 59 source work
+
+Current source checkpoint: `014adcb` (`Add saved report preferences and schedule configuration`) on `main`.
+
+The prior sentence describing these files as uncommitted is superseded: `014adcb` committed the saved-preference/schedule-configuration API, cloud migration, tests and Gym Web controls. Working changes remaining are documentation plus the pre-existing unrelated `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` edits. Private untracked handover/login files remain unread and untouched.
+
+Verification on this source:
+- Full solution Release build: 0 warnings, 0 errors.
+- Gym Web: 32/32 passed; production build and ESLint passed.
+- SuperAdmin: 19/19 passed; production build and ESLint passed.
+- Backend xUnit attempt: testhost/data collector connection timeout after 10 seconds, exit 1, 0 test cases executed. No new backend test pass is claimed.
+
+Saved report preferences persist report settings only and are reauthorized on account/branch/report access. Saved comparison and non-empty parameters are not implemented. Schedule configuration calculates next occurrences but no background execution worker, retry/restart workflow, generated artifact history or schedule UI is implemented. PDF is unavailable pending secure package acquisition and font qualification. PostgreSQL/RLS and all prior blockers remain open.

@@ -111,3 +111,20 @@ Resume from actual HEAD after recording the documentation hash for `aa1c413`. Th
 - The owner-reported external xUnit result remains 12/12 for `BusinessAnalyticsTests` at the earlier checkpoint only. New slot tests and XLSX changes have only direct-harness evidence; run them with the command in `CURRENT_TASK.md` from normal VS Developer PowerShell.
 - Full solution Release build after the source change: 0 warnings/errors. Frontend suites/builds/lint recorded for this source change: Gym Web 31/31 and SuperAdmin 18/18. PostgreSQL, RLS, cross-branch data qualification and report endpoint execution remain unverified.
 - Next substantial Phase 12 work: package-aware slot policy attribution; PDF exports; saved/scheduled reports; transparent forecasts; SuperAdmin platform analytics; tighter endpoint boundedness and remaining export/report security checks. Do not start Phase 13.
+
+### Prompt 59 source continuation
+
+- Added durable saved-report preference and schedule metadata tables in the cloud migration; account/tenant/branch foreign keys and forced RLS are present in source. Migration/database qualification is deferred.
+- Saved report operations are in `Gymvoryn.Infrastructure/Identity/SavedReportPreferences.cs`, mapped from `ReportsApi.cs`, and exposed in the Gym Web saved preferences section. They enforce account ownership and current branch permissions. This currently saves settings only, supports one-branch runs through existing CSV/XLSX endpoints, does not compute comparisons, and accepts only empty custom parameter objects.
+- Schedule configuration CRUD and next occurrence calculations exist, but execution is not implemented. No scheduler hosted service claims due work or writes a generated in-app artifact. The API returns `execution: not-configured`; automatic scheduled reports remain a release blocker.
+- The new saved report and schedule unit cases compile, but VSTest did not execute them: test file matched, data collector connection timed out after 10 seconds, exit 1, 0 test cases executed. Do not count these as passed.
+- Local Release solution build: 0 warnings/errors. Gym Web: 32/32 tests; production build and ESLint passed. SuperAdmin: 19/19 tests; production build and ESLint passed. NuGet and PDF output were not verified.
+- Next continuation: implement a durable cloud schedule worker with idempotent claims, restart recovery, authorization revalidation and run-history retrieval; add UI; obtain and audit a safe PDF dependency graph before generating/inspecting PDFs; extend operational SuperAdmin aggregates. Keep PostgreSQL/RLS and external provider qualification open.
+
+### Checkpoint 12.16 — saved-report preferences and schedule configuration
+
+- Source checkpoint `014adcb` (`Add saved report preferences and schedule configuration`). It contains six explicitly reviewed source/test/frontend files. No private or unrelated files were included.
+- Verified after source compilation: full solution Release build, 0 warnings/errors; Gym Web 32/32, production build and app ESLint passed; SuperAdmin 19/19, production build and app ESLint passed.
+- Backend VSTest was attempted with a 10-second connection bound and diagnostics. The test file matched, but VSTest could not connect to its data-collector process; exit 1, 0 cases executed. Do not claim xUnit success.
+- Cloud schema has not been migrated or database-verified. Schedule configuration exists but its hosted execution worker, durable run history/download, retries/restart recovery, UI, and provider delivery do not exist. PDF remains unavailable pending package acquisition/security audit and local font qualification.
+- Next task: build and test the durable scheduled-report worker with execution-time grant/entitlement revalidation and in-app run retrieval; implement genuine PDF only after dependency and font review; extend operational platform aggregates. Phase 12 remains active; do not start Phase 13.
