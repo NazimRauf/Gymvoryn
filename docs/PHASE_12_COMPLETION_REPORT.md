@@ -324,3 +324,7 @@ Report aggregate SQL, console/discovery and tenant-scoped identity boundaries, f
 The exact normal Developer PowerShell command for fresh backend xUnit execution is recorded in `docs/roadmap/CURRENT_TASK.md`. Phase 13 has not started.
 
 Local implementation checkpoint for this continuation: `7351ee8` (`Add platform operational analytics`). The completion status remains partial verification, not Phase 12 completion.
+
+Follow-up UI checkpoint `5155d1a` adds monthly bar visuals using local CSS and preserves exact accessible tables, avoiding a new chart dependency. After this change Gym Web passed 34/34, SuperAdmin 19/19, both production builds and all three lint scopes passed. Trend rows are selected-period event/registration counts; equivalent prior-period comparisons remain unimplemented. Backend and PostgreSQL verification status remains unchanged.
+
+A full solution Release build was also rerun after checkpoint `5155d1a`: 0 errors, 5 NU1900 NuGet advisory-service warnings. React builds after the local chart change completed without chunk-size warnings.

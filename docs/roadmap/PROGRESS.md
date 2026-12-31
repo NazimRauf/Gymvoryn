@@ -219,3 +219,5 @@ Latest source checkpoint `39d4c16`: full Release build 0 errors/5 NU1900 warning
 - Next continuation: review checklist entries still marked partial/unavailable; qualify worker role and operational endpoint only against approved isolated PostgreSQL; run exact current-source backend command in normal VS Developer PowerShell; preserve Phase 13 and inherited blockers. Do not start Phase 13.
 
 Checkpoint recorded: `7351ee8` is the verified implementation source checkpoint. The subsequent documentation-only checkpoint records its hash and this continuation state; it adds no new source behavior.
+
+Latest frontend source checkpoint: `5155d1a`. Added lightweight monthly bar visualizations to platform operations, preserving semantic exact-value tables as alternatives and avoiding a new chart dependency. Current Gym Web/SuperAdmin unit runs are 34/34 and 19/19, both production builds and app/shared lint pass. A full Release solution build after this checkpoint passed with 5 NU1900 warnings and 0 errors; no backend source changed in this UI checkpoint. Equivalent prior-period comparisons remain unimplemented.
