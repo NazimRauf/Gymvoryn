@@ -242,6 +242,33 @@ public sealed class BusinessAnalyticsTests
     }
 
     [Fact]
+    public void ForecastsOnlyThirtyDayRenewalExposureAndInvoicesWithActualDueDates()
+    {
+        var asOf=new DateOnly(2026,12,31);
+        var branch=Guid.NewGuid();
+        var plan=new Gymvoryn.Domain.Members.MembershipPlanVersion(branch,"BASIC",2,"Basic","terms","month",1,
+            125m,20m,"PKR",true,false,true,0,false,0,1440,7);
+        Gymvoryn.Domain.Members.MembershipPeriod Period(DateOnly end)=>new(Guid.NewGuid(),plan,
+            asOf.AddMonths(-1),end,20m,0m,[]);
+        var dueSoon=new Gymvoryn.Domain.Members.FeeCommand(Guid.NewGuid(),branch,Guid.NewGuid(),0,"invoice","PKR",50m,
+            Due:asOf.AddDays(7));
+        var dueLater=dueSoon with { Operation=Guid.NewGuid(),Due=asOf.AddDays(31),Member=Guid.NewGuid() };
+        Gymvoryn.Domain.Members.FinancialEvent Invoice(Gymvoryn.Domain.Members.FeeCommand command)=>new(
+            Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow,asOf,1,command,"invoice",[]);
+        var report=BusinessForecastBuilder.Build(asOf,
+            [(Guid.NewGuid(),Period(asOf.AddDays(7))),(Guid.NewGuid(),Period(asOf.AddDays(30))),
+             (Guid.NewGuid(),Period(asOf.AddDays(31)))],
+            [Invoice(dueSoon),Invoice(dueLater)],"PKR");
+
+        Assert.Equal(asOf.AddDays(30),report.Through);
+        Assert.Equal(2,report.EligibleRenewals);
+        Assert.Equal(250m,report.PotentialRenewalAtStoredPlanPrice);
+        Assert.Equal(1,report.ScheduledInvoices);
+        Assert.Equal(50m,report.ScheduledInvoiceBalance);
+        Assert.Equal(0,report.AmbiguousMemberships);
+    }
+
+    [Fact]
     public void SeparatesInvoiceBasisCollectionsIncomeExpensesAndExternalCashMovement()
     {
         var range=new AnalyticsRange(new(2026,12,1),new(2026,12,31));
@@ -321,8 +348,9 @@ public sealed class BusinessAnalyticsTests
         var payments=new PaymentAnalytics(new(1,12.5m,12.5m,0,0),new(0,0,0,0,0),new(0,0,0,0,0),
             new(0,0,0,0,0),new(0,0,0,0,0),1,0,0,0,0,12.5m,0,0,0);
         var packagePerformance=new[]{new PackageInvoicePerformance("BASIC@v1",1,100m,80m,0m,20m)};
+        var forecast=new BusinessForecast(new(2026,12,2),new(2027,1,1),2,250m,1,50m,0);
         var bytes=Gymvoryn.Infrastructure.Identity.ReportXlsxExporter.Create("=1+1",Guid.NewGuid(),range,"PKR",
-            summary,finance,null,attendance,DateTimeOffset.UnixEpoch,slots,payments,true,packagePerformance);
+            summary,finance,null,attendance,DateTimeOffset.UnixEpoch,slots,payments,true,packagePerformance,true,forecast);
 
         Assert.StartsWith("PK",System.Text.Encoding.ASCII.GetString(bytes,0,2));
         using var workbook=new ClosedXML.Excel.XLWorkbook(new MemoryStream(bytes));
@@ -333,6 +361,7 @@ public sealed class BusinessAnalyticsTests
         Assert.Contains("Time-slot usage",workbook.Worksheets.Select(x=>x.Name));
         Assert.Contains("Invoices and payments",workbook.Worksheets.Select(x=>x.Name));
         Assert.Contains("Package invoice performance",workbook.Worksheets.Select(x=>x.Name));
+        Assert.Contains("30-day exposure",workbook.Worksheets.Select(x=>x.Name));
         var gymName=workbook.Worksheet("Summary").Cell(2,2);
         Assert.Equal("=1+1",gymName.GetString());
         Assert.Equal(ClosedXML.Excel.XLDataType.Text,gymName.DataType);
@@ -345,6 +374,7 @@ public sealed class BusinessAnalyticsTests
         Assert.Equal("Morning",workbook.Worksheet("Time-slot usage").Cell(6,2).GetString());
         Assert.Equal(ClosedXML.Excel.XLDataType.Number,workbook.Worksheet("Invoices and payments").Cell(2,3).DataType);
         Assert.Equal(ClosedXML.Excel.XLDataType.Number,workbook.Worksheet("Package invoice performance").Cell(2,4).DataType);
+        Assert.Equal(250m,workbook.Worksheet("30-day exposure").Cell(4,2).GetValue<decimal>());
         using var unavailable=new ClosedXML.Excel.XLWorkbook(new MemoryStream(
             Gymvoryn.Infrastructure.Identity.ReportXlsxExporter.Create("Gym",Guid.NewGuid(),range,"PKR",
                 summary,null,null,null,DateTimeOffset.UnixEpoch,slots,null,false)));

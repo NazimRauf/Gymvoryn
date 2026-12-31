@@ -26,6 +26,8 @@ type Report={from:string;to:string;currency:string;
     paymentsAvailable:boolean;
     packagePerformance:{packageVersion:string;invoiceCount:number;invoiced:number;allocatedPayments:number;credits:number;outstanding:number}[];
     packagePerformanceAvailable:boolean;
+    forecastAvailable:boolean;forecast:{asOf:string;through:string;eligibleRenewals:number;potentialRenewalAtStoredPlanPrice:number;
+      scheduledInvoices:number;scheduledInvoiceBalance:number;ambiguousMemberships:number}|null;
     receivables:{available:boolean;current:AgingBucket|null;days1To30:AgingBucket|null;days31To60:AgingBucket|null;
       days61To90:AgingBucket|null;over90:AgingBucket|null;missingDueDate:AgingBucket|null}}|null;
   daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
@@ -240,6 +242,14 @@ export default function BusinessReports({session,branch,branches=[],permissions,
           <td>{amount(row.credits,data.currency,locale)}</td><td>{amount(row.outstanding,data.currency,locale)}</td></tr>)}</tbody>
       </table><p>Historical invoice versions use the stored membership period reference. Allocated payments are ledger allocations, not package price or package profit.</p></div>
         :<p role="status">Historical package invoice comparison is unavailable without membership permission and complete bounded finance history.</p>}
+      <h4>30-day business exposure</h4>
+      {data.finance.forecastAvailable&&data.finance.forecast?<><div className="org-stats">
+        <div>Eligible renewable memberships<strong>{data.finance.forecast.eligibleRenewals.toLocaleString()}</strong></div>
+        <div>Potential renewal at stored package price<strong>{amount(data.finance.forecast.potentialRenewalAtStoredPlanPrice,data.currency,locale)}</strong></div>
+        <div>Invoices due in next 30 days<strong>{data.finance.forecast.scheduledInvoices.toLocaleString()}</strong></div>
+        <div>Outstanding balance due in next 30 days<strong>{amount(data.finance.forecast.scheduledInvoiceBalance,data.currency,locale)}</strong></div>
+      </div><p>Renewal exposure assumes each eligible member renews once at the stored package version price; it excludes joining fees and is not guaranteed revenue. Scheduled invoice balance uses actual due dates and current ledger allocations. {data.finance.forecast.ambiguousMemberships.toLocaleString()} members with ambiguous active terms were excluded.</p></>
+        :<p role="status">Forecast indicators are unavailable because membership and complete bounded finance history are required.</p>}
     </Card>}
     {data.memberships&&<Card><h3>Membership activity</h3>
       <div className="org-stats">

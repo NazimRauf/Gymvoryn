@@ -9,7 +9,8 @@ internal static class ReportXlsxExporter
         BusinessAnalytics summary,FinancialAnalytics? finance,MembershipAnalytics? memberships,
         AttendanceTimeAnalytics? attendance,DateTimeOffset generatedAt,ReportSlotAnalytics? timeSlots=null,
         PaymentAnalytics? payments=null,bool paymentAnalyticsAvailable=true,
-        IReadOnlyList<PackageInvoicePerformance>? packagePerformance=null,bool packagePerformanceAvailable=true)
+        IReadOnlyList<PackageInvoicePerformance>? packagePerformance=null,bool packagePerformanceAvailable=true,
+        BusinessForecast? forecast=null,bool forecastAvailable=true)
     {
         using var workbook=new XLWorkbook();
         var overview=workbook.Worksheets.Add("Summary");
@@ -154,6 +155,31 @@ internal static class ReportXlsxExporter
         else if(!packagePerformanceAvailable)
         {
             var sheet=workbook.Worksheets.Add("Package invoice performance");
+            sheet.Cell(1,1).Value="Available"; sheet.Cell(1,2).Value=false;
+            sheet.Cell(2,1).Value="Reason"; sheet.Cell(2,2).Value="membership_or_finance_permission_or_history_unavailable";
+        }
+
+        if(forecastAvailable && forecast is not null)
+        {
+            var sheet=workbook.Worksheets.Add("30-day exposure");
+            sheet.Cell(1,1).Value="As of"; sheet.Cell(1,2).Value=forecast.AsOf.ToDateTime(TimeOnly.MinValue);
+            sheet.Cell(2,1).Value="Through"; sheet.Cell(2,2).Value=forecast.Through.ToDateTime(TimeOnly.MinValue);
+            sheet.Cell(3,1).Value="Eligible renewable memberships"; sheet.Cell(3,2).Value=forecast.EligibleRenewals;
+            sheet.Cell(4,1).Value="Potential renewal at stored package price"; sheet.Cell(4,2).Value=forecast.PotentialRenewalAtStoredPlanPrice;
+            sheet.Cell(5,1).Value="Invoices due"; sheet.Cell(5,2).Value=forecast.ScheduledInvoices;
+            sheet.Cell(6,1).Value="Outstanding invoice balance due"; sheet.Cell(6,2).Value=forecast.ScheduledInvoiceBalance;
+            sheet.Cell(7,1).Value="Ambiguous active memberships excluded"; sheet.Cell(7,2).Value=forecast.AmbiguousMemberships;
+            sheet.Cell(8,1).Value="Renewal assumption";
+            sheet.Cell(8,2).Value="Each eligible member renews once at stored package version price; not guaranteed revenue.";
+            sheet.Cell(9,1).Value="Invoice basis";
+            sheet.Cell(9,2).Value="Actual due dates and current ledger allocations.";
+            sheet.Cell(1,2).Style.DateFormat.Format="yyyy-mm-dd"; sheet.Cell(2,2).Style.DateFormat.Format="yyyy-mm-dd";
+            sheet.Cell(4,2).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
+            sheet.Cell(6,2).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
+        }
+        else if(!forecastAvailable)
+        {
+            var sheet=workbook.Worksheets.Add("30-day exposure");
             sheet.Cell(1,1).Value="Available"; sheet.Cell(1,2).Value=false;
             sheet.Cell(2,1).Value="Reason"; sheet.Cell(2,2).Value="membership_or_finance_permission_or_history_unavailable";
         }

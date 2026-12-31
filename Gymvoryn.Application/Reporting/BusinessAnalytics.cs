@@ -40,6 +40,9 @@ public sealed record PaymentAnalytics(InvoiceStatusMetric Paid,InvoiceStatusMetr
     decimal VerifiedPaymentAmount,decimal PendingPaymentAmount,decimal RefundAmount,decimal AdvanceBalance);
 public sealed record PackageInvoicePerformance(string PackageVersion,int InvoiceCount,decimal Invoiced,
     decimal AllocatedPayments,decimal Credits,decimal Outstanding);
+public sealed record BusinessForecast(DateOnly AsOf,DateOnly Through,int EligibleRenewals,
+    decimal PotentialRenewalAtStoredPlanPrice,int ScheduledInvoices,decimal ScheduledInvoiceBalance,
+    int AmbiguousMemberships);
 public sealed record AnalyticsDay(DateOnly Day,int NewMembers,int ConfirmedEntries,int UniqueMembers,
     decimal Collections,decimal Income,decimal Expenses);
 public sealed record BusinessAnalytics(int Registered,int Active,int NewMembers,int ConfirmedEntries,
@@ -289,5 +292,33 @@ public static class PackageInvoicePerformanceBuilder
         return balances.Select(g=>new PackageInvoicePerformance(g.Key,g.Count(),
             g.Sum(x=>x.Document.Command.Amount),g.Sum(x=>x.Paid),g.Sum(x=>x.Credited),g.Sum(x=>x.Outstanding)))
             .OrderBy(x=>x.PackageVersion,StringComparer.Ordinal).ToArray();
+    }
+}
+
+/// <summary>Produces transparent 30-day exposure indicators from actual terms and invoice due dates.</summary>
+public static class BusinessForecastBuilder
+{
+    public static BusinessForecast Build(DateOnly asOf,IEnumerable<(Guid Member,Gymvoryn.Domain.Members.MembershipPeriod Period)> periods,
+        IEnumerable<Gymvoryn.Domain.Members.FinancialEvent> source,string currency)
+    {
+        if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper))
+            throw new ArgumentException("Currency must be an uppercase ISO code.",nameof(currency));
+        var through=asOf.AddDays(30);
+        var current=periods.Where(x=>x.Member!=Guid.Empty && x.Period.Status(asOf)=="Active")
+            .GroupBy(x=>x.Member).ToArray();
+        bool InRenewalWindow(Gymvoryn.Domain.Members.MembershipPeriod period)=>
+            period.Plan.Renewable && period.End>asOf && period.End<=through;
+        var unambiguous=current.Where(x=>x.Count()==1).Select(x=>x.Single().Period)
+            .Where(InRenewalWindow).ToArray();
+        var ambiguous=current.Count(x=>x.Count()>1 && x.Any(term=>InRenewalWindow(term.Period)));
+        var events=source.Where(x=>x.Command.Member!=Guid.Empty && x.Command.Currency==currency && x.Day<=asOf).ToArray();
+        if(events.Any(x=>x.Command.Operation==Guid.Empty) || events.Select(x=>(x.Tenant,x.Command.Branch,x.Command.Member,x.Command.Operation)).Distinct().Count()!=events.Length)
+            throw new InvalidDataException("Duplicate or invalid forecast source identity.");
+        var ledgers=events.GroupBy(x=>(x.Tenant,x.Command.Branch,x.Command.Member))
+            .Select(g=>new Gymvoryn.Domain.Members.MemberLedger(g)).ToArray();
+        var scheduled=ledgers.SelectMany(x=>x.Invoices(asOf))
+            .Where(x=>x.Outstanding>0 && x.Document.Command.Due is { } due && due>asOf && due<=through).ToArray();
+        return new(asOf,through,unambiguous.Length,unambiguous.Sum(x=>x.Plan.Price),scheduled.Length,
+            scheduled.Sum(x=>x.Outstanding),ambiguous);
     }
 }

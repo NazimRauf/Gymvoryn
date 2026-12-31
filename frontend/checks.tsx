@@ -129,6 +129,8 @@ export function portalTests(path: PortalPath) {
           verifiedPaymentAmount:440,pendingPaymentAmount:25,refundAmount:0,advanceBalance:10},
         packagePerformanceAvailable:true,packagePerformance:[{packageVersion:'BASIC@v1',invoiceCount:4,
           invoiced:400,allocatedPayments:360,credits:0,outstanding:40}],
+        forecastAvailable:true,forecast:{asOf:'2026-12-31',through:'2027-01-30',eligibleRenewals:2,
+          potentialRenewalAtStoredPlanPrice:250,scheduledInvoices:3,scheduledInvoiceBalance:180,ambiguousMemberships:0},
         receivables:{available:true,current:{invoiceCount:1,outstanding:100},days1To30:{invoiceCount:1,outstanding:50},
           days31To60:{invoiceCount:0,outstanding:0},days61To90:{invoiceCount:0,outstanding:0},
           over90:{invoiceCount:0,outstanding:0},missingDueDate:{invoiceCount:0,outstanding:0}}},daily:[{day:'2026-12-01',newMembers:2,
@@ -141,6 +143,8 @@ export function portalTests(path: PortalPath) {
     expect(screen.getByText('Invoice status and payment reconciliation')).toBeTruthy()
     expect(screen.getByText('Invoices with outstanding balance')).toBeTruthy()
     expect(screen.getByText('Historical package invoice performance')).toBeTruthy()
+    expect(screen.getByText('30-day business exposure')).toBeTruthy()
+    expect(screen.getByText('Renewal exposure assumes each eligible member renews once at the stored package version price; it excludes joining fees and is not guaranteed revenue. Scheduled invoice balance uses actual due dates and current ledger allocations. 0 members with ambiguous active terms were excluded.')).toBeTruthy()
     expect(screen.getAllByText('BASIC@v1')).toHaveLength(2)
     fireEvent.click(screen.getByLabelText('Second'))
     expect(await screen.findByRole('table',{name:/Branch business comparison/})).toBeVisible()
