@@ -2,7 +2,7 @@
 
 ## Current source checkpoint
 
-- Resume source checkpoint 12.11: `53db68c` on `main`. Documentation follow-up remains in the working tree; preserve unrelated and private files.
+- Resume source checkpoint 12.14: `ff2690a` on `main`; preserve unrelated and private files.
 - Phase: 12 active; partial implementation and partial verification.
 - Preserved unrelated workspace state: `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` modified; private handover/login files remain untracked and unread.
 
@@ -21,10 +21,13 @@
 | `11c2a93` (12.9) | Account movement, complete-window 30-day retention, weekday/hour heatmap and genuine XLSX | Full solution Release build 0/0; five direct test bodies passed (not xUnit); Gym Web 31/31 and SuperAdmin 18/18; app builds/lint passed; VSTest remains blocked. |
 | `aa1c413` (12.10) | Recorded payment-method collection/refund breakdown in API, XLSX and Report Center | Backend/full solution Release builds 0/0; new test body direct-invoked; Gym Web 31/31 after mock update, SuperAdmin 18/18; app builds/lint passed. VSTest 0 executed due host connection. |
 | `53db68c` (12.11) | Authorized multi-branch comparison, policy-history slot attribution, attendance heatmap JSON/XLSX and branch comparison UI | Full solution Release build 0 warnings/errors. Gym Web 31/31 and SuperAdmin 18/18, production builds and app lint passed. Three slot methods and updated XLSX method passed by direct harness only; newer xUnit tests need normal Developer PowerShell. PostgreSQL/RLS remains unverified. |
+| `063d49a` (12.12) | Package-aware slots and invoice/payment status reporting | Full solution build 0 warnings/errors; 300 discovered, 258 passed, 42 skipped, 0 failed from a full rebuilt suite after the 12.12 source. Gym Web 31/31 and build/lint passed. PostgreSQL skips remain unqualified. |
+| `f915e07` (12.13) | Historical package invoice performance and non-renewal cohort | Full solution Release 0 warnings/errors; backend xUnit 301 discovered, 259 passed, 42 skipped, 0 failed; Gym Web 31/31; SuperAdmin 18/18. PostgreSQL skips remain unqualified. |
+| `ff2690a` (12.14) | Transparent 30-day renewal and receivable exposure | Focused xUnit 1/1; backend 302 discovered, 260 passed, 42 PostgreSQL-dependent skipped, 0 failed; full solution Release 0/0; Gym Web 31/31; SuperAdmin 18/18; both React builds/ESLint passed. |
 
 ## Owner verification recovery
 
-- The owner ran `BusinessAnalyticsTests` in normal Visual Studio 2026 Developer PowerShell: 12 discovered, 12 passed, 0 failed, 0 skipped, 3.0667 seconds, xUnit adapter 3.1.4, .NET 10.0.16. Record this as externally executed xUnit verification of that test class at the then-current source. It does not cover new slot tests or later XLSX assertions.
+- The owner now reports the full backend suite: 295 discovered, 253 passed, 42 skipped, 0 failed, 3.3490 seconds, using `--no-build`. Combined owner-reported passing total is 302 (253 backend + 31 Gym Web + 18 SuperAdmin). Do not add the earlier focused 12 again. The local DLL was written after `53db68c`, contains `ReportSlotAnalyticsTests`, and had SHA-256 `45A812EE7D38DCC666D204EBDF2A4E829061D1312B8F0FABBB6AA6F48FDB1687`; no external hash/path was supplied, so exact match is consistent, not proven. This run predates current source edits.
 - A new Codex-sandbox run of the reporting test namespace still exits 1 after matching the test DLL and executes 0 cases. Existing diagnostics identify `SocketException (10013)` on VSTest loopback before discovery. The external result establishes that the old block was environment-specific for BusinessAnalyticsTests.
 
 ## 12.11 source increment, checkpointed at `53db68c`
@@ -33,9 +36,32 @@
 - Added direct-member logical slot attribution using `TimeSlot.Open` and policy revision as of each entry observation. Each observation counts once (shortest open interval, then slot ID). Package/inherited/restrict/legacy-window ambiguity and policy history above 5,000 rows return unavailable. This is a desired-policy correlation, not physical verification.
 - Attendance heatmap cells now appear in report JSON and XLSX. XLSX adds Attendance heatmap and Time-slot usage sheets with explicit unavailable status.
 - Backend solution Release build passed 0 warnings/errors. Gym Web 31/31, build/lint passed; SuperAdmin 18/18, build/lint passed. Three slot cases and the updated XLSX test body passed via direct harness only. The sandbox xUnit run did not discover/execute cases. New DB endpoint has not been exercised against PostgreSQL.
-- Preserve 12.10 external xUnit evidence separately from the new direct-harness results.
+- Preserve external suite evidence by its assembly/source revision; direct-harness execution does not count as xUnit.
+
+## Active source increment 12.12 (not yet checkpointed)
+
+- Added exact package/version access-group matching to slot analytics using the effective membership term at each visit and report end. Ambiguous override modes, missing membership evidence, malformed policy data, and door-scoped rules without door observations report unavailable rather than guessed results.
+- Added `PaymentAnalyticsBuilder` over existing `MemberLedger`: paid, partially paid, outstanding, overdue and credited invoice totals; payment status counts/amounts, refunds and unapplied advance balance. API uses the same 2,000-event history cap as aging. Report Center and XLSX include these measures.
+- Full solution Release build passed 0 warnings/errors. Gym Web reran 31/31, build and lint passed. Six focused methods passed through direct harness, including package/version matching, invoice/payment reconciliation and workbook validation. This is not xUnit.
+- Owner xUnit result 295 discovered / 253 passed / 42 skipped / 0 failed predates this code. PostgreSQL/RLS, endpoint execution and authorized database totals remain unverified.
+
+## Source increment 12.13 (`f915e07`)
+
+- Historical package invoice performance groups invoice balances by the stored membership period plan code/version. It reports invoice count, invoiced, allocated payments, credits and outstanding balances. Unmapped invoice periods stay in an unattributed group.
+- Membership reporting now exposes distinct eligible members who did not renew within the complete 30-day observation period. UI text explicitly distinguishes this from confirmed churn.
+- XLSX and Report Center include those values. Full solution Release build passed with 0 warnings/errors. Rebuilt backend xUnit suite: 301 discovered, 259 passed, 42 skipped, 0 failed. Gym Web 31/31 and SuperAdmin 18/18.
+
+## Source increment 12.14 (`ff2690a`)
+
+- Added transparent 30-day business exposure values: renewal candidates are unambiguous active renewable terms expiring within the horizon, potential amount uses stored package-version price and excludes joining fees, and invoice exposure uses actual due dates and current ledger allocations. Ambiguous terms are counted and excluded.
+- Report Center and genuine XLSX include the forecast values and explanatory assumptions. No expected collection is labeled guaranteed.
+- Focused forecast xUnit passed 1/1. Full backend xUnit after final Release build: 302 discovered, 260 passed, 42 PostgreSQL-dependent skipped, 0 failed. Full solution Release build: 0 warnings/errors. Gym Web 31/31 and SuperAdmin 18/18; both production builds and ESLint passed.
+- Next: genuine PDF, saved/scheduled reports, broader platform/device analytics, PostgreSQL/RLS and report performance/security qualification. No production forecast qualification is claimed.
+- PostgreSQL/RLS and API authorization remain unverified. PDF and saved/scheduled report persistence remain open; historical collection trends and wider SuperAdmin/device analytics remain open.
 
 ## Current continuation state
+
+The block below is historical checkpoint context. Current resume point is `ff2690a` with 12.14 verified and recorded above. Remaining implementation is not just verification: the next substantive slices are genuine PDF export, persisted saved/scheduled reports, and wider platform/device analytics. PostgreSQL, RLS, report API, export authorization, historical financial query behavior, and performance are unqualified.
 
 - Package-version active membership aggregation and accessible display are checkpointed at `f052264`. The test compiles; testhost connection failure prevents execution.
 - Receivable aging service/API/UI and regression test are checkpointed at `7f102b3`. Aging uses actual due dates and verified ledger allocations, is limited to 2,000 history events, and returns unavailable when the source exceeds the cap. Backend xUnit remains unverified.

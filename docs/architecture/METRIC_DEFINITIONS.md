@@ -19,3 +19,7 @@ Undefined ratios, aging buckets, renewal/retention denominators and slot attribu
 # 30-day membership retention
 
 The current rate uses the latest eligible expired membership term per member whose term-end date is within the selected report period and at least 30 days before the report end. The numerator is distinct eligible members with a renewal term starting on the expiry date or within the following 30 days. The denominator is distinct cohort members with the complete observation window. If no member qualifies, the rate is unavailable (`null`), not zero. This is a renewal-retention measure only; expiration is not classified as churn.
+
+## 30-day business exposure
+
+Potential renewal exposure sums one stored package-version price per unambiguous active renewable membership ending in the next 30 days. Joining fees are excluded. This assumes renewal and is not guaranteed revenue. Members with multiple active terms are excluded and counted separately. Scheduled invoice exposure sums current outstanding balances whose actual due date falls in the same horizon, using ledger allocations as of the report date; it does not predict collection.
