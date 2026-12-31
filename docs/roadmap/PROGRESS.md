@@ -177,3 +177,12 @@ Still unavailable: hosted schedule execution, atomic claim, retries/restart reco
 - Current backend focused test attempt matched one assembly, then the VSTest blame data collector loopback connection timed out after 90 seconds (exit 1, zero tests executed). This is not an application test failure or pass. Fresh backend xUnit execution is required in normal Visual Studio Developer PowerShell.
 - The PDF synthetic sample structural check is a direct harness result only. Desktop reader viewing remains unverified. The hosted report scheduler and protected report history/download are still unavailable.
 Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tree changes shown at session handoff are only preserved unrelated `Gymvoryn.slnLaunch`, `docs/PHASE_10F_COMPLETION_REPORT.md`, and private untracked files. Resume Phase 12 with scheduler worker/history and SuperAdmin operational analytics; do not start Phase 13.
+## 2026-12-31 — Prompt 62 scheduled execution increment
+
+- Implemented and compiled cloud hosted worker source, atomic due schedule claims with row locks, unique run creation, lease-based interrupted recovery, bounded retry policy, schedule version checks, missed-occurrence coalescing, active account/tenant/branch/permission/entitlement revalidation, encrypted database artifacts, integrity metadata, expiry cleanup, authorized paginated run history and download verification.
+- Gym Web now presents persisted run states and a download action; it distinguishes schedule setup from actual job history. It reports external delivery unavailable.
+- Added retry policy and missed schedule test coverage source; updated cloud migration inventory/security assertions. No xUnit case executed due VSTest collector loopback wait.
+- Verified: Infra/test project build succeeded; solution Release build succeeded (0 errors, 5 NU1900 advisory-source warnings); Gym Web 33/33 and SuperAdmin 19/19; both app production builds and ESLint passed.
+- Deferred: PostgreSQL migration, forced RLS, atomic claim concurrency, worker restart and artifact/download database tests; the sandbox backend xUnit command matched DLL but executed 0 cases. Data Protection key-ring persistence, a dedicated worker role and cancellable rendering remain deployment/security gates. See CURRENT_TASK and RELEASE_BLOCKERS.
+
+Checkpoint `b4ef208` is committed. It includes hosted worker, report-run migration/API/UI, retry tests and verification notes. No backend xUnit or PostgreSQL run is claimed. Existing unrelated/private files remain outside.

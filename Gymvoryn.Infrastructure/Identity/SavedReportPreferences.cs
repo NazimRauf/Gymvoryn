@@ -242,14 +242,14 @@ internal static partial class MemberApi
                         AND deleted_at IS NULL AND EXISTS(SELECT FROM public.report_preferences r
                             WHERE r.tenant={w.Scope} AND r.id=report_id AND r.account={p.UserId} AND r.branch_ids <@ {allowed})
                     """).SingleOrDefaultAsync(ct);
-                return new { schedule = row, automaticDelivery = false, execution = "not-configured" };
+                return new { schedule = row, automaticDelivery = false, execution = "hosted-worker", externalDelivery = "unavailable" };
             }, ct, "reports"));
 
         app.MapPost(root + "/{id:guid}/schedule", (Guid id, SavedReportScheduleCommand input,
             IdentityStore store, RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
             Run<IResult>(store, user, clock, true, async (w, p, allowed) =>
             {
-                if (!p.Permissions.Contains("reports.view") || id == Guid.Empty) throw new AccessDenied();
+                if (!p.Permissions.Contains("reports.view") || !p.Permissions.Contains("reports.export") || id == Guid.Empty) throw new AccessDenied();
                 var value = SavedReportScheduleRules.Validate(input);
                 var report = await w.Db.Database.SqlQuery<Guid>($"""
                     SELECT id AS "Value" FROM public.report_preferences WHERE tenant={w.Scope} AND id={id}
@@ -287,7 +287,7 @@ internal static partial class MemberApi
             IdentityStore store, RequestIdentity user, TimeProvider clock, CancellationToken ct) =>
             Run<IResult>(store, user, clock, true, async (w, p, allowed) =>
             {
-                if (!p.Permissions.Contains("reports.view") || id == Guid.Empty || input.Version < 1)
+                if (!p.Permissions.Contains("reports.view") || !p.Permissions.Contains("reports.export") || id == Guid.Empty || input.Version < 1)
                     throw new AccessDenied();
                 var changed = await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
                     UPDATE public.report_schedules SET enabled=false,next_at=NULL,deleted_at=clock_timestamp(),

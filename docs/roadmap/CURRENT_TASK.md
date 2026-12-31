@@ -165,3 +165,30 @@ Local UI checkpoint 88389a8 (Add PDF downloads to business reports) follows back
 - Current backend focused test attempt matched one assembly, then the VSTest blame data collector loopback connection timed out after 90 seconds (exit 1, zero tests executed). This is not an application test failure or pass. Fresh backend xUnit execution is required in normal Visual Studio Developer PowerShell.
 - The PDF synthetic sample structural check is a direct harness result only. Desktop reader viewing remains unverified. The hosted report scheduler and protected report history/download are still unavailable.
 Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tree changes shown at session handoff are only preserved unrelated `Gymvoryn.slnLaunch`, `docs/PHASE_10F_COMPLETION_REPORT.md`, and private untracked files. Resume Phase 12 with scheduler worker/history and SuperAdmin operational analytics; do not start Phase 13.
+## Prompt 62 continuation — scheduled report worker (2026-12-31)
+
+**Source work is present in the working tree after `b1b50a4`; it is not yet a commit.** The cloud host now registers `ScheduledReportWorker`. It discovers tenant IDs through the existing platform connection, then claims and processes each job through tenant-scoped `IdentityStore.Run` and the existing forced-RLS `gym_cloud` role. The claim transaction selects due schedules with `FOR UPDATE SKIP LOCKED`, creates a unique run keyed by (tenant, schedule, due_at), and advances the schedule atomically. Missed occurrences are coalesced into one catch-up run. Runs use a five-minute lease, two-minute execution deadline, retry backoff capped at 60 minutes, and configured attempts capped at five. Expired leases transition to retry; expired/disabled/revised schedules are not retried.
+
+Execution rechecks active tenant, account state/lock, current role/custom grants, branch grants, report view/export permission, reports feature policy and commercial entitlement. Finance fields are generated only for accounts with `finance.reports`. CSV/XLSX/PDF bytes are generated through existing report builders with source caps, protected using ASP.NET Data Protection, SHA-256 hashed, and atomically stored in the tenant database row with a 30-day expiry. History is owner/branch paginated; financial rows are masked without finance permission; downloads recheck owner, branch, report/export and finance permissions, expiry, protected payload and integrity. No public URL or filesystem path is returned. Gym Web shows persisted schedule status, run history and authorized download actions. External delivery remains unavailable.
+
+Cloud migration `20270107010003_CloudScheduledReportExecution` adds execution leases, retry state, artifact metadata/protected bytes and parameter snapshot. `PersistenceTests` now checks the 17-migration cloud inventory and report-run grants. Migration/RLS tests have not run against PostgreSQL. A pure retry policy regression was added but xUnit did not execute it in this sandbox.
+
+Verification on this source: Infrastructure and test project compilation passed. Full solution Release build passed with 0 errors and 5 NU1900 warnings because vulnerability metadata at api.nuget.org could not be loaded in the sandbox. Gym Web Vitest 33/33; Web production build and ESLint passed. SuperAdmin Vitest 19/19; production build and ESLint passed. Backend focused VSTest matched `Gymvoryn.Tests.dll` but executed 0 cases: diagnostic shows data collector process 10740 listening on 127.0.0.1:49433 and VSTest waiting for the collector’s 90-second connection; the owned run was interrupted. Do not count it as passed. Fresh external Developer PowerShell command is in this section below.
+
+Known gaps: the worker currently uses the shared `gym_cloud` role rather than a separately provisioned least-privilege worker role. Data Protection key-ring persistence/shared-host configuration is not established here. Generated XLSX/PDF generation is synchronous after bounded source reads, so cancellation during rendering is not guaranteed. Real cloud operation, PostgreSQL migration/RLS/locking, concurrent workers, lease recovery, persistence, download authorization and artifact retention remain unverified. PDF desktop-reader crash evidence is unresolved: prior harness evidence identified a `TypeLoadException` from a bad reflection target; a later direct harness reopened a synthetic PDF, but no matching Windows Application log entry was found and the owner's `PdfCheck.exe` exception cannot be conclusively tied to that harness.
+
+Focused external test command (normal Visual Studio Developer PowerShell, from repository root):
+
+```powershell
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --filter FullyQualifiedName~SavedReportPreferenceTests --diag "$env:TEMP\Gymvoryn-prompt62-focused-external.diag.log"
+$testExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES
+"Focused xUnit exit: $testExit"
+```
+
+### Exact continuation
+
+Next: in normal Developer PowerShell execute the focused test command above, then inspect the rebuilt assembly/test output. If it passes, record exact discovered/executed/passed/skipped results and make the reviewed local checkpoint. Next independently implement SuperAdmin utilization/license/sync/backup aggregates only where platform data exists. Then run the full backend/frontend/security checks and update blockers. No PostgreSQL provisioning; Phase 13 remains unopened.
+
+Checkpoint correction: `b4ef208` is now committed on main. The preceding Prompt 62 wording saying source was uncommitted is superseded. Exact continuation is external focused xUnit run, then remaining SuperAdmin operational aggregates and Phase 12 verification. Existing launch, Phase 10F, and private files remain untouched/outside the commit.

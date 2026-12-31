@@ -46,6 +46,9 @@ type SavedReport={id:string;account:string;name:string;type:string;branches:stri
 type ReportSchedule={id:string;reportId:string;cadence:'daily'|'weekly'|'monthly';localTime:string;timeZone:string;
   weekday:number|null;monthDay:number|null;enabled:boolean;next:string|null;last:string|null;status:string;failure:string|null;
   attempts:number;maxAttempts:number;retryMinutes:number;version:number}
+type ReportRun={id:string;schedule:string;report:string;branch:string;dueAt:string;state:string;from:string;to:string;
+  currency:string;format:'csv'|'xlsx'|'pdf';failure:string|null;attempts:number;createdAt:string;generatedAt:string|null;
+  fileSize:number|null;expiresAt:string|null;containsFinancialData:boolean}
 const date=(value:string)=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'))
 const amount=(value:number,currency:string,locale:Locale)=>formatAmount(value,locale,currency)
 const count=(value:number|null)=>value==null?'Unavailable':value.toLocaleString()
@@ -75,6 +78,10 @@ export default function BusinessReports({session,branch,branches=[],permissions,
     enabled:!!selectedSaved && !session.local,
     queryFn:({signal})=>session.organization<{schedule:ReportSchedule|null}>(
       `gym/reports/saved/${selectedSaved!.id}/schedule`,undefined,signal)})
+  const runs=useQuery({queryKey:['saved-business-report-runs',selectedSaved?.id],retry:false,
+    enabled:!!selectedSaved && !session.local && permissions.includes('reports.view'),
+    queryFn:({signal})=>session.organization<{total:number;items:ReportRun[]}>(
+      `gym/reports/saved/${selectedSaved!.id}/runs`,undefined,signal)})
   useEffect(()=>{
     const value=schedule.data?.schedule
     if(!value) return
@@ -184,15 +191,22 @@ export default function BusinessReports({session,branch,branches=[],permissions,
         weekday:scheduleCadence==='weekly'?scheduleWeekday:null,
         monthDay:scheduleCadence==='monthly'?scheduleMonthDay:null,enabled,
         maxAttempts:current?.maxAttempts??3,retryMinutes:current?.retryMinutes??5,version:current?.version??0})
-      await schedule.refetch();await saved.refetch();notify(enabled?'Schedule settings saved. Automatic execution is not configured.':'Schedule disabled.')
+      await schedule.refetch();await runs.refetch();await saved.refetch();notify(enabled?'Schedule saved. Hosted execution is enabled.':'Schedule disabled.')
     } catch {notify('Could not update this schedule. Access may have changed.')}
   }
   async function deleteSchedule() {
     if(!selectedSaved||!schedule.data?.schedule) return
     try {
       await session.organization(`gym/reports/saved/${selectedSaved.id}/schedule/delete`,{version:schedule.data.schedule.version})
-      await schedule.refetch();notify('Schedule deleted.')
+      await schedule.refetch();await runs.refetch();notify('Schedule deleted.')
     } catch {notify('Could not delete this schedule. Access may have changed.')}
+  }
+  async function downloadRun(item:ReportRun) {
+    try {
+      const blob=await session.organizationBlob(`gym/reports/saved/runs/${item.id}/download`)
+      const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url
+      link.download=`scheduled-report-${item.id}.${item.format}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+    } catch {notify('Report download denied, expired, or unavailable.')}
   }
   if(!branch || session.local)return <Card>Select an authorized cloud branch to view business reports.</Card>
   if(!data)return <Card><h2>Business reports</h2><p>{report.isError?'Report data is unavailable. Check access and try again.':'Loading branch report…'}</p></Card>
@@ -262,7 +276,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
       </section>}
       {selectedSaved&&<section aria-labelledby="report-schedule-heading" className="saved-report-preferences">
         <h3 id="report-schedule-heading">Schedule “{selectedSaved.name}”</h3>
-        <p>Schedule configuration is persisted. Automatic background execution and generated report history are not yet available; saving this configuration will not generate or deliver a report.</p>
+        <p>Schedule settings control hosted report generation. External email, SMS, and WhatsApp delivery are unavailable.</p>
         {schedule.isError?<p role="status">Schedule settings are unavailable.</p>:schedule.isPending?<p role="status">Loading schedule settings…</p>:<>
           {schedule.data?.schedule&&<p>Current state: {schedule.data.schedule.enabled?'Enabled':'Disabled'} · {schedule.data.schedule.status}
             {schedule.data.schedule.next?` · Next planned: ${new Date(schedule.data.schedule.next).toLocaleString()}`:''}
@@ -276,10 +290,20 @@ export default function BusinessReports({session,branch,branches=[],permissions,
               <option value={1}>Monday</option><option value={2}>Tuesday</option><option value={3}>Wednesday</option><option value={4}>Thursday</option>
               <option value={5}>Friday</option><option value={6}>Saturday</option><option value={7}>Sunday</option></select></label>}
             {scheduleCadence==='monthly'&&<label>Day of month<input aria-label="Report schedule month day" type="number" min={1} max={31} value={scheduleMonthDay} onChange={event=>setScheduleMonthDay(Number(event.target.value))}/></label>}
-            <Button type="submit">Save and enable schedule</Button>
-            <Button type="button" disabled={!schedule.data?.schedule?.enabled} onClick={()=>void saveSchedule(false)}>Disable schedule</Button>
-            <Button type="button" disabled={!schedule.data?.schedule} onClick={()=>void deleteSchedule()}>Delete schedule</Button>
+            <Button type="submit" disabled={!canExport}>Save and enable schedule</Button>
+            <Button type="button" disabled={!canExport||!schedule.data?.schedule?.enabled} onClick={()=>void saveSchedule(false)}>Disable schedule</Button>
+            <Button type="button" disabled={!canExport||!schedule.data?.schedule} onClick={()=>void deleteSchedule()}>Delete schedule</Button>
           </form>
+          <h4>Generated report history</h4>
+          {runs.isPending?<p role="status">Loading scheduled runs…</p>:runs.isError?<p role="status">Run history is unavailable.</p>:
+            runs.data?.items?.length?<div className="table-scroll"><table><caption>Scheduled report runs for this saved report</caption>
+              <thead><tr><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Period</th><th scope="col">Format</th><th scope="col">Details</th></tr></thead>
+              <tbody>{runs.data.items.map(item=><tr key={item.id}><td>{new Date(item.dueAt).toLocaleString()}</td>
+                <td>{item.state==='retry_wait'?'Retry pending':item.state==='running'?'Running':item.state==='completed'&&item.expiresAt&&Date.parse(item.expiresAt)<=Date.now()?'Expired':item.state}</td>
+                <td>{date(item.from)} – {date(item.to)}</td><td>{item.format.toUpperCase()}</td><td>
+                  {item.failure&&<span>{item.failure} · </span>}{item.expiresAt&&<span>Expires {new Date(item.expiresAt).toLocaleString()} · </span>}
+                  {item.state==='completed'&&item.expiresAt&&Date.parse(item.expiresAt)>Date.now()&&<Button type="button" onClick={()=>void downloadRun(item)}>Download</Button>}
+                </td></tr>)}</tbody></table></div>:<p>No scheduled reports have run yet.</p>}
         </>}
       </section>}
       <p role="status">{message}</p>

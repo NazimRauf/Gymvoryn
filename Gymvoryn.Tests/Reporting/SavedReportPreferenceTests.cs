@@ -82,4 +82,19 @@ public sealed class SavedReportPreferenceTests
         Assert.Throws<InvalidInput>(() => SavedReportScheduleRules.Validate(valid with { MaxAttempts = 6 }));
         Assert.Throws<InvalidInput>(() => SavedReportScheduleRules.Validate(valid with { Weekday = 1 }));
     }
+
+    [Fact]
+    public void ScheduledReportRetryBackoffIsBoundedAndMonotonic()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(5), ReportRetryPolicy.Delay(5, 1));
+        Assert.Equal(TimeSpan.FromMinutes(10), ReportRetryPolicy.Delay(5, 2));
+        Assert.Equal(TimeSpan.FromMinutes(20), ReportRetryPolicy.Delay(5, 3));
+        Assert.Equal(TimeSpan.FromMinutes(60), ReportRetryPolicy.Delay(60, 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReportRetryPolicy.Delay(0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReportRetryPolicy.Delay(5, 6));
+        Assert.True(ReportRetryPolicy.ShouldRetry(3, 1));
+        Assert.False(ReportRetryPolicy.ShouldRetry(3, 3));
+        Assert.False(ReportRetryPolicy.ShouldRetry(3, 1, permanent: true));
+        Assert.False(ReportRetryPolicy.ShouldRetry(0, 1));
+    }
 }

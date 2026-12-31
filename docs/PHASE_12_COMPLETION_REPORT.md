@@ -256,3 +256,14 @@ Phase 12 remains incomplete; commercial readiness is not claimed.
 - Current backend focused test attempt matched one assembly, then the VSTest blame data collector loopback connection timed out after 90 seconds (exit 1, zero tests executed). This is not an application test failure or pass. Fresh backend xUnit execution is required in normal Visual Studio Developer PowerShell.
 - The PDF synthetic sample structural check is a direct harness result only. Desktop reader viewing remains unverified. The hosted report scheduler and protected report history/download are still unavailable.
 Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tree changes shown at session handoff are only preserved unrelated `Gymvoryn.slnLaunch`, `docs/PHASE_10F_COMPLETION_REPORT.md`, and private untracked files. Resume Phase 12 with scheduler worker/history and SuperAdmin operational analytics; do not start Phase 13.
+## Prompt 62 continuation — hosted report execution
+
+Status remains **PHASE 12 SOFTWARE FOUNDATION — PARTIAL VERIFICATION**. Source now includes a cloud hosted scheduler and generated-report history/download path. Claims are limited to compilation and frontend verification until backend xUnit and PostgreSQL are run.
+
+Worker source uses tenant-scoped transactions and `SKIP LOCKED`, leases, bounded retries and revalidation of current account, tenant, branch, permissions and report entitlement. It stores CSV/XLSX/PDF bytes as Data Protection ciphertext with SHA-256, size, creation and expiry metadata. Run artifacts publish with the row transaction; retention changes expired rows to metadata-only expired state. History is bounded to 50 records per page and download reauthorizes. Gym Web 33/33; SuperAdmin 19/19; both app production builds and ESLint pass. Full solution Release build: 0 errors, 5 NU1900 advisory-source warnings.
+
+Focused backend xUnit did not execute cases. VSTest matched the test DLL; diagnostic recorded data collector PID 10740 listening at `127.0.0.1:49433`, then awaiting a 90-second connection. The command was interrupted and is not counted. Infrastructure and test project compile successfully. The external command is in `docs/roadmap/CURRENT_TASK.md`.
+
+Still unverified: cloud migration and forced RLS execution; concurrent claims, leases, retries, service restart, cancellation, actual artifacts and downloads; cross-tenant/branch/permission denial; key-ring persistence across hosts; dedicated least-privilege worker role; synchronous render cancellation; desktop PDF reader issue; all inherited PostgreSQL, accounting, backup, hardware, device synchronization, offline and Phase 13 blockers. No commercial readiness claim.
+
+Checkpoint `b4ef208` contains the Prompt 62 scheduled report source. The working tree still preserves prior unrelated/private files outside this commit.

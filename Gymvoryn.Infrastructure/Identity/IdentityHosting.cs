@@ -54,6 +54,7 @@ public static class IdentityHosting
         {
             services.AddSingleton<BackupRegistry>();
             services.AddHostedService<BackupWorker>();
+            services.AddHostedService<ScheduledReportWorker>();
         }
         if (!local) services.AddSingleton<ILicenseKey,CertificateKey>();
         services.AddSingleton<Credentials>();

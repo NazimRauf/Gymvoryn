@@ -119,3 +119,14 @@ Local Phase 12 checkpoints: fef6d48 PDF backend and 88389a8 PDF UI. Neither remo
 - PDF direct export is implemented and a synthetic direct-harness sample reopened through PDFsharp. Backend PDF xUnit did not execute; desktop reader inspection, API authorization/branch masking, final visual layout and Urdu shaping remain unverified. Full product transitive advisory scan and certificate revocation status are unresolved.
 - SuperAdmin installation/device quota, license-expiry trend, synchronization health and backup readiness aggregates remain incomplete or unavailable.
 - Preserve PostgreSQL migration/RLS/report-query qualification and all existing backup, recovery, hardware, offline-access, financial, device synchronization, Phase 13 theme/branding/animation, installer and secure-update blockers.
+
+### Prompt 62 — scheduled reporting and artifacts
+
+- The scheduled worker, run history and authorization source are implemented and compile, but no xUnit cases ran in this sandbox and no PostgreSQL migration/RLS or live worker execution has been qualified. Atomicity, concurrent workers, lease expiry, restart recovery, retry exhaustion, cancellation, account/permission revocation, artifact integrity/retention and scoped downloads remain database verification gates.
+- Worker tenant operations currently use the shared `gym_cloud` runtime identity. Provision and qualify a separate narrow worker role/connection and exact grants before production worker deployment. Platform tenant discovery uses the existing console connection and needs a least-privilege reviewed contract.
+- Data Protection protects stored artifact bytes, but persistent/shared key-ring custody across host restart/replacement/multiple cloud hosts is not configured or qualified. Losing keys makes artifact recovery impossible. Establish a protected durable key ring and recovery/rotation custody before production.
+- The 8 MiB generated-artifact cap and source-row limits are implemented; synchronous XLSX/PDF rendering is not guaranteed to stop mid-render on cancellation. Performance and cancellation remain unmeasured. Multi-branch schedules are rejected/disabled; external delivery is not configured.
+- VSTest sandbox diagnostic: collector started and VSTest waited on loopback `127.0.0.1:49433` for 90 seconds; 0 cases ran. No security controls were changed. Run the focused test from normal Developer PowerShell as documented in `roadmap/CURRENT_TASK.md`.
+- PDF `PdfCheck.exe` 0xe0434352 origin is unresolved. A previous temporary harness threw `TypeLoadException` due to a reflection target mismatch and later direct PDF creation/reopen succeeded; no matching Application event was present. This does not prove the owner's executable crash is fixed.
+
+Checkpoint `b4ef208` adds implementation source but does not close any database, xUnit, worker identity, Data Protection key custody, or recovery blockers listed above.
