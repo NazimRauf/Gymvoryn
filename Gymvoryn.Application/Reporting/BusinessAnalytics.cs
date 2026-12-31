@@ -38,6 +38,8 @@ public sealed record PaymentAnalytics(InvoiceStatusMetric Paid,InvoiceStatusMetr
     InvoiceStatusMetric Unpaid,InvoiceStatusMetric Overdue,InvoiceStatusMetric Credited,
     int VerifiedPayments,int PendingPayments,int RejectedPayments,int RefundedPayments,int ReversedPayments,
     decimal VerifiedPaymentAmount,decimal PendingPaymentAmount,decimal RefundAmount,decimal AdvanceBalance);
+public sealed record PackageInvoicePerformance(string PackageVersion,int InvoiceCount,decimal Invoiced,
+    decimal AllocatedPayments,decimal Credits,decimal Outstanding);
 public sealed record AnalyticsDay(DateOnly Day,int NewMembers,int ConfirmedEntries,int UniqueMembers,
     decimal Collections,decimal Income,decimal Expenses);
 public sealed record BusinessAnalytics(int Registered,int Active,int NewMembers,int ConfirmedEntries,
@@ -47,7 +49,7 @@ public sealed record AnalyticsMembershipChange(DateOnly Day,string Action,Guid? 
 public sealed record MembershipAnalytics(int Active,int Frozen,int Suspended,int Expired,int Scheduled,int Cancelled,
     int Assignments,int Renewals,int ExpiringWithin7Days,int ExpiringWithin15Days,int ExpiringWithin30Days,
     IReadOnlyDictionary<string,int> ActiveByPlan,IReadOnlyDictionary<string,int> ActiveByPackageVersion,
-    int RetentionEligibleMembers,int RetainedWithin30Days,decimal? RetentionRateWithin30Days);
+    int RetentionEligibleMembers,int RetainedWithin30Days,int NotRenewedWithin30Days,decimal? RetentionRateWithin30Days);
 
 /// <summary>Aggregates already-authorized, branch-scoped facts without exposing member identifiers.</summary>
 public static class AnalyticsBuilder
@@ -143,7 +145,7 @@ public static class MembershipAnalyticsBuilder
             periods.Count(x=>x.Status=="Suspended"),periods.Count(x=>x.Status=="Expired"),
             periods.Count(x=>x.Status=="Scheduled"),periods.Count(x=>x.Status=="Cancelled"),
             actions.Count(x=>x.Action=="assign"),actions.Count(x=>x.Action=="renew"),
-            Expiring(7),Expiring(15),Expiring(30),planCounts,versionCounts,cohort.Length,retained,retentionRate);
+            Expiring(7),Expiring(15),Expiring(30),planCounts,versionCounts,cohort.Length,retained,cohort.Length-retained,retentionRate);
     }
 }
 
@@ -265,5 +267,27 @@ public static class PaymentAnalyticsBuilder
             payments.Where(x=>x.Status is "Verified" or "Refunded" or "Reversed").Sum(x=>x.Document.Command.Amount-x.Refunded),
             payments.Where(x=>x.Status=="Pending").Sum(x=>x.Document.Command.Amount),refundAmount,
             payments.Sum(x=>x.Advance));
+    }
+}
+
+/// <summary>Attributes historical invoice balances using the membership plan version stored on each period.</summary>
+public static class PackageInvoicePerformanceBuilder
+{
+    public static IReadOnlyList<PackageInvoicePerformance> Build(DateOnly asOf,
+        IEnumerable<Gymvoryn.Domain.Members.FinancialEvent> source,
+        IReadOnlyDictionary<Guid,string> historicalPeriods,string currency)
+    {
+        if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper))
+            throw new ArgumentException("Currency must be an uppercase ISO code.",nameof(currency));
+        var events=source.Where(x=>x.Command.Member!=Guid.Empty && x.Command.Currency==currency && x.Day<=asOf).ToArray();
+        if(events.Any(x=>x.Command.Operation==Guid.Empty) || events.Select(x=>(x.Tenant,x.Command.Branch,x.Command.Member,x.Command.Operation)).Distinct().Count()!=events.Length)
+            throw new InvalidDataException("Duplicate or invalid package invoice identity.");
+        var balances=events.GroupBy(x=>(x.Tenant,x.Command.Branch,x.Command.Member))
+            .SelectMany(g=>new Gymvoryn.Domain.Members.MemberLedger(g).Invoices(asOf))
+            .GroupBy(x=>x.Document.Period is { } period && historicalPeriods.TryGetValue(period,out var key)
+                ?key:"Unattributed historical package");
+        return balances.Select(g=>new PackageInvoicePerformance(g.Key,g.Count(),
+            g.Sum(x=>x.Document.Command.Amount),g.Sum(x=>x.Paid),g.Sum(x=>x.Credited),g.Sum(x=>x.Outstanding)))
+            .OrderBy(x=>x.PackageVersion,StringComparer.Ordinal).ToArray();
     }
 }

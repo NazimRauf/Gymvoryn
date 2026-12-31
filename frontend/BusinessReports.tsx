@@ -10,7 +10,8 @@ type Report={from:string;to:string;currency:string;
   memberships:{active:number;frozen:number;suspended:number;expired:number;scheduled:number;cancelled:number;
     assignments:number;renewals:number;expiringWithin7Days:number;expiringWithin15Days:number;
     expiringWithin30Days:number;activeByPlan:Record<string,number>;activeByPackageVersion:Record<string,number>;
-    retentionEligibleMembers:number;retainedWithin30Days:number;retentionRateWithin30Days:number|null}|null;
+    retentionEligibleMembers:number;retainedWithin30Days:number;notRenewedWithin30Days:number;
+    retentionRateWithin30Days:number|null}|null;
   attendance:{confirmedEntries:number;uniqueVisitors:number;peakHour:number|null;
     byHour:{hour:number;recordedEntries:number;uniqueMembers:number}[];
     byWeekday:{isoDay:number;recordedEntries:number;uniqueMembers:number}[];
@@ -23,6 +24,8 @@ type Report={from:string;to:string;currency:string;
     paymentMethods:{method:string;collections:number;refunds:number;netCollections:number}[];
     payments:PaymentAnalytics|null;
     paymentsAvailable:boolean;
+    packagePerformance:{packageVersion:string;invoiceCount:number;invoiced:number;allocatedPayments:number;credits:number;outstanding:number}[];
+    packagePerformanceAvailable:boolean;
     receivables:{available:boolean;current:AgingBucket|null;days1To30:AgingBucket|null;days31To60:AgingBucket|null;
       days61To90:AgingBucket|null;over90:AgingBucket|null;missingDueDate:AgingBucket|null}}|null;
   daily:{day:string;newMembers:number|null;confirmedEntries:number|null;uniqueMembers:number|null;
@@ -226,6 +229,17 @@ export default function BusinessReports({session,branch,branches=[],permissions,
             <tr><th scope="row">Unapplied advance balance</th><td>—</td><td>{amount(data.finance.payments.advanceBalance,data.currency,locale)}</td></tr>
           </tbody></table><p>Invoice statuses use existing ledger allocations and actual due dates. Payment totals use per-member ledger status; pending amounts are not cash receipts.</p></div></>}
       {!data.finance.paymentsAvailable&&<p role="status">Invoice and payment status analytics are unavailable because the bounded finance history limit was exceeded.</p>}
+      <h4>Historical package invoice performance</h4>
+      {data.finance.packagePerformanceAvailable?<div className="table-scroll"><table>
+        <caption>Invoice amounts attributed to stored membership package versions through {date(data.to)}</caption>
+        <thead><tr><th scope="col">Historical package version</th><th scope="col">Invoices</th><th scope="col">Invoiced</th>
+          <th scope="col">Allocated payments</th><th scope="col">Credits</th><th scope="col">Outstanding</th></tr></thead>
+        <tbody>{data.finance.packagePerformance.map(row=><tr key={row.packageVersion}>
+          <th scope="row">{row.packageVersion}</th><td>{row.invoiceCount.toLocaleString()}</td>
+          <td>{amount(row.invoiced,data.currency,locale)}</td><td>{amount(row.allocatedPayments,data.currency,locale)}</td>
+          <td>{amount(row.credits,data.currency,locale)}</td><td>{amount(row.outstanding,data.currency,locale)}</td></tr>)}</tbody>
+      </table><p>Historical invoice versions use the stored membership period reference. Allocated payments are ledger allocations, not package price or package profit.</p></div>
+        :<p role="status">Historical package invoice comparison is unavailable without membership permission and complete bounded finance history.</p>}
     </Card>}
     {data.memberships&&<Card><h3>Membership activity</h3>
       <div className="org-stats">
@@ -242,8 +256,10 @@ export default function BusinessReports({session,branch,branches=[],permissions,
         <div>Expiring within 30 days<strong>{data.memberships.expiringWithin30Days.toLocaleString()}</strong></div>
         <div>Members with complete 30-day retention window<strong>{data.memberships.retentionEligibleMembers.toLocaleString()}</strong></div>
         <div>Renewed within 30 days<strong>{data.memberships.retainedWithin30Days.toLocaleString()}</strong></div>
+        <div>Not renewed in complete 30-day window<strong>{data.memberships.notRenewedWithin30Days.toLocaleString()}</strong></div>
         <div>30-day retention rate<strong>{data.memberships.retentionRateWithin30Days==null?'Unavailable':`${data.memberships.retentionRateWithin30Days.toFixed(2)}%`}</strong></div>
       </div>
+      <p>The non-renewal count measures members without a recorded renewal during a complete 30-day observation window. It is not a confirmed churn measure.</p>
       {!!Object.keys(data.memberships.activeByPlan).length&&<ul aria-label="Active memberships by package">
         {Object.entries(data.memberships.activeByPlan).sort(([a],[b])=>a.localeCompare(b)).map(([plan,count])=><li key={plan}>{plan} · {count.toLocaleString()}</li>)}
       </ul>}

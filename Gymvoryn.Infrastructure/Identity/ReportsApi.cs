@@ -156,6 +156,11 @@ internal static partial class MemberApi
                     ?ReceivableAgingBuilder.Build(end,agingRows.Select(x=>x.Decode()),currency):null;
                 var paymentAnalytics=hasFinance && agingRows.Length<=agingHistoryLimit
                     ?PaymentAnalyticsBuilder.Build(end,agingRows.Select(x=>x.Decode()),currency):null;
+                var packagePerformanceAvailable=hasFinance && hasMemberships && agingRows.Length<=agingHistoryLimit;
+                var historicalPeriods=termEvents.Where(x=>x.Term is not null).Select(x=>x.Term!).GroupBy(x=>x.Id)
+                    .Select(x=>x.Last()).ToDictionary(x=>x.Id,x=>$"{x.Plan.Code}@v{x.Plan.Version}");
+                var packagePerformance=packagePerformanceAvailable
+                    ?PackageInvoicePerformanceBuilder.Build(end,agingRows.Select(x=>x.Decode()),historicalPeriods,currency):[];
                 var financialEvents=hasFinance?ledgerRows.Select(x=>x.Decode()).ToArray():[];
                 var financial=hasFinance?FinancialAnalyticsBuilder.Build(window,financialEvents,currency):null;
                 var ledger=hasFinance?financialEvents.Select(x=>
@@ -182,6 +187,7 @@ internal static partial class MemberApi
                         netCashMovement=financial.NetCashMovement,accountMovements=financial.AccountMovements,
                         paymentMethods=financial.PaymentMethods,
                         paymentsAvailable=paymentAnalytics is not null,payments=paymentAnalytics,
+                        packagePerformanceAvailable,packagePerformance,
                         receivables=new {available=receivableAging is not null,
                             current=receivableAging?.Current,days1To30=receivableAging?.Days1To30,
                             days31To60=receivableAging?.Days31To60,days61To90=receivableAging?.Days61To90,
@@ -203,7 +209,7 @@ internal static partial class MemberApi
                     var gymName=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_Name" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
                     var bytes=ReportXlsxExporter.Create(gymName,branch,window,currency,summary,financial,membershipReport,attendanceTime,
                         TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc),slotAnalytics,paymentAnalytics,
-                        !hasFinance || paymentAnalytics is not null);
+                        !hasFinance || paymentAnalytics is not null,packagePerformance,packagePerformanceAvailable);
                     return Results.File(bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","business-report.xlsx");
                 }
                 var csv=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");

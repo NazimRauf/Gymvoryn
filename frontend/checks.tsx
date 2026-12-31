@@ -116,7 +116,7 @@ export function portalTests(path: PortalPath) {
       memberships:{active:10,frozen:1,suspended:1,expired:2,scheduled:1,cancelled:1,assignments:2,renewals:1,
         expiringWithin7Days:1,expiringWithin15Days:2,expiringWithin30Days:4,activeByPlan:{BASIC:8,PLUS:2},
         activeByPackageVersion:{'BASIC@v1':6,'BASIC@v2':2,'PLUS@v1':2},
-        retentionEligibleMembers:6,retainedWithin30Days:4,retentionRateWithin30Days:66.67},
+        retentionEligibleMembers:6,retainedWithin30Days:4,notRenewedWithin30Days:2,retentionRateWithin30Days:66.67},
       finance:{cashReceived:1000,refunds:0,collections:1000,invoicedCharges:900,otherIncome:850,expenses:200,
         managementOperatingResult:1550,cashInflow:1000,cashOutflow:200,netCashMovement:800,
         accountMovements:[{account:'Collections',externalDebit:1000,externalCredit:0,openingBalanceNet:0,internalTransferNet:0}],paymentMethods:[],
@@ -127,6 +127,8 @@ export function portalTests(path: PortalPath) {
           credited:{invoiceCount:1,invoiced:20,paid:0,credited:20,outstanding:0},
           verifiedPayments:3,pendingPayments:1,rejectedPayments:0,refundedPayments:0,reversedPayments:0,
           verifiedPaymentAmount:440,pendingPaymentAmount:25,refundAmount:0,advanceBalance:10},
+        packagePerformanceAvailable:true,packagePerformance:[{packageVersion:'BASIC@v1',invoiceCount:4,
+          invoiced:400,allocatedPayments:360,credits:0,outstanding:40}],
         receivables:{available:true,current:{invoiceCount:1,outstanding:100},days1To30:{invoiceCount:1,outstanding:50},
           days31To60:{invoiceCount:0,outstanding:0},days61To90:{invoiceCount:0,outstanding:0},
           over90:{invoiceCount:0,outstanding:0},missingDueDate:{invoiceCount:0,outstanding:0}}},daily:[{day:'2026-12-01',newMembers:2,
@@ -138,6 +140,8 @@ export function portalTests(path: PortalPath) {
     await screen.findByText('Financial activity')
     expect(screen.getByText('Invoice status and payment reconciliation')).toBeTruthy()
     expect(screen.getByText('Invoices with outstanding balance')).toBeTruthy()
+    expect(screen.getByText('Historical package invoice performance')).toBeTruthy()
+    expect(screen.getAllByText('BASIC@v1')).toHaveLength(2)
     fireEvent.click(screen.getByLabelText('Second'))
     expect(await screen.findByRole('table',{name:/Branch business comparison/})).toBeVisible()
     expect(screen.getAllByText('Second')).toHaveLength(2)

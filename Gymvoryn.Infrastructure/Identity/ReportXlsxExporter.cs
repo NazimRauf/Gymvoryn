@@ -8,7 +8,8 @@ internal static class ReportXlsxExporter
     public static byte[] Create(string gymName,Guid branch,AnalyticsRange range,string currency,
         BusinessAnalytics summary,FinancialAnalytics? finance,MembershipAnalytics? memberships,
         AttendanceTimeAnalytics? attendance,DateTimeOffset generatedAt,ReportSlotAnalytics? timeSlots=null,
-        PaymentAnalytics? payments=null,bool paymentAnalyticsAvailable=true)
+        PaymentAnalytics? payments=null,bool paymentAnalyticsAvailable=true,
+        IReadOnlyList<PackageInvoicePerformance>? packagePerformance=null,bool packagePerformanceAvailable=true)
     {
         using var workbook=new XLWorkbook();
         var overview=workbook.Worksheets.Add("Summary");
@@ -39,6 +40,7 @@ internal static class ReportXlsxExporter
         {
             overview.Cell(metricRow,1).Value="Active memberships"; overview.Cell(metricRow++,2).Value=m.Active;
             overview.Cell(metricRow,1).Value="Membership renewals in period"; overview.Cell(metricRow++,2).Value=m.Renewals;
+            overview.Cell(metricRow,1).Value="30-day cohort not renewed (not confirmed churn)"; overview.Cell(metricRow++,2).Value=m.NotRenewedWithin30Days;
         }
         if(attendance is { } a)
         {
@@ -133,6 +135,27 @@ internal static class ReportXlsxExporter
             var sheet=workbook.Worksheets.Add("Invoices and payments");
             sheet.Cell(1,1).Value="Available"; sheet.Cell(1,2).Value=false;
             sheet.Cell(2,1).Value="Reason"; sheet.Cell(2,2).Value="bounded_finance_history_exceeded";
+        }
+
+        if(packagePerformanceAvailable && packagePerformance is not null)
+        {
+            var sheet=workbook.Worksheets.Add("Package invoice performance");
+            var labels=new[]{"Historical package version","Invoice count","Invoiced","Allocated payments","Credits","Outstanding"};
+            for(var column=0;column<labels.Length;column++) { sheet.Cell(1,column+1).Value=labels[column]; sheet.Cell(1,column+1).Style.Font.Bold=true; }
+            for(var i=0;i<packagePerformance.Count;i++)
+            {
+                var item=packagePerformance[i]; var row=i+2; sheet.Cell(row,1).Value=item.PackageVersion;
+                sheet.Cell(row,2).Value=item.InvoiceCount; sheet.Cell(row,3).Value=item.Invoiced;
+                sheet.Cell(row,4).Value=item.AllocatedPayments; sheet.Cell(row,5).Value=item.Credits; sheet.Cell(row,6).Value=item.Outstanding;
+                for(var column=3;column<=6;column++) sheet.Cell(row,column).Style.NumberFormat.Format="#,##0.00;[Red]-#,##0.00";
+            }
+            sheet.SheetView.FreezeRows(1); sheet.RangeUsed()?.SetAutoFilter();
+        }
+        else if(!packagePerformanceAvailable)
+        {
+            var sheet=workbook.Worksheets.Add("Package invoice performance");
+            sheet.Cell(1,1).Value="Available"; sheet.Cell(1,2).Value=false;
+            sheet.Cell(2,1).Value="Reason"; sheet.Cell(2,2).Value="membership_or_finance_permission_or_history_unavailable";
         }
 
         if(attendance is { } heat)
