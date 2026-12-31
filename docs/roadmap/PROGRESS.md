@@ -2,7 +2,7 @@
 
 ## Current source checkpoint
 
-- Latest source checkpoint: `f052264`; latest continuity checkpoint: `c48a031` on `main`.
+- Source checkpoint 12.9: `11c2a93` on `main`; documentation verification record pending.
 - Phase: 12 active; partial implementation and partial verification.
 - Preserved unrelated workspace state: `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md` modified; private handover/login files remain untracked and unread.
 
@@ -30,9 +30,19 @@
 - Backend VSTest diagnostic: testhost launch succeeds but it does not connect back to VSTest. Default 90-second discovery timeout throws `TestPlatformException`. A focused bounded run with `VSTEST_CONNECTION_TIMEOUT=10` exits 1 with a connection timeout; zero tests were executed. Keep diagnostic logs in the current user temp directory; do not commit machine-specific logs or terminate unrelated processes.
 - Security scans: `npm audit --offline` returned 0 vulnerabilities for both React apps. NuGet vulnerability scan failed with NU1301 because nuget.org access is blocked. After that scan altered restore assets, the backend project was restored from the pre-existing global package cache and rebuilt successfully; no dependency versions changed.
 - Approved isolated PostgreSQL environment is unavailable/unverified. The prior 42 database-dependent skips are not passes.
-- Full solution wrapper build previously failed resolving `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494`; C# Release test-project build and direct React app builds are separate evidence.
-- This turn re-ran the full Release build: 2 warnings and 3 errors, all from unavailable `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` in the Web and SuperAdmin `.esproj` wrappers. Both direct app npm offline audits returned zero vulnerabilities.
+- Full solution wrapper initially failed resolving the pinned JavaScript SDK because the process default NuGet cache differed from the populated user cache. With process-local `NUGET_PACKAGES` set to the populated cache, the latest full Release build passed 0 warnings/errors.
+- The latest VSTest diagnostic reports socket error 10013 before discovery. Both app npm offline audits report zero vulnerabilities. NuGet API connectivity remains unavailable.
 
 ## Next step
 
-Checkpoint `f052264` has a successful backend Release test-project build and successful React app builds/tests/lint. Backend tests remain unexecuted because testhost does not connect to VSTest. Continue with independent Phase 12 implementation (membership retention/package revenue, time-slot utilization and branch comparisons), then rerun bounded relevant checks and update every continuity file after the next checkpoint.
+Continue from resume base `a9a829e`; the active source increment is not yet committed. After verifying and checkpointing account movement, 30-day retention, attendance heatmap and XLSX work, continue with logical time-slot utilization, branch comparisons, PDF, saved/scheduled reporting, forecasting and SuperAdmin analytics. Backend xUnit is still blocked by sandbox loopback socket error 10013; PostgreSQL and NuGet advisory scans are separately unavailable.
+
+## Prompt 53 continuation — active source tranche
+
+- Toolchain: full solution Release build succeeds with 0 warnings/errors when `NUGET_PACKAGES` is process-set to `C:\Users\Techno One IT\.nuget\packages`. The pinned JS SDK 1.0.6165494, `.props` and `.targets` are already in that cache; default NuGet global-packages points elsewhere. No SDK/project changes were made.
+- NuGet: API curl probe exited 7 before TLS; vulnerability scan remains unverified due network reachability from this environment.
+- VSTest: a post-restart bounded run repeats exit 1 / 0 tests. The host log now identifies `SocketException (10013)` in loopback `TestRequestHandler.InitializeCommunication` before test discovery. Normal user PowerShell verification instructions are in `CURRENT_TASK.md`.
+- Source: account-level journal movements; explicit 30-day retention denominator and complete-window cutoff; weekday-hour attendance observation heatmap; authorized ClosedXML XLSX endpoint and binary download helper. PDF still unavailable.
+- Verification: five focused backend test methods passed when invoked directly by a temporary .NET harness; they are not counted as xUnit execution. Gym Web 31/31 and SuperAdmin 18/18 latest suites passed; both app builds and ESLint passed. Full solution Release build passed 0/0. Offline npm audit reports 0 vulnerabilities in both apps; NuGet advisory status is unknown.
+- Remaining source: multi-slot utilization, branch comparisons, fuller financial/payment/receivable reporting, PDF, saved/scheduled reports, forecasts, SuperAdmin platform analytics and additional security/performance coverage. Phase 12 stays incomplete.
+- Implementation checkpoint 12.9 is committed as `11c2a93`; the follow-up continuity checkpoint records its hash and verification evidence.

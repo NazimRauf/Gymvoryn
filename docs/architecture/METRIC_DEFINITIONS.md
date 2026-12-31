@@ -16,3 +16,6 @@
 - **Receivable aging**: outstanding invoice amount after verified allocation/credit history as of the selected report end date; actual invoice `Due` date determines Current (due date on or after as-of date), 1–30, 31–60, 61–90 and over-90-day overdue buckets. Missing due dates are reported separately. Aging is unavailable when more than 2,000 scoped source events are needed; no partial total is returned.
 
 Undefined ratios, aging buckets, renewal/retention denominators and slot attribution are not emitted as fabricated zeros; those metrics are not yet implemented.
+# 30-day membership retention
+
+The current rate uses the latest eligible expired membership term per member whose term-end date is within the selected report period and at least 30 days before the report end. The numerator is distinct eligible members with a renewal term starting on the expiry date or within the following 30 days. The denominator is distinct cohort members with the complete observation window. If no member qualifies, the rate is unavailable (`null`), not zero. This is a renewal-retention measure only; expiration is not classified as churn.

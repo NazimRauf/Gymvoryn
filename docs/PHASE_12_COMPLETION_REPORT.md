@@ -72,3 +72,34 @@ Database-backed API behavior, RLS and tenant/branch isolation still require an a
 ## Local checkpoint
 
 The first verified Phase 12 reporting checkpoint is `a95ab64` (`Add branch business analytics reports`). The protected unrelated changes and private untracked files are not part of the checkpoint.
+
+## Prompt #53 continuation — substantive reporting and environment recovery
+
+### Implemented source
+
+- `FinancialAnalyticsBuilder` now reports per-account external debits and credits separately from opening-balance movements and internal-transfer net. These are period journal movements, not closing balances. The authorized report endpoint and Report Center expose an accessible table.
+- Membership analytics now calculate distinct-member 30-day renewal retention only where a full 30-day follow-up is observable. Rate denominator is eligible distinct members; numerator is members with a renewal start on expiry through 30 days later. Empty cohort yields unavailable (`null`); expiration is not churn.
+- Attendance analytics now include weekday-by-local-hour observation cells and an accessible 7-by-24 table. It is a scan-observation heatmap, not logical time-slot attribution, confirmed physical attendance or occupancy.
+- Added genuine XLSX export using ClosedXML 0.105.1 (cached metadata declares MIT). Workbook has Summary, Daily activity and Account movement sheets, typed date/numeric cells, frozen headers, filters and aggregate-only data. A focused direct harness reopened the XLSX, verified sheet names/types/value/formula safety, and invoked four other reporting test bodies. All five direct method bodies passed. They are not xUnit execution.
+- The same endpoint enforces existing `reports.view`, `reports.export`, branch authorization and export audit before emitting XLSX. The API endpoint still requires PostgreSQL verification.
+
+### Verification recovery
+
+- Installed SDKs are 10.0.405 and 11.0.101; `global.json` selects 10.0.405. Runtime 10.0.16 is present. `dotnet` MSBuild version is 18.9.25; Visual Studio MSBuild at `...\MSBuild\Current\Bin\amd64\MSBuild.exe` is 18.13.2.60702.
+- `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` was not missing. It exists with `Sdk.props` and `Sdk.targets` in `C:\Users\Techno One IT\.nuget\packages`; the sandbox process default NuGet global cache is `C:\Users\CodexSandboxOffline\.nuget\packages`. Process-scoped `NUGET_PACKAGES` pointing at the existing package cache resolved the SDK. Full solution Release build then passed with 0 warnings and 0 errors.
+- VSTest remains blocked. A post-restart bounded run exited 1 with 0 tests executed. Its diagnostic host log shows `SocketException (10013)` in `TestRequestHandler.InitializeCommunication` on the loopback handshake before test discovery. This is consistent with the current execution environment’s local socket restrictions. Normal user PowerShell commands are documented in `docs/roadmap/CURRENT_TASK.md`.
+- NuGet API connection probe exited 7 before TLS (“Could not connect to server”). NuGet vulnerability advisory scan remains unavailable. Do not infer a clean result.
+
+### Current-source verification
+
+- Full solution Release build: passed, 0 warnings/errors, with the process-only `NUGET_PACKAGES` path described above.
+- Backend test project Release build: passed, 0 warnings/errors. VSTest: 0 executed, 0 passed, 0 failed, runner aborted before discovery. Direct harness: 5 focused test bodies passed; this count is separate and is not xUnit.
+- Gym Web: 31/31 passed, production build passed, ESLint passed.
+- SuperAdmin: 18/18 passed, production build passed, ESLint passed.
+- Offline npm audit: 0 vulnerabilities for each React app. NuGet vulnerability scan: unavailable. No real PostgreSQL tests were run; historical skipped tests are not current passes.
+
+### Remaining Phase 12 work
+
+Logical multi-slot utilization, branch comparisons, package sales/collections and fuller payment reports, PDF, saved/scheduled reports, forecasting, SuperAdmin platform metrics, CSV content checks, query/performance limits, authenticated browser tests and PostgreSQL/RLS/export authorization remain incomplete or deferred. See the updated persisted checklist and blockers. Phase 12 is incomplete; Phase 13 has not started.
+
+Implementation checkpoint 12.9 is `11c2a93` (`Add retention heatmap and XLSX reports`). The subsequent continuity commit records this hash and final verification status.

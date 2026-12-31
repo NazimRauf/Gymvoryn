@@ -1,28 +1,44 @@
 # Current task — Phase 12
 
-**Phase:** 12, advanced reporting and business analytics. Do not start Phase 13.
+**Phase:** Advanced reporting and business analytics. Phase 12 remains incomplete; do not start Phase 13.
 
-**Latest source checkpoint:** `f052264` (`Report active membership counts by package version`).
-**Latest continuity checkpoint:** `c48a031` (`Record Phase 12.8 continuity and verification`).
+**Latest implementation checkpoint:** `11c2a93` (`Add retention heatmap and XLSX reports`). Read actual Git HEAD at resume; this source checkpoint is local checkpoint 12.9.
 
-## In progress
+## Implemented in the active continuation
 
-1. Diagnose backend VSTest/testhost no-result behavior. A diagnostic run shows VSTest launches `Gymvoryn.Tests\bin\Release\net10.0\testhost.exe`, then the host never connects to the VSTest socket. `dotnet test --list-tests --diag` hit the default 90-second connection timeout with `TestPlatformException`; a focused run with process-scoped `VSTEST_CONNECTION_TIMEOUT=10` exited 1 with “failed to connect to testhost process after 10 seconds” and no tests discovered/executed. The reported testhost PIDs were no longer present when checked afterward. No unrelated processes were terminated. Continue diagnosis; do not suppress or weaken tests.
-2. Rerun focused backend tests only after resolving testhost connection failure; current xUnit aging and analytics tests compile, not execute.
-3. Newly added package-version active membership counts use the stored version snapshot, not current package pricing. Continue Phase 12 priorities from the persisted checklist: retention, package sales/collections, logical time-slot utilization, authorized branch comparisons, dashboard, genuine PDF/XLSX, saved/scheduled reports, forecasts and SuperAdmin analytics.
-4. After each source checkpoint, update this file, `PROGRESS.md`, the Phase 12 checklist and completion report with its hash and evidence.
+- Backend journal account movements split external debit/credit, opening-balance net and internal-transfer net. They are range movements, not account balances.
+- A distinct-member 30-day renewal-retention cohort includes only terms with a complete observation period. Rate is unavailable when the denominator is zero. Expiry is not labeled churn.
+- Attendance time analytics include tenant-local weekday/hour heat cells; these are recorded observations, not occupancy or logical time-slot utilization.
+- The authorized report endpoint offers a genuine ClosedXML XLSX download with typed dates/numbers, aggregate-only worksheets, filters and frozen headings. CSV remains available. PDF is still unavailable.
+- Five focused C# test bodies (account movements, retention, package versions, attendance heat cells and XLSX workbook structure/type/formula safety) were invoked directly through a temporary console harness and passed. This is not xUnit/VSTest execution.
 
-## Environment gates
+## Verification environment diagnosis
 
-- PostgreSQL 17 isolated test environment: not verified available; do not provision repeatedly or use production.
-- Full `.slnx` Release wrapper: prior attempt failed because `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` was unavailable for `.esproj` projects. The test project Release build can verify backend compilation but does not replace a full solution build.
-- Preserve existing unrelated changes and private untracked login artifacts; do not read or stage them.
+- `global.json` pins .NET SDK 10.0.405; SDK 11.0.101 is also installed. Runtime 10.0.16 is available. `dotnet` MSBuild reports 18.9.25; active Visual Studio MSBuild is `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe`, version 18.13.2.60702.
+- The pinned `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` is installed in `C:\Users\Techno One IT\.nuget\packages`, with `Sdk.props` and `Sdk.targets`. Default `dotnet nuget locals global-packages` instead resolves to `C:\Users\CodexSandboxOffline\.nuget\packages`. Process-only `NUGET_PACKAGES` pointing at the existing cache resolves the SDK; full solution Release build then succeeds with 0 warnings/errors. No package was installed and no project SDK pin was changed.
+- NuGet sources are nuget.org and the Visual Studio offline package folder. `curl.exe -I --connect-timeout 5 --max-time 8 https://api.nuget.org/v3/index.json` exited 7 before TLS with “Could not connect to server”; the vulnerability audit is therefore network-blocked and unverified.
+- Current VSTest diagnostics launch the testhost and connect to its loopback listener, then the host hits `SocketException (10013)` in `TestRequestHandler.InitializeCommunication` (“socket in a way forbidden by its access permissions”), before discovery. Bounded `dotnet test` exits 1 and executes 0 cases. This evidence points to the current sandbox/local socket environment rather than an application assertion. A normal user PowerShell run is required to determine whether it is sandbox-specific. Do not weaken Defender, firewall or sandbox controls.
 
-## Checkpoint 12.8 — `f052264`
+## Exact normal user PowerShell verification
 
-- Backend returns active membership counts by package code and historical `Code@vN`; the term snapshot supplies the version.
-- Gym Web shows an accessible table for the versioned counts and notes they are not invoice totals or collections.
-- Verification: backend Release test-project build passed, 0 warnings/errors. Focused VSTest returned exit 1 after testhost connection timeout (10 seconds), zero tests executed. Gym Web 31/31 tests/build/lint passed. SuperAdmin 18/18 tests/build/lint passed. No database test was executed.
-- The full `.slnx` Release build was attempted after the source checkpoint and failed with 2 warnings/3 errors because the two `.esproj` projects could not resolve `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494`. Both offline npm audits reported zero vulnerabilities. NuGet advisory status remains blocked by NU1301.
-- Commit includes only reporting code, focused test, accessible UI/test, Phase 12 report/checklist/blockers and membership analytics documentation. Git status confirmed the unrelated launch/report files and private untracked files remain outside the commit.
-- Next: continue Phase 12 from source checkpoint `f052264`; xUnit and PostgreSQL qualification remain blockers. Phase 12 is not complete.
+Run from the repository in normal PowerShell with ordinary user permissions. These variables are process-local:
+
+```powershell
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+$env:VSTEST_CONNECTION_TIMEOUT = '30'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --filter FullyQualifiedName~BusinessAnalyticsTests --diag "$env:TEMP\Gymvoryn-phase12-user-test.diag.log"
+$testExit = $LASTEXITCODE
+Remove-Item Env:VSTEST_CONNECTION_TIMEOUT
+dotnet list .\Gymvoryn.Tests\Gymvoryn.Tests.csproj package --vulnerable --include-transitive
+$auditExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES
+"Test exit: $testExit; NuGet advisory scan exit: $auditExit"
+```
+
+If the test still shows 10013, retain its diagnostic log. Do not edit firewall or execution policies.
+
+## Next implementation priorities
+
+Continue the persisted Phase 12 checklist. Logical multiple-slot attribution/utilization, branch comparisons, financial method/receivable detail, PDF, saved/scheduled reports, transparent forecasts, SuperAdmin platform analytics and broader performance/security qualification remain open. Preserve the 17 projects, 74 device candidates, all tenant/RLS/security controls, Phase 13 theme requirements and mandatory bidirectional device-push requirements.
+
+PostgreSQL remains deferred. Do not retry provisioning. Update the Phase 12 checklist, this file, `PROGRESS.md`, completion report and release blockers after the next meaningful source increment. Stage only reviewed paths; preserve `Gymvoryn.slnLaunch`, `docs/PHASE_10F_COMPLETION_REPORT.md`, and all private untracked files. Never read private login files or push.
