@@ -12,6 +12,8 @@ import BusinessReports from './BusinessReports'
 import Slots from './Slots'
 import DevicePolicies from './DevicePolicies'
 import AccessCenter from './AccessCenter'
+import {Totals} from './Organizations'
+import {Commercial} from './Billing'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Session, type PortalPath } from './client'
 
@@ -303,7 +305,11 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/me')) data = user
       else if (url.endsWith('/permissions')) data = user.permissions
       else if (url.endsWith('/history')) data = []
+      else if (url.endsWith('/tenants/statistics')) data = {total:2,active:1,pending:0,suspended:1,branches:3,
+        growth:[{month:'2026-12-01',tenants:2}],recent:[]}
       else if (url.includes('/tenants?')) data = { items: [], total: 0 }
+      else if (url.endsWith('/billing/summary')) data = {gyms:2,active:1,trials:0,monthly:1,yearly:0,expiring:0,overdue:0,cancelled:1,
+        planDistribution:[{code:'STANDARD',version:2,name:'Standard',total:1,active:1,trial:0}],currencies:[{currency:'PKR',mrr:100,arr:1200,collected:100,outstanding:0}]}
       else if (url.endsWith('/billing/plans')) data = []
       else if (url.includes('/gym/finance/operations?'))
         data = {
@@ -380,6 +386,22 @@ export function portalTests(path: PortalPath) {
     await screen.findByText(platform ? 'No gyms match this selection.' : 'No matching branches')
     expect(screen.queryByRole('button', { name: platform ? 'Register gym' : 'Add branch' })).toBeNull()
   })
+  if (platform)
+    it('shows authorized tenant growth and SaaS subscription plan analytics', async () => {
+      const organization=vi.fn(async(route:string)=>route==='billing/summary'?{
+        gyms:2,active:1,trials:0,monthly:1,yearly:0,expiring:0,overdue:0,cancelled:1,
+        planDistribution:[{code:'STANDARD',version:2,name:'Standard',total:1,active:1,trial:0}],
+        currencies:[{currency:'PKR',mrr:100,arr:1200,collected:100,outstanding:0}],
+      }:{total:2,active:1,pending:0,suspended:1,branches:3,growth:[{month:'2026-12-01',tenants:2}],recent:[]})
+      render(<QueryClientProvider client={new QueryClient()}>
+        <Commercial session={{organization} as unknown as Session}/>
+        <Totals session={{organization} as unknown as Session}/>
+      </QueryClientProvider>)
+      expect(await screen.findByText('Subscription plan distribution')).toBeVisible()
+      expect(screen.getByText(/Standard.*STANDARD@v2/)).toBeVisible()
+      const growth=await screen.findByRole('table',{name:'Tenant registrations by month'})
+      expect(growth.textContent).toContain('2')
+    })
   if (platform)
     it('retains wizard values and applies regional defaults before submission', async () => {
       user.permissions.push('tenants.view', 'tenants.create')

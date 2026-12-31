@@ -136,15 +136,23 @@ internal static class CommercialApi
             trials = states.Count(x => x.Status == "Trial"),
             monthly = active.Count(x => !x.Terms.Annual),
             yearly = active.Count(x => x.Terms.Annual),
+            cancelled = states.Count(x => x.Status == "Cancelled"),
             expiring = active.Count(x => x.End <= today.AddDays(30)),
             overdue = invoices.Count(x => x.Status == "Overdue"),
-            currencies = invoices.GroupBy(x => x.Invoice.Period.Plan.Currency).Select(g =>
+            planDistribution = states.Where(x=>x.Current is not null)
+                .GroupBy(x=>(x.Current!.Plan.Code,x.Current.Plan.Version,x.Current.Plan.Name))
+                .Select(g=>new {code=g.Key.Code,version=g.Key.Version,name=g.Key.Name,total=g.Count(),active=g.Count(x=>x.Status=="Active"),trial=g.Count(x=>x.Status=="Trial")})
+                .OrderBy(x=>x.code,StringComparer.Ordinal).ThenBy(x=>x.version).ToArray(),
+            currencies = active.Select(x=>x.Plan.Currency).Concat(invoices.Select(x=>x.Invoice.Period.Plan.Currency))
+                .Distinct(StringComparer.Ordinal).OrderBy(x=>x,StringComparer.Ordinal).Select(currency =>
             {
-                var annual = active.Where(x => x.Plan.Currency == g.Key).Sum(x =>
+                var annual = active.Where(x => x.Plan.Currency == currency).Sum(x =>
                 {
                     var line = Ledger.Price(x); return (line.Price - line.Discount) * (x.Terms.Annual ? 1 : 12);
                 });
-                return new { currency = g.Key, mrr = Math.Round(annual / 12, 2), arr = annual, collected = g.Sum(x => x.Paid), outstanding = g.Sum(x => x.Due) };
+                var matching=invoices.Where(x=>x.Invoice.Period.Plan.Currency==currency).ToArray();
+                return new { currency, mrr = Math.Round(annual / 12, 2), arr = annual,
+                    collected = matching.Sum(x => x.Paid), outstanding = matching.Sum(x => x.Due) };
             }).ToArray()
         };
     }

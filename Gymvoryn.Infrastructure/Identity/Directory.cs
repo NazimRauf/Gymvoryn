@@ -7,6 +7,7 @@ namespace Gymvoryn.Infrastructure.Identity;
 
 internal sealed record GymRow(Guid Id, string Code, string Name, int Status, long Version,
     string Email, string Currency, string Zone, string? Settings, Guid? DefaultBranch, bool? OwnerActive, DateTimeOffset CreatedAtUtc);
+internal sealed record TenantMonth(DateOnly Month, int Count);
 internal sealed record SiteRow(Guid Id, string Code, string Name, string Address, string? Phone, int Status, long Version);
 internal sealed record EditGym(long Version, GymInput Gym);
 internal sealed record EditSite(long Version, BranchInput Branch);
@@ -50,6 +51,15 @@ internal sealed partial class IdentityService
         var rows = DirectoryRows(w);
         var branches = await w.Db.Database.SqlQueryRaw<long>(
             "SELECT public.directory_branch_total() AS \"Value\"").SingleAsync(ct);
+        var today=DateOnly.FromDateTime(Now.UtcDateTime);
+        var firstMonth=new DateOnly(today.Year,today.Month,1).AddMonths(-11);
+        var firstMonthUtc=new DateTimeOffset(firstMonth.ToDateTime(TimeOnly.MinValue),TimeSpan.Zero);
+        var monthly=await w.Db.Database.SqlQuery<TenantMonth>($"""
+            SELECT date_trunc('month',"CreatedAtUtc" AT TIME ZONE 'UTC')::date AS "Month",count(*)::integer AS "Count"
+            FROM public."Tenants" WHERE "CreatedAtUtc">={firstMonthUtc}
+            GROUP BY date_trunc('month',"CreatedAtUtc" AT TIME ZONE 'UTC')::date ORDER BY 1
+            """).ToArrayAsync(ct);
+        var growthMap=monthly.ToDictionary(x=>x.Month,x=>x.Count);
         return new
         {
             total = await rows.CountAsync(ct),
@@ -57,6 +67,11 @@ internal sealed partial class IdentityService
             pending = await rows.CountAsync(x => x.Status == 1 && x.OwnerActive == false, ct),
             suspended = await rows.CountAsync(x => x.Status == 2, ct),
             branches,
+            growth=Enumerable.Range(0,12).Select(offset=>
+            {
+                var month=firstMonth.AddMonths(offset);
+                return new {month,tenants=growthMap.GetValueOrDefault(month)};
+            }).ToArray(),
             recent = await rows.OrderByDescending(x => x.CreatedAtUtc).Take(5)
                 .Select(x => new { x.Id, x.Name, x.CreatedAtUtc }).ToArrayAsync(ct)
         };

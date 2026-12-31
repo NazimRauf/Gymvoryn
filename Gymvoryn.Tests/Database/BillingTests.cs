@@ -30,6 +30,10 @@ public sealed partial class PostgresTests
         Assert.Equal(1200, amounts.GetProperty("arr").GetDecimal());
         Assert.Equal(100, amounts.GetProperty("mrr").GetDecimal());
         Assert.Equal(100, amounts.GetProperty("collected").GetDecimal());
+        var plan=Assert.Single(totals.GetProperty("planDistribution").EnumerateArray());
+        Assert.Equal("TEST",plan.GetProperty("code").GetString());
+        Assert.Equal(1,plan.GetProperty("total").GetInt32());
+        Assert.Equal(1,plan.GetProperty("active").GetInt32());
         history.Add(State().Decide(new("suspend", Guid.NewGuid(), 3), id, now));
         Assert.Null(State().Read(day).Entitlement);
         history.Add(State().Decide(new("resume", Guid.NewGuid(), 4), id, now));
@@ -38,6 +42,26 @@ public sealed partial class PostgresTests
         Assert.Throws<BillingRule>(() => State().Decide(new("renew", Guid.NewGuid(), 6), id, now));
         Assert.Equal("GracePeriod", State().Read(day.AddMonths(1).AddDays(1)).Status);
         Assert.Equal(2, State().Read(day).Invoices.Length);
+    }
+
+    [Fact]
+    public void PlatformMrrIncludesActiveCurrenciesWithoutInvoiceRows()
+    {
+        var day=new DateOnly(2028,1,31);
+        var plan=new Plan("USD",1,"Platform","Fixture","USD",80m,800m,0,2,3,4,5,6,["reports"],true);
+        var terms=new Terms("USD",1,false,5,2,false);
+        var period=new Period(Guid.NewGuid(),plan,terms,day,0,day,day.AddMonths(1),false);
+        var tenant=Guid.NewGuid();
+        var state=new Statement(tenant,"Fixture",1,"Active",period,null,
+            new Entitlement(tenant,period.Subscription,1,plan,day,period.End),[],[]);
+
+        var summary=System.Text.Json.JsonSerializer.SerializeToElement(CommercialApi.Summary([state],day));
+        var currency=Assert.Single(summary.GetProperty("currencies").EnumerateArray());
+        Assert.Equal("USD",currency.GetProperty("currency").GetString());
+        Assert.Equal(80m,currency.GetProperty("mrr").GetDecimal());
+        Assert.Equal(960m,currency.GetProperty("arr").GetDecimal());
+        Assert.Equal(0m,currency.GetProperty("collected").GetDecimal());
+        Assert.Equal("USD",Assert.Single(summary.GetProperty("planDistribution").EnumerateArray()).GetProperty("code").GetString());
     }
 
     [PostgresFact]

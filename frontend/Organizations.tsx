@@ -190,6 +190,7 @@ export function Totals({ session }: { session: Session }) {
     pending: number
     suspended: number
     branches: number
+    growth: { month: string; tenants: number }[]
     recent: Row[]
   }>(session, 'tenants/statistics')
   if (!d) return isLoading ? <Skeleton /> : <p>Registry statistics unavailable</p>
@@ -210,6 +211,12 @@ export function Totals({ session }: { session: Session }) {
         ))}
       </div>
       <p>Recent registrations · {d.recent.map((r) => r.name).join(' · ') || 'None'}</p>
+      <div className="table-scroll"><table><caption>Tenant registrations by month</caption>
+        <thead><tr><th scope="col">Month</th><th scope="col">New tenants</th></tr></thead>
+        <tbody>{d.growth.map((row) => <tr key={row.month}><th scope="row">
+          {new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(row.month + 'T12:00:00Z'))}
+        </th><td>{row.tenants.toLocaleString()}</td></tr>)}</tbody>
+      </table></div>
     </Card>
   )
 }

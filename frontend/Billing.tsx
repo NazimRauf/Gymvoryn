@@ -64,6 +64,8 @@ type Summary = {
   yearly: number
   expiring: number
   overdue: number
+  cancelled: number
+  planDistribution: {code:string;version:number;name:string;total:number;active:number;trial:number}[]
   currencies: { currency: string; mrr: number; arr: number; collected: number; outstanding: number }[]
 }
 const limits = ['branches', 'installations', 'devices', 'staff', 'members'] as const
@@ -104,6 +106,7 @@ export function Commercial({ session }: { session: Session }) {
             Yearly: s.yearly,
             'Expires in 30 days': s.expiring,
             Overdue: s.overdue,
+            Cancelled: s.cancelled,
           }).map(([k, v]) => (
             <div key={k}>
               {k}
@@ -126,6 +129,12 @@ export function Commercial({ session }: { session: Session }) {
             ))}
           </div>
         ))}
+        <h3>Subscription plan distribution</h3>
+        {s.planDistribution.length?<div className="table-scroll"><table><caption>Platform SaaS subscriptions by stored plan version</caption>
+          <thead><tr><th scope="col">Plan version</th><th scope="col">Total</th><th scope="col">Active</th><th scope="col">Trial</th></tr></thead>
+          <tbody>{s.planDistribution.map(row=><tr key={`${row.code}@${row.version}`}><th scope="row">{row.name} · {row.code}@v{row.version}</th>
+            <td>{row.total.toLocaleString()}</td><td>{row.active.toLocaleString()}</td><td>{row.trial.toLocaleString()}</td></tr>)}</tbody>
+        </table></div>:<p>No plan distribution data is available.</p>}
       </Card>
     </div>
   )
