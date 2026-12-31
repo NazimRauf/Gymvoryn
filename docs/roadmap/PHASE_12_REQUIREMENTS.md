@@ -369,3 +369,5 @@ Current verified implementation source checkpoint: `7351ee8` (`Add platform oper
 ### External owner verification correction
 
 Separate, user-reported normal Developer PowerShell runs: `cb60600`: 311 discovered, 269 passed, 0 failed, 42 PostgreSQL-dependent skipped. `64d54fe`: 312 discovered, 270 passed, 0 failed, 42 skipped, 5 NU1900 connectivity warnings. Neither covers `559c6cf` or Prompt 65 source. Do not combine counts.
+
+| Latest comparison checkpoint | Implemented; partially verified | `0dae1b8f79bf016e2c06f7d91c99ed1aa8283693`. Full solution compile, Gym Web 34/34 and SuperAdmin 19/19, both React production builds and lint passed. New backend xUnit source cases compiled but current VSTest executed 0; no PostgreSQL verification. |

@@ -289,3 +289,7 @@ Remove-Item Env:NUGET_PACKAGES
 ```
 
 `pg_ctl.exe`, `initdb.exe` and `postgres.exe` were not found on the execution PATH and no approved isolated PostgreSQL endpoint was supplied. Do not provision a service. Use the approved disposable loopback pair and seven `GYM_TEST_*` variables in `docs/development/DATABASE_SETUP.md`; add `GYM_TEST_CLOUD_REPORT_WORKER` for the narrowly provisioned worker login before qualifying grants/RLS. Every database, worker, artifact and migration gate remains open. Phase 13 is unopened.
+
+### Prompt 65 checkpoint
+
+Comparison source checkpoint: `0dae1b8f79bf016e2c06f7d91c99ed1aa8283693` (`Add period comparisons to business reports`). Full Release solution build passed with 0 errors/5 NU1900; Gym Web 34/34 and SuperAdmin 19/19; both production builds, both application ESLint checks and shared frontend lint passed. Current-source backend xUnit still executed 0 because the testhost/data-collector handshake timed out. No PostgreSQL evidence. The separate owner runs at `cb60600` and `64d54fe` remain historical only.
