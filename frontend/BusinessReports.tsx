@@ -1,4 +1,4 @@
-import {useEffect,useState,type FormEvent} from 'react'
+import {useState,type FormEvent} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import type {Session} from './client'
 import {formatAmount,type Locale} from './region'
@@ -49,6 +49,7 @@ type ReportSchedule={id:string;reportId:string;cadence:'daily'|'weekly'|'monthly
 type ReportRun={id:string;schedule:string;report:string;branch:string;dueAt:string;state:string;from:string;to:string;
   currency:string;format:'csv'|'xlsx'|'pdf';failure:string|null;attempts:number;createdAt:string;generatedAt:string|null;
   fileSize:number|null;expiresAt:string|null;containsFinancialData:boolean}
+type ScheduleOverrides={reportId:string;cadence?:'daily'|'weekly'|'monthly';localTime?:string;timeZone?:string;weekday?:number;monthDay?:number}
 const date=(value:string)=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'))
 const amount=(value:number,currency:string,locale:Locale)=>formatAmount(value,locale,currency)
 const count=(value:number|null)=>value==null?'Unavailable':value.toLocaleString()
@@ -64,11 +65,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
   const [savedRange,setSavedRange]=useState('last-30-days')
   const [savedComparison,setSavedComparison]=useState('none')
   const [savedFormat,setSavedFormat]=useState<'csv'|'xlsx'|'pdf'>('xlsx')
-  const [scheduleCadence,setScheduleCadence]=useState<'daily'|'weekly'|'monthly'>('weekly')
-  const [scheduleTime,setScheduleTime]=useState('09:00')
-  const [scheduleZone,setScheduleZone]=useState('Asia/Karachi')
-  const [scheduleWeekday,setScheduleWeekday]=useState(1)
-  const [scheduleMonthDay,setScheduleMonthDay]=useState(1)
+  const [scheduleOverrides,setScheduleOverrides]=useState<ScheduleOverrides>()
   const canFinance=permissions.includes('finance.reports')
   const canExport=permissions.includes('reports.export')
   const saved=useQuery({queryKey:['saved-business-reports'],retry:false,
@@ -80,15 +77,19 @@ export default function BusinessReports({session,branch,branches=[],permissions,
       `gym/reports/saved/${selectedSaved!.id}/schedule`,undefined,signal)})
   const runs=useQuery({queryKey:['saved-business-report-runs',selectedSaved?.id],retry:false,
     enabled:!!selectedSaved && !session.local && permissions.includes('reports.view'),
-    queryFn:({signal})=>session.organization<{page:number;pageSize:number;hasMore:boolean;items:ReportRun[]}>(
+    queryFn:({signal})=>session.organization<{page:number;pageSize:number;hasMore:boolean;serverNow:string;items:ReportRun[]}>(
       `gym/reports/saved/${selectedSaved!.id}/runs`,undefined,signal)})
-  useEffect(()=>{
-    const value=schedule.data?.schedule
-    if(!value) return
-    setScheduleCadence(value.cadence);setScheduleTime(value.localTime.slice(0,5));setScheduleZone(value.timeZone)
-    if(value.weekday) setScheduleWeekday(value.weekday)
-    if(value.monthDay) setScheduleMonthDay(value.monthDay)
-  },[schedule.data])
+  const storedSchedule=schedule.data?.schedule
+  const overrides=scheduleOverrides?.reportId===selectedSaved?.id?scheduleOverrides:undefined
+  const scheduleCadence=overrides?.cadence??storedSchedule?.cadence??'weekly'
+  const scheduleTime=overrides?.localTime??storedSchedule?.localTime.slice(0,5)??'09:00'
+  const scheduleZone=overrides?.timeZone??storedSchedule?.timeZone??'Asia/Karachi'
+  const scheduleWeekday=overrides?.weekday??storedSchedule?.weekday??1
+  const scheduleMonthDay=overrides?.monthDay??storedSchedule?.monthDay??1
+  const updateSchedule=(value:Partial<Omit<ScheduleOverrides,'reportId'>>)=>{
+    if(!selectedSaved) return
+    setScheduleOverrides(current=>({...(current?.reportId===selectedSaved.id?current:{reportId:selectedSaved.id}),...value}))
+  }
   const report=useQuery({queryKey:['business-report',branch,applied,canFinance],retry:false,
     enabled:!!branch && !session.local && permissions.includes('reports.view'),
     queryFn:({signal})=>session.organization<Report>(`gym/reports?branch=${encodeURIComponent(branch)}&currency=PKR${
@@ -170,7 +171,8 @@ export default function BusinessReports({session,branch,branches=[],permissions,
       if(item.format==='xlsx'||item.format==='pdf') {
         const blob=await session.organizationBlob(result.url)
         const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url
-        const safeName=item.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').slice(0,80)||'saved-report'
+        const safeName=Array.from(item.name.replace(/[<>:"/\\|?*]/g,'-'),character=>
+          character.charCodeAt(0)<32?'-':character).join('').slice(0,80)||'saved-report'
         link.download=`${safeName}.${item.format}`;link.click()
         setTimeout(()=>URL.revokeObjectURL(url),1000)
       } else {
@@ -191,6 +193,7 @@ export default function BusinessReports({session,branch,branches=[],permissions,
         weekday:scheduleCadence==='weekly'?scheduleWeekday:null,
         monthDay:scheduleCadence==='monthly'?scheduleMonthDay:null,enabled,
         maxAttempts:current?.maxAttempts??3,retryMinutes:current?.retryMinutes??5,version:current?.version??0})
+      setScheduleOverrides(undefined)
       await schedule.refetch();await runs.refetch();await saved.refetch();notify(enabled?'Schedule saved. Hosted execution is enabled.':'Schedule disabled.')
     } catch {notify('Could not update this schedule. Access may have changed.')}
   }
@@ -282,14 +285,14 @@ export default function BusinessReports({session,branch,branches=[],permissions,
             {schedule.data.schedule.next?` · Next planned: ${new Date(schedule.data.schedule.next).toLocaleString()}`:''}
             {schedule.data.schedule.last?` · Last execution: ${new Date(schedule.data.schedule.last).toLocaleString()}`:''}</p>}
           <form className="row" onSubmit={event=>{event.preventDefault();void saveSchedule(true)}}>
-            <label>Frequency<select aria-label="Report schedule frequency" value={scheduleCadence} onChange={event=>setScheduleCadence(event.target.value as 'daily'|'weekly'|'monthly')}>
+            <label>Frequency<select aria-label="Report schedule frequency" value={scheduleCadence} onChange={event=>updateSchedule({cadence:event.target.value as 'daily'|'weekly'|'monthly'})}>
               <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
-            <label>Execution time<input aria-label="Report schedule time" type="time" value={scheduleTime} onChange={event=>setScheduleTime(event.target.value)}/></label>
-            <label>Timezone<input aria-label="Report schedule timezone" maxLength={80} value={scheduleZone} onChange={event=>setScheduleZone(event.target.value)}/></label>
-            {scheduleCadence==='weekly'&&<label>Weekday<select aria-label="Report schedule weekday" value={scheduleWeekday} onChange={event=>setScheduleWeekday(Number(event.target.value))}>
+            <label>Execution time<input aria-label="Report schedule time" type="time" value={scheduleTime} onChange={event=>updateSchedule({localTime:event.target.value})}/></label>
+            <label>Timezone<input aria-label="Report schedule timezone" maxLength={80} value={scheduleZone} onChange={event=>updateSchedule({timeZone:event.target.value})}/></label>
+            {scheduleCadence==='weekly'&&<label>Weekday<select aria-label="Report schedule weekday" value={scheduleWeekday} onChange={event=>updateSchedule({weekday:Number(event.target.value)})}>
               <option value={1}>Monday</option><option value={2}>Tuesday</option><option value={3}>Wednesday</option><option value={4}>Thursday</option>
               <option value={5}>Friday</option><option value={6}>Saturday</option><option value={7}>Sunday</option></select></label>}
-            {scheduleCadence==='monthly'&&<label>Day of month<input aria-label="Report schedule month day" type="number" min={1} max={31} value={scheduleMonthDay} onChange={event=>setScheduleMonthDay(Number(event.target.value))}/></label>}
+            {scheduleCadence==='monthly'&&<label>Day of month<input aria-label="Report schedule month day" type="number" min={1} max={31} value={scheduleMonthDay} onChange={event=>updateSchedule({monthDay:Number(event.target.value)})}/></label>}
             <Button type="submit" disabled={!canExport}>Save and enable schedule</Button>
             <Button type="button" disabled={!canExport||!schedule.data?.schedule?.enabled} onClick={()=>void saveSchedule(false)}>Disable schedule</Button>
             <Button type="button" disabled={!canExport||!schedule.data?.schedule} onClick={()=>void deleteSchedule()}>Delete schedule</Button>
@@ -299,10 +302,10 @@ export default function BusinessReports({session,branch,branches=[],permissions,
             runs.data?.items?.length?<div className="table-scroll"><table><caption>Scheduled report runs for this saved report</caption>
               <thead><tr><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Period</th><th scope="col">Format</th><th scope="col">Details</th></tr></thead>
               <tbody>{runs.data.items.map(item=><tr key={item.id}><td>{new Date(item.dueAt).toLocaleString()}</td>
-                <td>{item.state==='retry_wait'?'Retry pending':item.state==='running'?'Running':item.state==='completed'&&item.expiresAt&&Date.parse(item.expiresAt)<=Date.now()?'Expired':item.state}</td>
+                <td>{item.state==='retry_wait'?'Retry pending':item.state==='running'?'Running':item.state==='completed'&&item.expiresAt&&runs.data?.serverNow&&Date.parse(item.expiresAt)<=Date.parse(runs.data.serverNow)?'Expired':item.state}</td>
                 <td>{date(item.from)} – {date(item.to)}</td><td>{item.format.toUpperCase()}</td><td>
                   {item.failure&&<span>{item.failure} · </span>}{item.expiresAt&&<span>Expires {new Date(item.expiresAt).toLocaleString()} · </span>}
-                  {item.state==='completed'&&item.expiresAt&&Date.parse(item.expiresAt)>Date.now()&&<Button type="button" onClick={()=>void downloadRun(item)}>Download</Button>}
+                  {item.state==='completed'&&item.expiresAt&&runs.data?.serverNow&&Date.parse(item.expiresAt)>Date.parse(runs.data.serverNow)&&<Button type="button" onClick={()=>void downloadRun(item)}>Download</Button>}
                 </td></tr>)}</tbody></table></div>:<p>No scheduled reports have run yet.</p>}
         </>}
       </section>}

@@ -274,8 +274,8 @@ Checkpoint 88389a8 records the Gym Web PDF action and saved PDF selection; front
 | Local font / Unicode | Partially implemented | Local Windows Arial resolution; no redistributed font. Unicode Café metadata present. Urdu shaping and visual glyph coverage not qualified. |
 | Schedule CRUD | Implemented in source | New version-checked, tenant/account/branch scoped soft-delete route; create/update/enable/disable already existed. No PostgreSQL execution. |
 | Schedule management UI | Implemented; Gym Web unit-verified | Frequency/time/timezone/day, save-enable, disable, delete, next planned time; clearly says execution/history unavailable. 33/33 frontend tests passed. |
-| Hosted scheduler and generated history | Unavailable | No due-job discovery/claim, executor, retries, protected artifact persistence, run history/download, expiry or retention. |
-| SuperAdmin operational analytics | Partially implemented | Prior tenant growth/subscription/MRR/ARR remains. Installation/device/licensing/sync/backup operational expansion was not added in this batch. |
+| Hosted scheduler and generated history | Implemented but database-unverified | Later Prompt 62/63 source added worker execution, role-bound artifacts, history/download and expiry handling. PostgreSQL leases/RLS/concurrency/restart qualification remains open. |
+| SuperAdmin operational analytics | Implemented but database-unverified | Later Prompt 64 source adds bounded installation/device/licensing/synchronization/backup aggregates and SuperAdmin UI; see Prompt 64 status delta below for exact fields and evidence limits. |
 | Full solution build | Verified | Release build 0 warnings/errors with process-local package cache override. |
 | PostgreSQL/RLS and report API | Deferred | No approved isolated PostgreSQL run; preserve migration, forced-RLS, tenant/branch and authorization blockers. |
 
@@ -313,11 +313,28 @@ Verification checkpoint `39d4c16`: solution build and both frontends verified as
 | Durable Data Protection key ring | Partially implemented | Existing directory, SHA-256-pinned CurrentUser protector cert, app isolation, previous cert pins and shared-ring flag. No ACL changes. Restart, certificate rotation, host replacement and multi-host recovery not verified. |
 | Permission revocation during report execution | Implemented in source; build verified | Account and custom role rechecked and locked before publication; branch, permission, financial entitlement and license revalidated. DB concurrency behavior unverified. |
 | xUnit for Prompt 63 source | Not executed | Focused VSTest matched one assembly, then data-collector loopback connection timed out after 15 seconds; exit 1, 0 tests executed. Test assembly builds. |
-| SuperAdmin operational aggregate | Partially implemented | Existing tenant/SaaS aggregate analytics and per-tenant installation/backup/license views remain. Cross-tenant utilization, device quota, license trend, sync health and backup readiness aggregate endpoint is still not complete. |
+| SuperAdmin operational aggregate | Implemented but unverified | Current source adds bounded platform aggregate analytics and dashboard views for installation/device quota, status, manufacturer/model/family evidence, license expiry/event trends, current sync checkpoints and backup coverage/failure/overdue indicators. Backend xUnit and PostgreSQL/RLS execution are still unverified. Synthetic provenance, physical configuration/verification, connectivity and restore qualification are explicitly unavailable. |
 | PDF reader / crash follow-up | Deferred | Existing renderer preserved. No new desktop reader evidence; `PdfCheck.exe` exception origin remains unresolved. |
 | PostgreSQL qualification | Deferred | Migration inventory source is now local 11 / cloud 18; no migration, RLS or worker test ran against approved isolated PostgreSQL. |
 
 All other checklist entries retain their prior status. Do not interpret this delta as closing database, export authorization, hardware, backup/recovery or production release gates.
+
+## Prompt 64 status delta — operational aggregates and cleanup
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| Installation aggregate | Implemented but unverified | Totals, active/suspended-or-pending/revoked/replaced, commercial quota consumption, and monthly registrations use platform tenant data. Quota consumption follows active + suspended + pending, matching `CommercialApi.RequireCapacity`; revoked/replaced do not consume quota. No PostgreSQL execution. |
+| Device aggregate | Implemented but unverified | Persisted current device registration/configuration records, enabled/disabled/unknown states, manufacturer/model/family and catalog evidence, quota usage, monthly registration events. Model and tenant drilldowns have separate bounded pagination. Catalog candidates are not counted as registered integrations. |
+| Physical/synthetic/device connectivity claims | Partially implemented | API/UI return explicit unavailable reasons; current persisted records cannot prove synthetic provenance, configured physical presence, physical qualification or current network connectivity. |
+| License aggregate | Implemented but unverified | Active, expired, revoked, 7/15/30/90-day windows and monthly issue/revoke event counts are sourced from installation keys and license events. Counts are current-state windows; growth rows are event counts, not net license growth. |
+| Synchronization aggregate | Implemented but unverified | Current checkpoint counts, pending/failure counters, 24-hour contact staleness and latest reported completion. Historical failure trend is unavailable because history is not persisted. |
+| Backup/recovery aggregate | Implemented but unverified | Configured branch policies, reported states, failed/overdue counts and latest successful artifact timestamp. Restore qualification/recovery readiness remain unavailable pending real restore qualification. |
+| SuperAdmin UI | Unit verified | Accessible summary cards, filter controls, tables for trend and manufacturer/model evidence, loading/error/unavailable/empty states and freshness. SuperAdmin 19/19 and Gym Web 34/34 pass on current frontend source. |
+| Aggregate authorization and RLS | Implemented in source; database unverified | Platform route requires `tenants.view`, rejects tenant-scoped principals and bounds tenant fan-out. Platform console tenant discovery and scoped reads rely on existing DB identities/RLS. No approved isolated PostgreSQL was available; forced RLS and cross-tenant behavior remain release blockers. |
+| Worker security review | Implemented in source; database unverified | Dedicated `gym_report_worker` connection/grants and RLS source remain fail-closed; existing execution-time checks are retained. Artifact expiry cleanup is now limited to 100 rows per worker pass using `FOR UPDATE SKIP LOCKED`. Database leases, grants, retention and concurrent behavior are unverified. |
+| New backend unit tests | Implemented but unverified | Added status/quota and zero-filled monthly trend tests. Latest focused VSTest failed before test execution because the testhost did not connect within 10 seconds. Do not count these as passed. |
+| Current verification | Partially verified | Full Release solution build 0 errors with 5 NU1900 advisory-source warnings. Gym Web 34/34 and SuperAdmin 19/19; both builds, both app ESLint and shared frontend ESLint pass. Offline production-only npm audits report 0 vulnerabilities. Backend xUnit executed 0 tests in the sandbox; PostgreSQL qualification remains deferred. |
+| Phase 12 completion | Not complete | Remaining persisted reporting requirements and all database/security/export/hardware release gates remain open. Phase 13 has not started. |
 
 ### Verification after checkpoint 6154a2b
 

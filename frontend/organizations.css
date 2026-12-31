@@ -37,6 +37,38 @@
   font-size: 2rem;
   font-variant-numeric: tabular-nums;
 }
+.platform-operations {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.platform-operations-filters,
+.platform-operations-trends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.platform-operations-trends {
+  align-items: start;
+}
+.platform-operations table {
+  width: 100%;
+}
+.platform-operations th,
+.platform-operations td {
+  padding: .55rem;
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+}
+.platform-operations th {
+  color: var(--text);
+}
+.platform-operations caption {
+  text-align: start;
+  font-weight: 700;
+  padding: .65rem 0;
+}
 .org-row {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;

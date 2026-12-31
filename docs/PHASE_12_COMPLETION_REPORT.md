@@ -289,3 +289,36 @@ Status: **PHASE 12 SOFTWARE FOUNDATION � PARTIAL VERIFICATION**. See `docs/roadm
 - Shared `frontend` has no package scripts of its own; its files are consumed from both application builds and covered by their ESLint invocation only where ESLint traverses the app project. A standalone shared-package lint command is unavailable.
 - Full .NET Release build is on this source and passed with 0 errors, 5 NU1900 warnings (NuGet vulnerability metadata unavailable). The test project compiles. Focused VSTest had 1 assembly match, then a 15-second data-collector connection timeout and 0 executed tests.
 - Git whitespace check passed. The checkpoint is local only; no remote push.
+
+## Prompt 64 continuation report — 2026-12-31
+
+Status remains **PHASE 12 SOFTWARE FOUNDATION — PARTIAL VERIFICATION**.
+
+### Platform operational analytics source
+
+Added platform endpoint `/api/v1/platform/analytics/operations` and integrated it into the existing SuperAdmin Organizations dashboard. The route requires the platform `tenants.view` authorization policy, rejects a tenant-scoped identity, validates filters and bounds the aggregation to 1,000 tenants, 100,000 installation/device history records per tenant, eight concurrent tenant jobs, 25 models per device page and 25 tenant rows per tenant page. A bound overrun returns unavailable rather than partial totals. The tenant and device page indices are distinct.
+
+Persisted metrics include installation status and quota use; configured device records by manufacturer/model/family with catalog evidence and enabled/disabled/unknown states; current active/expired/revoked licenses and 7/15/30/90-day expiry windows; monthly installation/device/license-event rows; current checkpoint pending/failure counts, 24-hour contact staleness and last reported completion; backup policy coverage and reported/failed/overdue status. Existing tenant growth and SaaS plan/MRR/ARR analytics remain in their existing surfaces. No gym member identities or gym financial transactions were added to the platform response.
+
+Unavailable evidence is explicit: synthetic device provenance, physical device configuration/verification, live device connectivity, historical synchronization failure trend, actual restore qualification and recovery readiness. Catalog candidate count does not represent deployed device integrations. License trend is issue/revoke event volume, not net active-license growth. Backup policy presence is not evidence of successful recovery.
+
+### Worker security follow-up
+
+The source retains a dedicated `ReportWorkerDatabase` connection and `gym_report_worker` identity for tenant-scoped work. Migration source checks the role is non-inheriting and non-privileged, has no memberships and grants bounded tables/columns under existing forced RLS policies. The hosted service uses the existing `gym_console` identity only to enumerate tenant IDs, then switches to the dedicated worker identity for tenant data. It does not use the worker role to bypass tenant RLS. Execution revalidates tenant/account/branch/schedule/permissions/financial permission/entitlements before generation and again before protected publication; download reauthorizes and checks expiry/finance permission.
+
+Data Protection uses application isolation and needs an existing fully qualified non-reparse key-ring path plus SHA-256-pinned private-key protector certificate. Missing configuration disables the worker. Prior protector certificate pins are supported. No key ring/certificate was provisioned or tested. Role grants, RLS, tenant enumeration boundary, lease locking, atomic claims, revocation races, encryption, artifact download and cleanup remain PostgreSQL/deployment-unverified. Review found the cleanup query was unbounded; each worker pass now expires no more than 100 artifacts using `FOR UPDATE SKIP LOCKED` and preserves run rows/audit metadata.
+
+### Verification
+
+- Full solution Release build: succeeded, 0 errors, 5 NU1900 warnings because NuGet advisory metadata was unavailable; build used only a process-scoped `NUGET_PACKAGES` path.
+- Gym Web: 34/34 passed. SuperAdmin: 19/19 passed. These are separate app runs.
+- Both React production builds: succeeded. Gym Web ESLint, SuperAdmin ESLint and shared frontend ESLint: passed.
+- Offline production-only npm advisory audits: 0 vulnerabilities for Gym Web and 0 for SuperAdmin; development dependencies were excluded from these offline audits.
+- Backend current-source focused VSTest: one assembly matched, then testhost connection timed out after 10 seconds (exit 1; 0 tests executed). Diagnostic file: `%TEMP%\\Gymvoryn-prompt64-platform-ops-verified-source.diag.log`. No backend test pass is claimed. Owner-provided parent-source result is still 311 discovered/269 passed/0 failed/42 PostgreSQL skipped at `cb60600`; it does not cover the present source.
+- No approved isolated PostgreSQL was available and no database was provisioned or used.
+
+### Outstanding gates
+
+Report aggregate SQL, console/discovery and tenant-scoped identity boundaries, forced RLS, new worker role grants, current-source backend xUnit, cross-tenant/branch behavior, query performance, real migration and worker execution remain unverified. Historical collection/saved comparison breadth and other checklist partials remain to be reviewed; do not claim all Phase 12 requirements complete. PDF desktop visual inspection, font/Unicode/Urdu shaping and prior `PdfCheck.exe` crash origin remain unresolved. Preserve backup/recovery, accounting, vendor/physical device, bidirectional device push, standalone operation, offline staff authentication, disconnected financial posting, Phase 13 appearance, installer and secure-update blockers.
+
+The exact normal Developer PowerShell command for fresh backend xUnit execution is recorded in `docs/roadmap/CURRENT_TASK.md`. Phase 13 has not started.

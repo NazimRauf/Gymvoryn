@@ -173,7 +173,7 @@ export function portalTests(path: PortalPath) {
     expect(organization).toHaveBeenCalledWith(expect.stringContaining('gym/reports?branch=branch&currency=PKR'),undefined,expect.anything())
   })
   if (!platform) it('creates account-scoped saved report preferences without storing report data',async()=>{
-    const organization=vi.fn(async (route:string,data?:unknown) => {
+    const organization=vi.fn(async (route:string) => {
       if(route==='gym/reports/saved')return {total:0,items:[]}
       if(route.startsWith('gym/reports?branch='))return {from:'2026-12-01',to:'2026-12-30',currency:'PKR',
         members:null,attendance:null,memberships:null,finance:null,daily:[]}
@@ -213,6 +213,28 @@ export function portalTests(path: PortalPath) {
     await waitFor(()=>expect(organization).toHaveBeenCalledWith('gym/reports/saved/saved-1/schedule',expect.objectContaining({
       cadence:'weekly',localTime:'09:00',timeZone:'Asia/Karachi',weekday:1,enabled:true,version:0})))
     expect(await screen.findByRole('status')).toHaveTextContent('Hosted execution is enabled')
+  })
+  if (!platform) it('loads the saved schedule values without resetting them after the query resolves',async()=>{
+    const report={id:'saved-2',account:'owner',name:'Quarter close',type:'business',branches:['branch'],dateRange:'last-month',
+      from:null,to:null,comparison:'none',currency:'PKR',format:'xlsx',parameters:'{}',version:2,created:'2026-12-01',updated:'2026-12-01'}
+    const schedule={id:'schedule-2',reportId:'saved-2',cadence:'monthly',localTime:'17:45:00',timeZone:'Europe/London',
+      weekday:null,monthDay:12,enabled:true,next:'2027-01-12T17:45:00Z',last:null,status:'queued',failure:null,
+      attempts:0,maxAttempts:3,retryMinutes:5,version:3}
+    const organization=vi.fn(async(route:string)=>{
+      if(route==='gym/reports/saved') return {total:1,items:[report]}
+      if(route.startsWith('gym/reports?branch=')) return {from:'2026-12-01',to:'2026-12-30',currency:'PKR',members:null,attendance:null,memberships:null,finance:null,daily:[]}
+      if(route.endsWith('/schedule')) return {schedule,automaticDelivery:false,execution:'hosted-worker'}
+      if(route.endsWith('/runs')) return {page:1,pageSize:50,hasMore:false,serverNow:'2026-12-31T10:00:00Z',items:[]}
+      return {}
+    })
+    render(<QueryClientProvider client={new QueryClient()}><BusinessReports
+      session={{organization} as unknown as Session} branch="branch" locale="en-PK" permissions={['reports.view','reports.export']}/></QueryClientProvider>)
+    await screen.findByText('Quarter close')
+    fireEvent.click(screen.getByRole('button',{name:'Edit'}))
+    expect(await screen.findByLabelText('Report schedule frequency')).toHaveValue('monthly')
+    expect(screen.getByLabelText('Report schedule time')).toHaveValue('17:45')
+    expect(screen.getByLabelText('Report schedule timezone')).toHaveValue('Europe/London')
+    expect(screen.getByLabelText('Report schedule month day')).toHaveValue(12)
   })
   if (!platform) it('withholds financial report metrics without finance.reports',async()=>{
     const organization=vi.fn(async ()=>({from:'2026-12-01',to:'2026-12-01',currency:'PKR',
@@ -350,6 +372,27 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/history')) data = []
       else if (url.endsWith('/tenants/statistics')) data = {total:2,active:1,pending:0,suspended:1,branches:3,
         growth:[{month:'2026-12-01',tenants:2}],recent:[]}
+      else if (url.includes('/analytics/operations?')) data = {
+        available:true, refreshedAt:'2026-12-31T10:00:00Z',
+        scope:{tenantCount:2,from:'2026-10-01',to:'2026-12-31',page:1,pageSize:25},
+        installations:{totalRegistered:4,active:2,inactive:1,revoked:1,replaced:0,
+          quota:{used:3,limit:8,utilizationPercent:37.5},growth:[{month:'2026-12-01',count:2}]},
+        devices:{registered:2,enabled:1,disabled:1,stateUnknown:0,totalModels:1,
+          byModel:[{vendor:'ZKTeco',model:'DemoModel',family:'Demo',evidence:'Synthetic',registered:2,enabled:1,disabled:1,stateUnknown:0}],
+          byManufacturer:[{vendor:'ZKTeco',registered:2,enabled:1,disabled:1,stateUnknown:0}],
+          quota:{used:2,limit:6,utilizationPercent:33.3},growth:[{month:'2026-12-01',count:2}],
+          synthetic:{available:false,reason:'unknown'},configuredPhysical:{available:false,reason:'unknown'},
+          physicallyVerified:{available:false,reason:'unknown'},connectivity:{available:false,reason:'unknown'}},
+        licensing:{active:2,expired:1,revoked:1,expiringWithin7Days:0,expiringWithin15Days:1,
+          expiringWithin30Days:1,expiringWithin90Days:2,growth:[{month:'2026-12-01',count:3}]},
+        synchronization:{checkpoints:2,pending:1,failed:0,staleInstallations:0,
+          lastReportedSuccessfulSync:'2026-12-31T09:00:00Z',readiness:'pending'},
+        backup:{branchCount:2,configured:1,reported:1,failed:0,overdue:0,policyCoveragePercent:50,
+          lastSuccessfulBackup:'2026-12-31T08:00:00Z'},
+        tenants:[{tenant:'tenant-id',status:1,registeredDevices:2,totalInstallations:4,activeInstallations:2,
+          revokedInstallations:1,activeLicenses:2,expiredLicenses:1,pendingSync:1,failedSync:0,staleSync:0,
+          configuredBackups:1,failedBackups:0,overdueBackups:0}],totalTenantRows:1,
+      }
       else if (url.includes('/tenants?')) data = { items: [], total: 0 }
       else if (url.endsWith('/billing/summary')) data = {gyms:2,active:1,trials:0,monthly:1,yearly:0,expiring:0,overdue:0,cancelled:1,
         planDistribution:[{code:'STANDARD',version:2,name:'Standard',total:1,active:1,trial:0}],currencies:[{currency:'PKR',mrr:100,arr:1200,collected:100,outstanding:0}]}
@@ -431,7 +474,20 @@ export function portalTests(path: PortalPath) {
   })
   if (platform)
     it('shows authorized tenant growth and SaaS subscription plan analytics', async () => {
-      const organization=vi.fn(async(route:string)=>route==='billing/summary'?{
+      const organization=vi.fn(async(route:string)=>route.includes('analytics/operations')?{
+        available:true,refreshedAt:'2026-12-31T10:00:00Z',scope:{tenantCount:2,from:'2026-10-01',to:'2026-12-31',page:1,pageSize:25},
+        installations:{totalRegistered:4,active:2,inactive:1,revoked:1,replaced:0,quota:{used:3,limit:8,utilizationPercent:37.5},growth:[{month:'2026-12-01',count:2}]},
+        devices:{registered:2,enabled:1,disabled:1,stateUnknown:0,totalModels:1,
+          byModel:[{vendor:'ZKTeco',model:'DemoModel',family:'Demo',evidence:'Synthetic',registered:2,enabled:1,disabled:1,stateUnknown:0}],
+          byManufacturer:[{vendor:'ZKTeco',registered:2,enabled:1,disabled:1,stateUnknown:0}],quota:{used:2,limit:6,utilizationPercent:33.3},
+          growth:[{month:'2026-12-01',count:2}],synthetic:{available:false,reason:'unknown'},
+          configuredPhysical:{available:false,reason:'unknown'},physicallyVerified:{available:false,reason:'unknown'},connectivity:{available:false,reason:'unknown'}},
+        licensing:{active:2,expired:1,revoked:1,expiringWithin7Days:0,expiringWithin15Days:1,expiringWithin30Days:1,
+          expiringWithin90Days:2,growth:[{month:'2026-12-01',count:3}]},
+        synchronization:{checkpoints:2,pending:1,failed:0,staleInstallations:0,lastReportedSuccessfulSync:'2026-12-31T09:00:00Z',readiness:'pending'},
+        backup:{branchCount:2,configured:1,reported:1,failed:0,overdue:0,policyCoveragePercent:50,lastSuccessfulBackup:'2026-12-31T08:00:00Z'},
+        tenants:[],totalTenantRows:0,
+      }:route==='billing/summary'?{
         gyms:2,active:1,trials:0,monthly:1,yearly:0,expiring:0,overdue:0,cancelled:1,
         planDistribution:[{code:'STANDARD',version:2,name:'Standard',total:1,active:1,trial:0}],
         currencies:[{currency:'PKR',mrr:100,arr:1200,collected:100,outstanding:0}],
@@ -444,6 +500,10 @@ export function portalTests(path: PortalPath) {
       expect(screen.getByText(/Standard.*STANDARD@v2/)).toBeVisible()
       const growth=await screen.findByRole('table',{name:'Tenant registrations by month'})
       expect(growth.textContent).toContain('2')
+      expect(await screen.findByRole('heading',{name:'Operational analytics'})).toBeVisible()
+      expect(screen.getByText('Inactive installations')).toBeVisible()
+      expect(screen.getByRole('table',{name:'License events by month'}).textContent).toContain('3')
+      expect(screen.getByText(/physically verified devices unavailable/i)).toBeVisible()
     })
   if (platform)
     it('retains wizard values and applies regional defaults before submission', async () => {

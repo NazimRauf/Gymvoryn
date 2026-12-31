@@ -38,6 +38,7 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
 {
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ExecutionLimit = TimeSpan.FromMinutes(2);
+    private const int ArtifactCleanupBatchSize = 100;
     private readonly IDataProtector _protector = protection.CreateProtector("Gymvoryn.ScheduledReportArtifact.v1");
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -399,8 +400,13 @@ internal sealed class ScheduledReportWorker(IServiceScopeFactory scopes, TimePro
         await store.RunReportWorker(tenant,Guid.NewGuid(),async w=>
         {
             await w.Db.Database.ExecuteSqlInterpolatedAsync($"""
-                UPDATE public.report_runs SET state='expired',protected_content=NULL
-                WHERE tenant={tenant} AND state='completed' AND expires_at<={clock.GetUtcNow()}
+                WITH expired AS (
+                    SELECT id FROM public.report_runs
+                    WHERE tenant={tenant} AND state='completed' AND expires_at<={clock.GetUtcNow()}
+                    ORDER BY expires_at,id LIMIT {ArtifactCleanupBatchSize} FOR UPDATE SKIP LOCKED
+                )
+                UPDATE public.report_runs r SET state='expired',protected_content=NULL
+                FROM expired e WHERE r.tenant={tenant} AND r.id=e.id
                 """,w.Ct);
             return true;
         },ct);
@@ -567,7 +573,7 @@ internal static partial class MemberApi
                   AND branch=ANY({allowed}) AND (NOT contains_financial_data OR {p.Permissions.Contains("finance.reports")})
                   ORDER BY created_at DESC,id LIMIT 51 OFFSET {offset}
                 """).ToArrayAsync(ct);
-            return new {page=page??1,pageSize=50,hasMore=rows.Length>50,items=rows.Take(50).ToArray()};
+            return new {page=page??1,pageSize=50,hasMore=rows.Length>50,serverNow=clock.GetUtcNow(),items=rows.Take(50).ToArray()};
         },ct,"reports"));
 
         app.MapGet(root+"/runs/{run:guid}/download",(Guid run,IdentityStore store,RequestIdentity user,

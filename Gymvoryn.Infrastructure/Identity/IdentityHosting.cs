@@ -195,7 +195,11 @@ public static class IdentityHosting
             }).RequireAuthorization("branches.view");
 
         if (local) return;
-        if (platform) root.MapMachines();
+        if (platform)
+        {
+            root.MapMachines();
+            PlatformOperationalAnalytics.Map(root);
+        }
         if (platform)
             root.MapPost("/tenants", (GymRegistration input, IdentityService service, CancellationToken ct) =>
                 service.Onboard(input, ct)).RequireAuthorization("tenants.create");

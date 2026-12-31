@@ -217,8 +217,121 @@ export function Totals({ session }: { session: Session }) {
           {new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(row.month + 'T12:00:00Z'))}
         </th><td>{row.tenants.toLocaleString()}</td></tr>)}</tbody>
       </table></div>
+      <OperationalAnalytics session={session} />
     </Card>
   )
+}
+
+type OperationsData = {
+  available: boolean
+  reason?: string
+  refreshedAt?: string
+  scope?: { tenantCount: number; from: string; to: string; page: number; devicePage?: number; pageSize: number }
+  installations?: { totalRegistered: number; active: number; inactive: number; revoked: number; replaced: number;
+    quota: { used: number; limit: number; utilizationPercent: number | null } | null;
+    growth: { month: string; count: number }[] }
+  devices?: { registered: number; enabled: number; disabled: number; stateUnknown: number;
+    byModel: { vendor: string; model: string; family: string; evidence: string; registered: number;
+      enabled: number; disabled: number; stateUnknown: number }[]; totalModels: number;
+    growth: { month: string; count: number }[];
+    byManufacturer: { vendor: string; registered: number; enabled: number; disabled: number; stateUnknown: number }[];
+    quota: { used: number; limit: number; utilizationPercent: number | null } | null;
+    synthetic: { available: boolean; reason: string }; configuredPhysical: { available: boolean; reason: string };
+    physicallyVerified: { available: boolean; reason: string }; connectivity: { available: boolean; reason: string } }
+  licensing?: { active: number; expired: number; revoked: number; expiringWithin7Days: number;
+    expiringWithin15Days: number; expiringWithin30Days: number; expiringWithin90Days: number;
+    growth: { month: string; count: number }[] }
+  synchronization?: { checkpoints: number; pending: number; failed: number; staleInstallations: number;
+    lastReportedSuccessfulSync: string | null; readiness: string }
+  backup?: { branchCount: number; configured: number; reported: number; failed: number; overdue: number;
+    policyCoveragePercent: number | null; lastSuccessfulBackup: string | null }
+  tenants?: { tenant: string; status: number; registeredDevices: number; totalInstallations: number;
+    activeInstallations: number; revokedInstallations: number; activeLicenses: number; expiredLicenses: number;
+    pendingSync: number; failedSync: number; staleSync: number; configuredBackups: number;
+    failedBackups: number; overdueBackups: number }[]
+  totalTenantRows?: number
+}
+
+function OperationalAnalytics({ session }: { session: Session }) {
+  const [status, setStatus] = useState('')
+  const [manufacturer, setManufacturer] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [page, setPage] = useState(1)
+  const [devicePage, setDevicePage] = useState(1)
+  const params = new URLSearchParams({ page: String(page), devicePage: String(devicePage) })
+  if (status) params.set('tenantStatus', status)
+  if (manufacturer) params.set('manufacturer', manufacturer)
+  if (from) params.set('from', from)
+  if (to) params.set('to', to)
+  const report = useData<OperationsData>(session, 'analytics/operations?' + params.toString())
+  const data = report.data
+  return <section className="platform-operations" aria-labelledby="platform-operations-title">
+    <h2 id="platform-operations-title">Operational analytics</h2>
+    {data?.refreshedAt && <p>Data refreshed {new Date(data.refreshedAt).toLocaleString()}</p>}
+    {report.isError && data && <p role="alert">Refresh failed. The values shown are from the last successful refresh.</p>}
+    <div className="platform-operations-filters">
+      <Select label="Operational tenant status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
+        <option value="">All tenant statuses</option><option value="1">Active</option><option value="2">Suspended</option><option value="3">Closed</option><option value="4">Pending</option>
+      </Select>
+      <Select label="Device manufacturer" value={manufacturer} onChange={(e) => { setManufacturer(e.target.value); setDevicePage(1) }}>
+        <option value="">All manufacturers</option><option>ZKTeco</option><option>Hikvision</option><option>Dahua</option>
+      </Select>
+      <Field id="operations-from" label="Trend from" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1) }} />
+      <Field id="operations-to" label="Trend through" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1) }} />
+    </div>
+    {!data ? (report.isLoading ? <Skeleton /> : <p role="alert">Operational analytics are unavailable. Check connection and access.</p>) : !data.available ?
+      <p role="status">Platform aggregation unavailable: {data.reason}. No partial counts are presented.</p> : <>
+      <p>Aggregated across {data.scope?.tenantCount.toLocaleString()} tenant records · {data.scope?.from} through {data.scope?.to}.</p>
+      <div className="org-stats">
+        <div>Registered installations<strong>{data.installations?.totalRegistered.toLocaleString()}</strong></div>
+        <div>Active installations<strong>{data.installations?.active.toLocaleString()}</strong></div>
+        <div>Inactive installations<strong>{data.installations?.inactive.toLocaleString()}</strong></div>
+        <div>Revoked installations<strong>{data.installations?.revoked.toLocaleString()}</strong></div>
+        <div>Installation quota<strong>{data.installations?.quota ? `${data.installations.quota.used} / ${data.installations.quota.limit}` : 'Unavailable'}</strong></div>
+        <div>Registered devices<strong>{data.devices?.registered.toLocaleString()}</strong></div>
+        <div>Enabled / disabled devices<strong>{data.devices?.enabled.toLocaleString()} / {data.devices?.disabled.toLocaleString()}</strong></div>
+        <div>Device quota<strong>{data.devices?.quota ? `${data.devices.quota.used} / ${data.devices.quota.limit}` : 'Unavailable'}</strong></div>
+        <div>Active licenses<strong>{data.licensing?.active.toLocaleString()}</strong></div>
+        <div>Expired / revoked licenses<strong>{data.licensing?.expired.toLocaleString()} / {data.licensing?.revoked.toLocaleString()}</strong></div>
+        <div>Sync pending / failed<strong>{data.synchronization?.pending.toLocaleString()} / {data.synchronization?.failed.toLocaleString()}</strong></div>
+        <div>Backup coverage<strong>{data.backup?.policyCoveragePercent == null ? 'Unavailable' : `${data.backup.policyCoveragePercent}%`}</strong></div>
+        <div>Backups overdue / failed<strong>{data.backup?.overdue.toLocaleString()} / {data.backup?.failed.toLocaleString()}</strong></div>
+      </div>
+      <p>Licenses expiring within 7 / 15 / 30 / 90 days: {data.licensing?.expiringWithin7Days} / {data.licensing?.expiringWithin15Days} / {data.licensing?.expiringWithin30Days} / {data.licensing?.expiringWithin90Days}.</p>
+      <p>Sync readiness: {data.synchronization?.readiness}; last reported completion: {data.synchronization?.lastReportedSuccessfulSync ? new Date(data.synchronization.lastReportedSuccessfulSync).toLocaleString() : 'Unavailable'}; stale installations: {data.synchronization?.staleInstallations}.</p>
+      <p>Backup reports received {data.backup?.reported} of {data.backup?.configured} configured. Last successful backup: {data.backup?.lastSuccessfulBackup ? new Date(data.backup.lastSuccessfulBackup).toLocaleString() : 'Unavailable'}. Restore qualification remains unverified.</p>
+      <p>Device rows represent persisted configuration records. Synthetic provenance, physical installation, physical verification and device connectivity are unavailable where records do not establish them. Catalog candidates are not counted as verified devices.</p>
+      <p>Evidence states: synthetic devices {data.devices?.synthetic.available ? 'available' : 'unavailable'}; configured physical devices {data.devices?.configuredPhysical.available ? 'available' : 'unavailable'}; physically verified devices {data.devices?.physicallyVerified.available ? 'available' : 'unavailable'}; connectivity {data.devices?.connectivity.available ? 'available' : 'unavailable'}.</p>
+      <div className="platform-operations-trends">
+        <TrendTable title="Installation registrations by month" rows={data.installations?.growth ?? []} />
+        <TrendTable title="Device registration records by month" rows={data.devices?.growth ?? []} />
+        <TrendTable title="License events by month" rows={data.licensing?.growth ?? []} />
+      </div>
+      <div className="table-scroll"><table><caption>Device records by manufacturer</caption><thead><tr>
+        <th scope="col">Manufacturer</th><th scope="col">Registered</th><th scope="col">Enabled</th><th scope="col">Disabled</th><th scope="col">Unknown state</th>
+      </tr></thead><tbody>{data.devices?.byManufacturer.length ? data.devices.byManufacturer.map((x) => <tr key={x.vendor}>
+        <th scope="row">{x.vendor}</th><td>{x.registered}</td><td>{x.enabled}</td><td>{x.disabled}</td><td>{x.stateUnknown}</td>
+      </tr>) : <tr><td colSpan={5}>No persisted device records are available for this filter.</td></tr>}</tbody></table></div>
+      <div className="table-scroll"><table><caption>Registered device records by manufacturer and model</caption><thead><tr>
+        <th scope="col">Manufacturer</th><th scope="col">Model</th><th scope="col">Family</th><th scope="col">Catalog evidence</th>
+        <th scope="col">Registered</th><th scope="col">Enabled</th><th scope="col">Disabled</th><th scope="col">Unknown state</th>
+      </tr></thead><tbody>{data.devices?.byModel.length ? data.devices.byModel.map((x) => <tr key={`${x.vendor}-${x.model}`}>
+        <td>{x.vendor}</td><td>{x.model}</td><td>{x.family}</td><td>{x.evidence}</td><td>{x.registered}</td><td>{x.enabled}</td><td>{x.disabled}</td><td>{x.stateUnknown}</td>
+      </tr>) : <tr><td colSpan={8}>No matching registered device records.</td></tr>}</tbody></table></div>
+      <div className="row"><Button disabled={devicePage <= 1} onClick={() => setDevicePage(devicePage - 1)}>Previous device page</Button>
+        <span>Device page {devicePage} · {data.devices?.totalModels?.toLocaleString()} manufacturer/model groups</span>
+        <Button disabled={devicePage * 25 >= (data.devices?.totalModels ?? 0)} onClick={() => setDevicePage(devicePage + 1)}>Next device page</Button></div>
+      <div className="row"><Button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous tenant page</Button>
+        <span>Tenant page {page} · {data.totalTenantRows?.toLocaleString()} records</span>
+        <Button disabled={page * 25 >= (data.totalTenantRows ?? 0)} onClick={() => setPage(page + 1)}>Next tenant page</Button></div>
+    </>}
+  </section>
+}
+function TrendTable({ title, rows }: { title: string; rows: { month: string; count: number }[] }) {
+  return <div className="table-scroll"><table><caption>{title}</caption><thead><tr><th scope="col">Month</th><th scope="col">Recorded count</th></tr></thead>
+    <tbody>{rows.length ? rows.map((x) => <tr key={x.month}><th scope="row">{x.month}</th><td>{x.count.toLocaleString()}</td></tr>) :
+      <tr><td colSpan={2}>No events were recorded in this period.</td></tr>}</tbody></table></div>
 }
 function Wizard({ session, close }: { session: Session; close: (id?: string) => void }) {
   const [step, next] = useState(0)

@@ -230,3 +230,31 @@ Retain the diagnostic log on failure and report discovered/passed/failed/skipped
 - Shared `frontend` has no package scripts of its own; its files are consumed from both application builds and covered by their ESLint invocation only where ESLint traverses the app project. A standalone shared-package lint command is unavailable.
 - Full .NET Release build is on this source and passed with 0 errors, 5 NU1900 warnings (NuGet vulnerability metadata unavailable). The test project compiles. Focused VSTest had 1 assembly match, then a 15-second data-collector connection timeout and 0 executed tests.
 - Git whitespace check passed. The checkpoint is local only; no remote push.
+
+## Prompt 64 continuation — platform operational analytics
+
+**Current source before this checkpoint:** parent `64d54fe`; no source changes are committed yet. The worktree also retains pre-existing edits to `Gymvoryn.slnLaunch` and `docs/PHASE_10F_COMPLETION_REPORT.md`, plus private untracked handover/login files (not opened or staged).
+
+**Implemented source:** a platform `GET /api/v1/platform/analytics/operations` route, authorization-gated by `tenants.view`, tenantless principal validation, bounded date/status/manufacturer filters, separate tenant and device pagination, no partial totals when aggregate bounds are exceeded, and a SuperAdmin operational dashboard. It reports persisted installation totals/status/quota, persisted device configs and state/evidence, current licenses and expiry windows, current sync checkpoint counts/freshness, and backup policy/report/failure/overdue summaries. Catalog candidates do not count as registered integrations. Physical/synthetic provenance, device connectivity, physical qualification, restore qualification and sync failure history render unavailable when no evidence exists.
+
+**Security follow-up:** the existing worker uses `ReportWorkerDatabase`/`gym_report_worker` for tenant-scoped operations and has execution-time account/permission/branch/entitlement checks. Protected Data Protection keys require a configured durable non-reparse ring and SHA-256-pinned protector cert; missing configuration disables the worker. No ACL or certificate configuration was changed. Artifact expiry cleanup is now batched to at most 100 records with `FOR UPDATE SKIP LOCKED`. These grants, RLS and transaction properties remain PostgreSQL-unverified.
+
+**Other source:** report history now returns server time for expiry-aware UI decisions; schedule editor derives saved values from query data rather than copying server state through an effect; output filenames sanitize control characters without a control-character regex. SuperAdmin test fixture includes operational data and schedule-load regression coverage.
+
+**Verification of current source:** full Release build succeeded, 0 errors and 5 NU1900 advisory metadata warnings, with process-local `NUGET_PACKAGES=C:\Users\Techno One IT\.nuget\packages`. Gym Web 34/34 and SuperAdmin 19/19 passed. Both production builds, both app ESLint checks and shared frontend ESLint passed. Offline npm production-dependency audit: 0 vulnerabilities for each app. Focused VSTest matched one test assembly but failed testhost connection after 10 seconds, exit 1, 0 executed; log `%TEMP%\\Gymvoryn-prompt64-platform-ops-verified-source.diag.log`. No current backend xUnit result is claimed.
+
+**Owner-provided baseline:** backend 311 discovered, 269 passed, 0 failed, 42 PostgreSQL-skipped on parent `cb60600`. This external run does not cover this source. There is no approved isolated PostgreSQL environment in this session; do not provision one or close database/RLS gates.
+
+### Exact external backend verification command
+
+Run from repository root in normal Visual Studio 2026 Developer PowerShell to rebuild and execute current backend xUnit tests; keep the PostgreSQL cases skipped when the approved test database is unavailable:
+
+```powershell
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+$env:VSTEST_CONNECTION_TIMEOUT = '60'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --blame-hang-timeout 90s --diag "$env:TEMP\Gymvoryn-prompt64-final.diag.log"
+$testExit = $LASTEXITCODE
+"Backend xUnit exit: $testExit"
+```
+
+Record actual discovery/pass/fail/skip counts. Do not count the build or interrupted sandbox attempt as xUnit.
