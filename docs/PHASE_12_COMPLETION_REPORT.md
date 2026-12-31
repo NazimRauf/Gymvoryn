@@ -153,7 +153,7 @@ The source increment is checkpointed at `53db68c` (`Add branch and time-slot rep
 - Added ledger-derived invoice/payment reporting: paid, partially paid, outstanding-balance, overdue and credited invoice totals; verified, pending, rejected, fully refunded and reversed payment counts; payment amount, refund amount and unapplied advance balance. It reuses `MemberLedger`, actual invoice due dates and the bounded 2,000-event finance history. This is management reporting, not statutory accounting.
 - Report Center and XLSX display those totals. XLSX is generated in the focused direct harness and reopened to verify worksheet structure and numeric cell types. No PDF export exists yet.
 - Full solution Release build passed 0 warnings/errors. Gym Web 31/31, production build and ESLint passed. Six focused backend test bodies passed through direct invocation only, not xUnit. The current source has not received the owner's external xUnit run.
-- Source batch is not yet checkpointed. Continue with PDF evaluation, saved/scheduled report foundations, transparent forecasting and expanded SuperAdmin analytics; preserve all database, security, backup, device and accounting blockers.
+- Source batch 12.12 is checkpointed at `063d49a`. Continue with genuine PDF, persisted saved/scheduled reports and expanded SuperAdmin analytics; preserve all database, security, backup, device and accounting blockers.
 
 ### Verification and source batch 12.13
 
@@ -169,4 +169,4 @@ The source increment is checkpointed at `53db68c` (`Add branch and time-slot rep
 - Added outstanding invoice balance due within the next 30 days using actual invoice due dates and ledger allocations as of report end. It does not forecast whether payment will arrive.
 - Report Center and genuine XLSX include these values and assumptions. No PDF or scheduled report persistence is claimed.
 - Focused xUnit test: 1/1. Full backend xUnit after the final source build: **302 discovered, 260 passed, 42 PostgreSQL-dependent skipped, 0 failed**. Full solution Release build: **0 warnings, 0 errors**. Gym Web: **31/31**, SuperAdmin: **18/18**. Both React production builds and both application ESLint checks passed.
-- The source is verified but not yet checkpointed. PostgreSQL/RLS, actual report endpoint execution, genuine PDF, saved/scheduled report persistence, historical collection trend, wider SuperAdmin/device analytics, and production performance remain open.
+- Source checkpoint `ff2690a` records this increment. PostgreSQL/RLS, actual report endpoint execution, genuine PDF, saved/scheduled report persistence, historical collection trend, wider SuperAdmin/device analytics, and production performance remain open.

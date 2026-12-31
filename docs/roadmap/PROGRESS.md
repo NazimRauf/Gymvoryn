@@ -38,7 +38,7 @@
 - Backend solution Release build passed 0 warnings/errors. Gym Web 31/31, build/lint passed; SuperAdmin 18/18, build/lint passed. Three slot cases and the updated XLSX test body passed via direct harness only. The sandbox xUnit run did not discover/execute cases. New DB endpoint has not been exercised against PostgreSQL.
 - Preserve external suite evidence by its assembly/source revision; direct-harness execution does not count as xUnit.
 
-## Active source increment 12.12 (not yet checkpointed)
+## Source increment 12.12 (`063d49a`)
 
 - Added exact package/version access-group matching to slot analytics using the effective membership term at each visit and report end. Ambiguous override modes, missing membership evidence, malformed policy data, and door-scoped rules without door observations report unavailable rather than guessed results.
 - Added `PaymentAnalyticsBuilder` over existing `MemberLedger`: paid, partially paid, outstanding, overdue and credited invoice totals; payment status counts/amounts, refunds and unapplied advance balance. API uses the same 2,000-event history cap as aging. Report Center and XLSX include these measures.
