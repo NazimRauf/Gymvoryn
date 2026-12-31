@@ -2,6 +2,7 @@
 import { motion } from 'motion/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Dialog, Skeleton, Status } from './ui'
+import { useDebouncedValue } from './useDebouncedValue'
 import type { Session } from './client'
 import './fees.css'
 
@@ -108,6 +109,7 @@ export default function Finance({
     [from, start] = useState(''),
     [to, end] = useState(''),
     [method, filter] = useState('')
+  const settledSearch = useDebouncedValue(search)
   const [view, show] = useState(member ? 'Statement' : 'Dashboard'),
     [notice, note] = useState(''),
     [busy, wait] = useState(false)
@@ -121,7 +123,7 @@ export default function Finance({
     new URLSearchParams({
       branch,
       page: String(page),
-      ...(selected ? { member: selected } : { search }),
+      ...(selected ? { member: selected } : { search: settledSearch }),
       ...(from ? { from } : {}),
       ...(to ? { to } : {}),
       ...(method ? { method } : {}),

@@ -338,7 +338,7 @@ function applyBrandLogo(value: string | null | undefined) {
 function validTheme(value: unknown): value is string {
   return typeof value === 'string' && [...premiumThemes.map((theme) => theme.id), ...appearanceModes].includes(value)
 }
-export function Theme({ session, branch }: { session?: Session; branch?: string }) {
+export function Theme({ session, branch, page = false }: { session?: Session; branch?: string; page?: boolean }) {
   const [selected, setSelected] = useState(() => document.documentElement.dataset.theme ?? 'dark')
   const appliedCacheKey = useRef<string | null | undefined>(undefined)
   const selectedAnimation = useSyncExternalStore(subscribeAnimationMode, getAnimationMode, getAnimationMode)
@@ -489,9 +489,8 @@ export function Theme({ session, branch }: { session?: Session; branch?: string 
     applyThemeDocument(id)
     applyBrandColors({})
   }
-  return (
-    <Menu label="Theme" trigger={<Sun size={19} />}>
-      <section className="theme-picker" aria-label="Appearance themes" onPointerLeave={restorePreview}
+  const controls = (
+      <section className={page ? 'theme-picker appearance-settings' : 'theme-picker'} aria-label="Appearance themes" onPointerLeave={restorePreview}
         onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) restorePreview() }}>
         <small>Premium themes</small>
         <div className="theme-gallery" role="group" aria-label="Premium themes">
@@ -627,8 +626,17 @@ export function Theme({ session, branch }: { session?: Session; branch?: string 
           ))}
         </div>
       </section>
-    </Menu>
   )
+  return page ? <div className="appearance-page">
+    <header className="appearance-heading">
+      <span className="eyebrow">Personalize your workspace</span>
+      <h2>Appearance &amp; personalization</h2>
+      <p>Choose a theme for your account. Authorized gym owners can also set shared gym or branch branding.</p>
+      {session?.local && <p className="appearance-offline" role="status">Offline: changes are saved on this device only. They are not synchronized to the gym or other computers.</p>}
+      {!session?.local && <p className="appearance-offline">Your account theme is stored with your account. Gym and branch defaults require the appropriate owner permissions.</p>}
+    </header>
+    {controls}
+  </div> : <Menu label="Theme" trigger={<Sun size={19} />}>{controls}</Menu>
 }
 export function Tooltip({ text, children }: { text: string; children: ReactNode }) {
   return (

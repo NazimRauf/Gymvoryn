@@ -28,6 +28,7 @@ import {
   LogOut,
   Menu as MenuIcon,
   PanelLeft,
+  Palette,
   Receipt,
   RefreshCw,
   Settings,
@@ -101,6 +102,7 @@ const gym: Link[] = [
   ['sync', 'Synchronization', 'sync.view', RefreshCw],
   ['backup', 'Backup & restore', 'backup.view', HardDrive],
   ['settings', 'Settings', 'settings.view', Settings],
+  ['appearance', 'Appearance', 'settings.view', Palette],
 ]
 const platform: Link[] = [
   ['dashboard', 'Platform dashboard', 'dashboard.view', LayoutDashboard],
@@ -116,6 +118,7 @@ const platform: Link[] = [
   ['users', 'User administration', 'users.view', UserRoundCog],
   ['audit', 'Audit logs', 'audit.view', History],
   ['settings', 'Platform settings', 'settings.view', Settings],
+  ['appearance', 'Appearance', 'settings.view', Palette],
 ]
 const readable = (text: string) => text.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('.', ' ')
 const currentPage = () => location.hash.slice(2) || 'dashboard'
@@ -552,6 +555,8 @@ export default function Workspace({
       )}
       {overview}
     </>
+  ) : page === 'appearance' ? (
+    <Theme session={session} branch={selected} page />
   ) : (page === 'devices' || page === 'attendance') && !session.platform ? (
     <Suspense fallback={<p>Loading catalog…</p>}>
       {page === 'devices' && <DeviceCenter />}
@@ -743,7 +748,7 @@ export default function Workspace({
               ))}
             </Select>
           )}
-          <Theme session={session} branch={selected} />
+          {page !== 'appearance' && <Theme session={session} branch={selected} />}
           <Menu
             label="Notifications"
             trigger={

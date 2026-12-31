@@ -59,3 +59,25 @@ Next: review and commit only the intended appearance, animation, manifest-valida
 ## Platform appearance response follow-up
 
 The platform appearance endpoint returns account-level theme and animation preferences without gym-only branding fields. Shared frontend hydration now safely defaults omitted branding colors and applies only recognized animation modes. A regression test uses the platform response shape. Gym Web passed 39/39 and SuperAdmin passed 24/24; both production builds, both app ESLint checks, and shared frontend ESLint passed. `git diff --check` passed. Source checkpoint: `c1a8165b4590d9270b7f7bf9307ab635067d975c`. This frontend-only change provides no new backend xUnit or database evidence.
+
+## Prompt 70 source increment
+
+### Appearance and UX
+
+Added a dedicated Appearance page in both Gym Web and SuperAdmin. It reuses the existing ten semantic-token themes, live preview/apply, account reset, animation modes, and authorized gym/branch color and built-in logo controls. Frontend tests verify the page route, accessible heading/current navigation state and all ten theme choices in both portals. The page explicitly explains that offline changes are device-local. Account preferences persist through the existing authenticated cloud API when online, but offline changes are not synchronized to another computer: no offline appearance command/outbox contract exists. PostgreSQL persistence, RLS and cross-tenant qualification remain unverified.
+
+### Performance and responsiveness
+
+Member directory and finance member lookup now debounce search query-key changes by 220 ms and cancel stale timers. A fake-timer regression covers the behavior. Frontend builds processed 3,438 modules each; main JavaScript was 468.10 kB raw / 155.16 kB gzip in Gym Web and 468.11 kB / 155.16 kB gzip in SuperAdmin. Vite build phases took 0.749 s and 0.830 s. These are build and unit-test observations only. No cold/warm startup, runtime-memory, database/query, real API, attendance/payment workflow or large dataset measurements were made.
+
+### Signed update staging foundation
+
+Added `Gymvoryn.Application/Updates/SignedUpdateStager.cs` and synthetic tests. Staging requires HTTPS, bounds and checks the response, rejects a changed final URI, validates the existing signed manifest with deployment-provided trust keys, writes to a same-directory temporary file, flushes, and atomically publishes a content-addressed package after length/hash verification. Reparse paths/target files are rejected; partial artifacts are cleaned. A default transport factory disables automatic redirects while retaining platform certificate validation, and requires a bounded timeout. The stager never executes or installs a package. No authenticated update feed, production key, installer integration, health check or rollback exists. The tests compiled but VSTest stalled before discovery; they are not counted as executed passes.
+
+### Installer and verification limits
+
+Installer review found no WiX, Inno Setup or NSIS authoring project/tool/package cache and no reviewed deployment contract for database credentials or service ownership. `msiexec.exe` is not an authoring tool. No installer or permanent service was created.
+
+Gym Web: **41/41** and SuperAdmin: **26/26** passed. Both React production builds and both ESLint checks passed; shared frontend ESLint passed. Full `Gymvoryn.slnx` Release build succeeded with **0 errors and 5 NU1900** warnings from unavailable NuGet advisory metadata. Backend xUnit attempt stalled before discovery/results, **0 cases counted**. No PostgreSQL migration, RLS, API persistence, installer, update install/rollback, production browser workflow or runtime performance qualification was performed.
+
+Keep all inherited Phase 12, PostgreSQL, backup/recovery, accounting, device/hardware, automatic member data push/readback, standalone access, offline staff authentication, disconnected financial posting and security gates open. Phase 13 remains partial and is not commercial release qualification.

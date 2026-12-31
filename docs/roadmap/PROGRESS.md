@@ -295,3 +295,13 @@ Prompt 68 checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` — `Close bran
 - Gym and platform appearance payloads now have safe distinct shapes. Platform hydration tolerates omitted gym branding fields and unsupported animation values; the frontend test fixture matches the platform API response contract.
 - Gym Web 39/39; SuperAdmin 24/24; shared frontend lint, both app builds, and both app ESLint checks passed. UI-only change; no new backend xUnit run or database verification is claimed.
 - Local checkpoint `c1a8165b4590d9270b7f7bf9307ab635067d975c` (`Harden platform appearance hydration`) contains only the two frontend files and four Phase 13 continuity/report files. Unrelated launch/Phase 10F report files and private untracked files remain untouched.
+
+## Prompt 70 — appearance page, update staging and search responsiveness
+
+- Added the dedicated appearance page and accessible theme gallery to Gym Web and SuperAdmin; verified both portals render the ten options and account-reset control. Existing owner-controlled tenant/branch colors, built-in logos, reset controls and four animation modes are reused. Offline changes remain device-local because there is no supported cloud sync contract for offline/local identities.
+- Member directory and finance name lookups now use cancellation-safe 220 ms debounce; frontend test verifies the stale timer is canceled and only final input settles.
+- Added a source-only signed update stager (HTTPS, signed manifest validation, version/expiry/platform/integrity/length checks, reject redirect result, same-directory temp write, atomic content-addressed publish, reparse-point checks, cleanup). It does not execute/install/rollback and has no configured update feed or production trust anchor.
+- Installer reconnaissance: no WiX/Inno Setup/NSIS tool/project/package cache and no approved deployment contract. No actual installer was built. No service or tool was installed.
+- Verification: Gym Web 41/41, SuperAdmin 26/26, both production builds, both app ESLint checks and shared frontend ESLint passed. Full `Gymvoryn.slnx` Release build succeeded with 0 errors, 5 NU1900 advisory connectivity warnings. Backend xUnit did not return discovery/results; 0 cases counted. PostgreSQL tests remain deferred.
+- Build-only performance evidence: Vite processed 3,438 modules each; build phases 0.749 s / 0.830 s; main bundles 468.10 kB / 468.11 kB raw and 155.16 kB gzip. Runtime startup, memory, database/API latency, payment/attendance workflows and large data table measurements remain outstanding.
+- Next: finalize exact staged-file review and local source checkpoint; retain the offline sync, installer, update install/rollback, performance, database, hardware, backup/recovery and security blockers.

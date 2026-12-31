@@ -4,6 +4,7 @@ import AccessCenter from './AccessCenter'
 import { motion } from 'motion/react'
 import { ApiError, type Session } from './client'
 import { Button, Card, Status, Dialog, Skeleton } from './ui'
+import { useDebouncedValue } from './useDebouncedValue'
 
 import Finance from './Finance'
 import Activity from './Activity'
@@ -230,6 +231,7 @@ export default function Members({
     [date, setDate] = useState(''),
     [status, filter] = useState(''),
     [page, go] = useState(1)
+  const settledSearch = useDebouncedValue(search)
   const [id, open] = useState(''),
     [form, edit] = useState(false),
     [grid, cards] = useState(false),
@@ -243,7 +245,7 @@ export default function Members({
     '?page=' +
     page +
     '&search=' +
-    encodeURIComponent(search) +
+    encodeURIComponent(settledSearch) +
     (branch ? '&branch=' + branch : '') +
     (date ? '&registered=' + date : '') +
     (status ? '&status=' + status : '')

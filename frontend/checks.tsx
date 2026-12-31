@@ -457,6 +457,13 @@ export function portalTests(path: PortalPath) {
       else if (url.endsWith('/me')) data = user
       else if (url.endsWith('/permissions')) data = user.permissions
       else if (url.endsWith('/history')) data = []
+      else if (url.includes('/appearance')) data = config.data ? { version: 1 } : platform ? {
+        effectiveTheme: 'midnight-gold', themeSource: 'account', accountTheme: null, accountVersion: 0, animationMode: 'Smooth',
+      } : {
+        effectiveTheme: 'midnight-gold', themeSource: 'tenant', accountTheme: null, branchTheme: null, tenantTheme: 'midnight-gold',
+        brandColors: {}, brandSource: 'system', tenantColors: {}, branchColors: {}, accountVersion: 0, branchVersion: null,
+        tenantVersion: 1, logoId: 'monogram', animationMode: 'Smooth',
+      }
       else if (url.endsWith('/tenants/statistics')) data = {total:2,active:1,pending:0,suspended:1,branches:3,
         growth:[{month:'2026-12-01',tenants:2}],recent:[]}
       else if (url.includes('/analytics/operations?')) data = {
@@ -677,6 +684,16 @@ export function portalTests(path: PortalPath) {
     click('Theme')
     click('Disabled')
     expect(document.documentElement.dataset.motionMode).toBe('disabled')
+  })
+  it('offers a dedicated accessible appearance page with all selectable themes', async () => {
+    user.permissions.push('settings.view')
+    location.hash = '#/appearance'
+    ui()
+    await signIn()
+    expect(await screen.findByRole('heading', { name: 'Appearance & personalization' })).toBeVisible()
+    for (const theme of premiumThemes) expect(screen.getByRole('button', { name: theme.name })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Reset account to inherited appearance' })).toBeVisible()
+    expect(document.querySelector('a[href="#/appearance"]')).toHaveAttribute('aria-current', 'page')
   })
   it('does not persist tokens and clears private cache on logout', async () => {
     const api = new Session(path, false)

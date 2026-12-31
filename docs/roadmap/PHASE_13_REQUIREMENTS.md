@@ -28,7 +28,7 @@
 - [x] Platform appearance remains independent of gym branding.
 - [ ] Execute migration and API persistence, optimistic concurrency, tenant isolation, account ownership and forced-RLS tests against approved isolated PostgreSQL.
 - [ ] Synchronize offline appearance changes through the existing offline-first protocol. Browser cache is not synchronization.
-- [ ] Add a dedicated full Appearance and Personalization settings page; current controls are in a compact theme menu.
+- [x] Add a dedicated full Appearance and Personalization page in gym and SuperAdmin workspaces with a responsive theme gallery, preview, account reset, animation controls, and permission-gated tenant/branch branding controls.
 - [ ] If custom uploaded logos are required, define and qualify an authorized bounded asset-storage contract. Current product uses only built-in logo marks.
 - [ ] Audit token application to every chart, table, form, dialog, navigation surface and page; complete responsive, keyboard, screen reader, focus and contrast browser checks.
 
@@ -47,6 +47,7 @@
 - [ ] Measure cold and warm startup, process memory, API latency, database query plans and large-list rendering on documented hardware/data sizes.
 - [ ] Optimize only measured bottlenecks; add regression limits where stable and representative.
 - [ ] Record actual frontend build and bundle sizes as build-output evidence, not as runtime-performance claims.
+- [x] Debounce member directory and finance member-name searches (220 ms) while preserving immediate input feedback; a fake-timer regression verifies stale query keys are canceled.
 
 ## D. Windows installer
 
@@ -65,6 +66,7 @@
 - [ ] Execute backend xUnit tests for the validator on current source; latest bounded sandbox attempt stalled before discovery.
 - [ ] Provision/review production signing identity and trust-anchor rotation/revocation procedures. No production key is embedded or supplied.
 - [ ] Integrate validation into authenticated package acquisition and installation.
+- [x] Add bounded HTTPS package staging source that checks manifest signature/version/platform/expiry and streaming package hash/length before same-directory atomic, content-addressed publication; rejects non-HTTPS/redirect outcomes and cleans partial files.
 - [ ] Implement atomic upgrade, health verification, safe rollback and recovery behavior; no package install or rollback code currently exists.
 - [ ] Qualify signed package handling and key rotation in an isolated release environment.
 
@@ -88,3 +90,15 @@
 ## Release gates retained
 
 Keep all Phase 12 reporting, PostgreSQL/RLS, backup/restore, accounting, worker identity/key custody, hardware/device integration, automatic member-data push/readback, standalone access, offline authentication, disconnected financial posting, installer and update blockers until their own evidence is recorded. Phase 13 appearance source does not close any of these inherited gates.
+
+## Prompt 70 current-source status
+
+- [x] Dedicated Appearance page is available from both workspaces. Ten themes, live preview, account reset, animation modes and existing tenant/branch color/logo controls are reused. Frontend regression checks the page and all ten theme choices in both portals.
+- [ ] Offline account preference synchronization is unavailable; only the last scoped appearance cache is used offline. No local-to-cloud appearance outbox or synchronization contract exists, and local staff authentication boundaries must not be weakened.
+- [x] Added bounded member and finance search debounce. This reduces query-key churn after typing; it does not establish database query-plan or API latency performance.
+- [x] Added signed package staging after HTTPS download using the existing injected-key manifest validator, bounded length/hash checks, redirect outcome rejection, protected pre-provisioned directory checks, temp cleanup and atomic content-addressed publication. Stager test source exists, but VSTest did not return discovery/results, so those tests are not counted as passed.
+- [ ] Update lifecycle remains incomplete: no authenticated manifest source/configuration, production trust anchor/signing custody, updater host integration, installer execution, health check, or rollback implementation exists. The stager exposes a default `HttpClient` factory with redirects disabled and platform certificate validation; production use remains unconfigured/unqualified.
+- [ ] Installer remains externally blocked: no WiX/Inno Setup/NSIS authoring project, tool, or cached package is available; the application has no reviewed installer/service deployment contract. No services or tooling were installed.
+- [ ] Runtime startup/memory/API/database query measurements remain unavailable. Current frontend observations: Gym Web/SuperAdmin tests 41/41 and 26/26; Vite transformed 3,438 modules; main bundle approximately 468.1 kB raw / 155.16 kB gzip; build phases approximately 0.75/0.83 seconds. These are build/test observations only.
+- [x] Current-source .NET solution Release build succeeded with 0 errors and 5 NU1900 vulnerability-index connectivity warnings. It compiled the update stager and test project; backend xUnit remains unverified (no discovered/executed results).
+- [x] Both app ESLint checks and shared frontend ESLint passed. Both React production builds passed.

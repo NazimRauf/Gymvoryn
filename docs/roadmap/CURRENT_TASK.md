@@ -97,4 +97,26 @@ Follow-up source checkpoint: `c1a8165b4590d9270b7f7bf9307ab635067d975c` (`Harden
 
 Current-source verification for this UI-only follow-up: Gym Web 39/39; SuperAdmin 24/24; shared frontend ESLint passed; both React production builds and both app ESLint checks passed. No backend files changed, so the previously recorded backend VSTest stall (zero cases counted) and full Release build evidence remain as recorded above; this follow-up does not add backend xUnit evidence. `git diff --check` passed. PostgreSQL migration/RLS and browser persistence qualification remain outstanding.
 
+## Prompt 70 continuation — current source before checkpoint
+
+- Added a dedicated `#/appearance` route in both Gym Web and SuperAdmin. It exposes the existing ten-theme preview/apply/reset controls, account animation modes, and permission-gated tenant/branch colors and built-in logo marks. The page labels offline changes device-local only. No supported offline appearance outbox/sync contract was found; do not invent one or weaken local-auth boundaries.
+- Added `useDebouncedValue` (220 ms) to member directory and finance member lookup so every keystroke does not create a new API query key. Fake-timer tests cover cancellation of stale search values.
+- Added `SignedUpdateStager` source: HTTPS package download; rejects changed final URI, non-200 response, oversized/mismatched body; uses existing RSA-PSS manifest/version/platform/expiry/hash validator; writes bounded bytes to same-directory temporary file then atomically publishes a content-addressed file; rejects reparse paths/target and cleans partial files. A default `HttpClient` factory disables redirects, keeps platform certificate validation, and requires a bounded timeout. It never executes or installs a package. No authenticated feed, host integration, release key, installer or rollback is supplied.
+- Installer review found no WiX/Inno Setup/NSIS authoring tool/project or cached package, and no reviewed service/database installation contract. `msiexec.exe` cannot author the required package. No tools or services were installed. Installer source remains blocked pending the owner-controlled tool/deployment contract.
+- Current verification: Gym Web 41/41 and SuperAdmin 26/26 passed. Both production builds and app ESLint passed; shared frontend ESLint passed. Full `Gymvoryn.slnx` Release build succeeded with 0 errors and 5 NU1900 NuGet advisory-index connectivity warnings; the update stager and tests compiled. Focused backend xUnit again stalled before discovery/results; **0 cases counted**. Do not treat compilation as test success.
+- Measured only frontend build evidence: 3,438 modules per app; Vite build phase 0.749 s Web and 0.830 s SuperAdmin; primary JS 468.10/468.11 kB raw, 155.16 kB gzip. These are build observations, not startup, memory, API or database performance. The 220 ms search debounce is an implemented request-churn mitigation, not a production latency claim.
+- Preserve all PostgreSQL/RLS, backup/recovery, accounting, device/vendor, bidirectional device push/readback, standalone/offline access, worker/key custody, installer and update gates. Preserve unrelated and private workspace changes; do not read private login files.
+
+Normal Visual Studio Developer PowerShell command for current backend xUnit verification:
+
+```powershell
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --logger 'console;verbosity=normal'
+$testExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES
+"Backend xUnit exit: $testExit"
+```
+
+Retain the actual discovered/executed/passed/failed/skipped counts and test the exact committed source. No PostgreSQL execution is implied.
+
 Retain actual xUnit discovered/executed/passed/failed/skipped counts. Do not use the sandbox build or historical counts as test evidence. Do not provision PostgreSQL or install services without approval. Preserve unrelated modified files and private untracked files; do not read private login files or push.

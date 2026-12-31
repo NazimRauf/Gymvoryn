@@ -6,6 +6,7 @@
   "exports": {
     ".": "./Portal.tsx",
     "./client": "./client.ts",
-    "./checks": "./checks.tsx"
+    "./checks": "./checks.tsx",
+    "./performanceChecks": "./performanceChecks.tsx"
   }
 }
