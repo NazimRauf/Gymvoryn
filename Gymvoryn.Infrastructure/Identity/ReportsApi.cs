@@ -28,7 +28,7 @@ internal static partial class MemberApi
                 if(!allowed.Contains(branch) || !p.Permissions.Contains("reports.view") ||
                     export==true && !p.Permissions.Contains("reports.export")) throw new AccessDenied();
                 if(currency is not {Length:3} || !currency.All(char.IsAsciiLetterUpper)) throw new InvalidInput();
-                if(format is not null && format is not ("csv" or "xlsx")) throw new InvalidInput();
+                if(format is not null && format is not ("csv" or "xlsx" or "pdf")) throw new InvalidInput();
                 var zoneId=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_TimeZoneId" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
                 var zone=TimeZoneInfo.FindSystemTimeZoneById(zoneId);
                 var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),zone).DateTime);
@@ -210,13 +210,25 @@ internal static partial class MemberApi
                 static string N(int? n)=>n?.ToString(CultureInfo.InvariantCulture)??"";
                 static string M(decimal? n)=>n?.ToString("0.00",CultureInfo.InvariantCulture)??"";
                 w.Record("reports.export");
+                var branchName=await w.Db.Database.SqlQuery<string>($"""
+                    SELECT "Name" AS "Value" FROM public."Branches" WHERE "TenantId"={w.Scope} AND "Id"={branch}
+                    """).SingleOrDefaultAsync(ct) ?? throw new AccessDenied();
+                if(format=="pdf")
+                {
+                    var gymName=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_Name" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
+                    using var reportJson=JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(response, MemberApi.Json));
+                    var filters=new[] { $"Branch {branch:D}", $"From {start:yyyy-MM-dd}", $"To {end:yyyy-MM-dd}", $"Currency {currency}" };
+                    var pdf=ReportPdfExporter.Create(gymName,branchName,branch,window,currency,
+                        TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc),reportJson.RootElement,filters,ct);
+                    return Results.File(pdf,"application/pdf","business-report.pdf");
+                }
                 if(format=="xlsx")
                 {
                     var gymName=await w.Db.Database.SqlQueryRaw<string>("""SELECT "Details_Name" AS "Value" FROM public."Tenants" """).SingleAsync(ct);
                     var bytes=ReportXlsxExporter.Create(gymName,branch,window,currency,summary,financial,membershipReport,attendanceTime,
                         TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.Utc),slotAnalytics,paymentAnalytics,
                         !hasFinance || paymentAnalytics is not null,packagePerformance,packagePerformanceAvailable,
-                        forecast,forecastAvailable);
+                        forecast,forecastAvailable,branchName);
                     return Results.File(bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","business-report.xlsx");
                 }
                 var csv=new StringBuilder("Date,New members,Recorded eligible entries,Unique members");

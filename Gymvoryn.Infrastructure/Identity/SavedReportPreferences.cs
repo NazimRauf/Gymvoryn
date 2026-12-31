@@ -35,7 +35,7 @@ internal static class SavedReportRules
             !Ranges.Contains(input.DateRange, StringComparer.Ordinal) ||
             !Comparisons.Contains(input.Comparison, StringComparer.Ordinal) ||
             input.Currency is not { Length: 3 } || !input.Currency.All(char.IsAsciiLetterUpper) ||
-            input.Format is not ("csv" or "xlsx") || input.Parameters.ValueKind != JsonValueKind.Object ||
+            input.Format is not ("csv" or "xlsx" or "pdf") || input.Parameters.ValueKind != JsonValueKind.Object ||
             input.Parameters.EnumerateObject().Any() || input.Version < 0)
             throw new InvalidInput();
 

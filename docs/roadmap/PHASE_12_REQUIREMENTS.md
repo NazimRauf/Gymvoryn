@@ -250,3 +250,12 @@ Update this table and corresponding status bullets at every subsequent local che
 - Fixed associated migration issues: no `ON DELETE CASCADE`, no runtime DELETE grants, composite foreign keys link future report runs to the matching schedule/report/account, preferences and schedules soft-delete, active-only uniqueness supports reuse after deletion.
 - The latest owner xUnit result (308 discovered, 265 passed, 1 failed, 42 skipped) was from pre-fix HEAD `33940cb`. This turn's bounded test attempt failed during VSTest collector handshake and executed 0 tests. Thus the corrected regression is compiled but not yet xUnit verified. Preserve 42 database skips.
 - Owner reports normal Developer PowerShell can reach NuGet (TCP 443, HTTP 200). Sandbox restore still fails with socket 10013. Exact isolated dependency review commands and the backend test rerun are recorded below/in this file. Do not alter security settings.
+
+# Prompt 60 resumed status (supersedes earlier PDF dependency notes)
+
+- PDF dependency review: owner reports exact PDFsharp 6.2.4 MIT identity, NuGet repository signature, SHA512 and no current advisory findings. The reviewed cache was used locally. This is not a complete product dependency audit.
+- PDF endpoint: implemented; unit verification deferred. Existing tenant/branch/report permissions guard the response. Export includes gym/branch labels, period, generation time, filters, currency, financial summary, bounded daily rows, repeated headings and page numbers. Size is capped at 8 MiB. It uses local Windows Arial; no font bundled. Urdu shaping and non-Windows rendering are unqualified.
+- Saved PDF format: implemented; database verification deferred. Cloud migration permits PDF in preferences and run metadata. Cloud count is 16; local remains 11. Migration/RLS are unverified.
+- PDF tests: implemented, not executed in this sandbox. Multipage, Unicode metadata, font resource, row/page cap and cancellation tests compile. Focused VSTest data-collector connection timed out after 60 seconds; zero tests executed. External 308/266/0/42 was pre-PDF.
+- Worker execution, generated report artifact history/download, Report Center PDF/schedule UI: deferred/unavailable. Schedule configuration only.
+- Preserve prior statuses for all other requirements. PostgreSQL, platform analytics gaps, worker, UI, cross-branch export, authenticated browser workflows and measured performance remain open.

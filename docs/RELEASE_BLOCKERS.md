@@ -100,3 +100,12 @@ Hikvision is planning and fixture only. Require exact firmware contracts, licens
 - Fresh normal VS Developer PowerShell full test command and temporary PDFsharp review project command are in `CURRENT_TASK.md`. The review resolves exact PDFsharp 6.2.4 with Pkcs/Logging/DI dependencies pinned to 10.0.16 in a separate package cache, lists all transitive packages, runs vulnerability audit, hashes packages and verifies the PDFsharp package signature.
 - NuGet owner observation is positive: api.nuget.org TCP 443/HTTP 200. Sandbox restore error is specifically socket 10013; no security/network changes were made.
 - No PDF renderer or product package has been added. Keep PDF, actual worker, database migration/RLS, 42 PostgreSQL skips and inherited blockers open until independently verified.
+
+# Prompt 60 continuation status — PDF
+
+- PDFsharp 6.2.4 package/license/signature/hash and isolated dependency/advisory review are owner-reported verified. The exact reviewed cache was used for local restore. Keep the product-wide dependency audit open.
+- Genuine PDF generation is implemented only in the single-branch business-report backend export. Multipage/output/font tests remain unexecuted due sandbox VSTest collector timeout. Actual endpoint authorization and export behavior have not run against PostgreSQL.
+- Font scope is limited: renderer resolves locally installed Windows Arial; no licensed Noto assets are present or bundled. Urdu shaping and cross-platform rendering remain unverified.
+- Cloud migration 20270107010002_CloudSavedReportPdfFormat has not been executed; forced RLS, branch ownership, runtime role and report-run behavior remain database blockers.
+- Saved schedule configuration exists, but hosted execution, atomic claiming, retries/restart recovery, protected persisted output history, integrity/expiry/retention and authorized downloads are not implemented. Report Center PDF/schedule history UI is not implemented.
+- NuGet package signature verification returned exit 0 for the four reviewed package files, but NU3018/NU3028 reported revocation status unknown because revocation endpoints were unreachable in the sandbox. Preserve revocation-status and complete product-wide NuGet advisory review as open checks.

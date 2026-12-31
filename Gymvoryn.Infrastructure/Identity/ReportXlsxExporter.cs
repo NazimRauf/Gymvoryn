@@ -10,13 +10,13 @@ internal static class ReportXlsxExporter
         AttendanceTimeAnalytics? attendance,DateTimeOffset generatedAt,ReportSlotAnalytics? timeSlots=null,
         PaymentAnalytics? payments=null,bool paymentAnalyticsAvailable=true,
         IReadOnlyList<PackageInvoicePerformance>? packagePerformance=null,bool packagePerformanceAvailable=true,
-        BusinessForecast? forecast=null,bool forecastAvailable=true)
+        BusinessForecast? forecast=null,bool forecastAvailable=true,string? branchName=null)
     {
         using var workbook=new XLWorkbook();
         var overview=workbook.Worksheets.Add("Summary");
         overview.Cell(1,1).Value="Gymvoryn business report";
         overview.Cell(2,1).Value="Gym"; overview.Cell(2,2).Value=gymName;
-        overview.Cell(3,1).Value="Authorized branch"; overview.Cell(3,2).Value=branch.ToString("D");
+        overview.Cell(3,1).Value="Authorized branch"; overview.Cell(3,2).Value=branchName??branch.ToString("D");
         overview.Cell(4,1).Value="From"; overview.Cell(4,2).Value=range.From.ToDateTime(TimeOnly.MinValue);
         overview.Cell(5,1).Value="To"; overview.Cell(5,2).Value=range.To.ToDateTime(TimeOnly.MinValue);
         overview.Cell(6,1).Value="Generated (UTC)"; overview.Cell(6,2).Value=generatedAt.UtcDateTime;

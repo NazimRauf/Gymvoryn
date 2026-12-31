@@ -224,3 +224,14 @@ The owner’s external failing run (308 discovered /265 passed /1 failed /42 skipp
 The source checkpoint also removes the preference/schedule cascade behavior and uses soft deletes. Future `report_runs` rows have matching tenant/schedule/report/account FKs. Actual migration execution and runtime-role behavior remain database-deferred.
 
 PDFsharp 6.2.4 is listed as MIT, owned on NuGet by PDFsharp-Team and linked to `empira/PDFsharp`; it targets net10. Its direct package constraints are Logging.Abstractions >=8.0.3 and Pkcs >=8.0.1. A temporary net10 review project now pins Pkcs, Logging.Abstractions and DI.Abstractions to 10.0.16. Official NuGet listings mark the Microsoft dependencies MIT; Pkcs advisory fixes start at 10.0.13. Owner normal shell NuGet is reachable; sandbox restore is still blocked. Package restore graph/audit/signature result remains pending.
+
+# Prompt 60 source continuation â€” PDF export
+
+The repository now includes a PDFsharp 6.2.4 renderer for the authorized single-branch business report endpoint. It emits a real PDF using authorized tenant/branch data, dates, filters, currency and management summary, with bounded daily rows, repeated headings and page numbers. Existing report permissions determine available metrics. Saved-report validation and a cloud-only migration now accept PDF.
+
+Owner reports package signature/hash/advisory review passed. Local restore used the retained reviewed cache. Product uses Windows-local Arial and bundles no font. Urdu shaping and non-Windows rendering are not qualified. Source regression tests cover multipage output, Unicode metadata, font embedding, limits and cancellation.
+
+Verification on this source: full solution Release build succeeded with 0 warnings/errors. Focused VSTest exited 1 after a 60-second data-collector connection timeout, with 0 executed tests. The owner-reported 308 discovered / 266 passed / 42 skipped / 0 failed backend run predates this PDF source change. Gym Web 32/32 and SuperAdmin 19/19 are prior baselines and do not cover frontend changes. Cloud migration and RLS remain unverified.
+
+Remaining: scheduled report execution, protected generated-report storage/history and authorized downloads, schedule UI, other reporting/security gaps, operational SuperAdmin analytics, output inspection through normal test runner and PostgreSQL qualification. Do not claim Phase 12 complete or production ready.
+Package follow-up: NuGet signature verification returned exit 0 for all four exact reviewed package files; this sandbox also emitted NU3018/NU3028 because certificate revocation endpoints could not be reached, so revocation checking remains open. Product-wide NuGet vulnerability lookup failed with socket 10013.

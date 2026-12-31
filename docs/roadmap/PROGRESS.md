@@ -145,3 +145,13 @@ Normal external PowerShell rerun commands are recorded in `CURRENT_TASK.md`: reb
 - Full Release build after source change: 0 warnings/errors. Filtered sandbox xUnit: VSTest data collector handshake timeout after 10 seconds; 0 tests executed. Previous owner result 308 discovered/265 passed/1 failed/42 skipped was against `33940cb`, before this fix. Do not report the fix as passing until fresh external xUnit results arrive.
 - Owner verified normal shell NuGet TCP 443/HTTP 200. Sandbox temporary-project restore fails socket 10013. Package facts: PDFsharp 6.2.4 MIT/net10; direct dependencies require Logging.Abstractions >=8.0.3 and Pkcs >=8.0.1; temporary isolated graph pins these plus net10 DI.Abstractions to 10.0.16. Audited output/signature remains pending normal shell.
 - Keep PDF implementation blocked until package audit and retrieval succeed; no product dependency was added. Database migration/RLS and 42 skipped PostgreSQL tests remain open.
+
+# Prompt 60 continuation — PDF export
+
+- Source changes after the owner-verified migration baseline add reviewed PDFsharp 6.2.4, a real PDF export branch in the authorized business report endpoint, a cloud-only saved/run format migration, and multipage/Unicode tests. Full solution Release build succeeded with 0 warnings and 0 errors.
+- Focused xUnit matched the DLL but VSTest failed to connect to its data collector after 60 seconds; 0 cases executed. Do not count this as xUnit success. Owner's 308/266/0/42 backend run and web 32/32, SuperAdmin 19/19 are pre-PDF baseline results.
+- Local package cache resolved PDFsharp 6.2.4 and Pkcs 10.0.16. NuGet provenance/hash/advisory results are owner-provided. Product graph uses ASP.NET framework logging/DI; product advisory scan remains due.
+- PDF supports daily business data, management financial summary, scoped gym/branch metadata, filters, repeated headings and page numbers. Report Center UI is not wired for PDF. Local Windows Arial use is in place; Urdu shaping and cross-platform font resolution are unverified.
+- Scheduled report execution and persisted protected file history remain unimplemented. PostgreSQL migration/RLS and all 42 database-backed tests remain deferred.
+- Next: verify focused PDF tests and actual output in normal Developer PowerShell, then implement worker/history with idempotent DB claiming and permission/entitlement revalidation.
+- NuGet signature verification was run against all four reviewed package files: exit 0 for each, with author/repository signatures present as expected. NU3018/NU3028 warned revocation status was unknown because revocation servers were unreachable in this sandbox. Do not interpret exit 0 as a completed revocation check. Product vulnerability lookup separately failed with socket 10013.

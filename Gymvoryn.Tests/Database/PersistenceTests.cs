@@ -27,7 +27,7 @@ public sealed class PersistenceTests
         using GymContext db = local ? new LocalFactory().CreateDbContext([]) : new CloudFactory().CreateDbContext([]);
         Assert.False(db.Database.HasPendingModelChanges());
         var migrations = db.Database.GetMigrations().ToArray();
-        Assert.Equal(local ? 11 : 15, migrations.Length);
+        Assert.Equal(local ? 11 : 16, migrations.Length);
         Assert.EndsWith(local ? "_IdentityLocal" : "_IdentityCloud", migrations[1]);
         if (!local) Assert.EndsWith("_Onboarding", migrations[2]);
         Assert.EndsWith(local ? "_LocalActivation" : "_Activation", migrations[local ? 2 : 3]);
@@ -44,9 +44,15 @@ public sealed class PersistenceTests
         {
             Assert.EndsWith("CloudAccessSettings", migrations[13]);
             Assert.EndsWith("CloudSavedReports", migrations[14]);
+            Assert.EndsWith("CloudSavedReportPdfFormat", migrations[15]);
             Assert.DoesNotContain(migrations, x => x.Contains("_Local", StringComparison.Ordinal));
         }
         var sql = db.GetService<IMigrator>().GenerateScript();
+        if (!local)
+        {
+            Assert.Contains("CHECK(output_format IN ('csv','xlsx','pdf'))", sql);
+            Assert.Contains("report_runs_output_format_check", sql);
+        }
         Assert.Contains(local ? "__LocalHistory" : "__CloudHistory", sql);
         Assert.Equal(local, sql.Contains("CREATE TABLE public.local_binding"));
         Assert.DoesNotContain("ON DELETE CASCADE", sql);

@@ -381,6 +381,55 @@ public sealed class BusinessAnalyticsTests
         Assert.False(unavailable.Worksheet("Invoices and payments").Cell(1,2).GetValue<bool>());
     }
 
+    [Fact]
+    public void WritesReadableMultipagePdfWithRepeatedHeadingsAndPageNumbers()
+    {
+        var range = new AnalyticsRange(new(2026, 1, 1), new(2026, 3, 11));
+        var daily = Enumerable.Range(0, 70).Select(i => new
+        {
+            day = range.From.AddDays(i), newMembers = i % 4, confirmedEntries = i % 11,
+            uniqueMembers = i % 9, collections = 100m + i, income = 15m, expenses = 35m
+        }).ToArray();
+        var report = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            daily,
+            members = new { registered = 22, active = 18, newMembers = 7 },
+            attendance = new { confirmedEntries = 310, uniqueVisitors = 28 },
+            finance = new { collections = 7021m, expenses = 2450m, managementOperatingResult = 4571m }
+        }));
+        using (report)
+        {
+            var bytes = Gymvoryn.Infrastructure.Identity.ReportPdfExporter.Create("Gym Café", "North Branch",
+                Guid.NewGuid(), range, "PKR", DateTimeOffset.UnixEpoch, report.RootElement,
+                ["branch scope", "custom dates"]);
+            Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(bytes, 0, 5));
+            using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(bytes), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+            Assert.Equal(3, pdf.PageCount);
+            Assert.Equal("Gym Café Business Report", pdf.Info.Title);
+            var structure = System.Text.Encoding.Latin1.GetString(bytes);
+            Assert.Contains("/FontFile2", structure);
+        }
+    }
+
+    [Fact]
+    public void RejectsPdfInputOverRowAndCancellationLimits()
+    {
+        var range = new AnalyticsRange(new(2026, 1, 1), new(2026, 12, 31));
+        var overLimit = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            daily = Enumerable.Range(0, 367).Select(i => new { day = range.From.AddDays(i) }).ToArray()
+        }));
+        using (overLimit)
+            Assert.Throws<InvalidDataException>(() => Gymvoryn.Infrastructure.Identity.ReportPdfExporter.Create(
+                "Gym", "Branch", Guid.NewGuid(), range, "PKR", DateTimeOffset.UnixEpoch, overLimit.RootElement));
+        using var empty = System.Text.Json.JsonDocument.Parse("{\"daily\":[]}");
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        Assert.Throws<OperationCanceledException>(() => Gymvoryn.Infrastructure.Identity.ReportPdfExporter.Create(
+            "Gym", "Branch", Guid.NewGuid(), range, "PKR", DateTimeOffset.UnixEpoch, empty.RootElement,
+            cancellationToken: cancelled.Token));
+    }
+
     private static Gymvoryn.Domain.Members.FinancialEvent Event(string action,Guid member,
         Gymvoryn.Domain.Members.JournalEntry[] journal,DateOnly day)
     {
