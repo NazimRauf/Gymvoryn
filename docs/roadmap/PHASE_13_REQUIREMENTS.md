@@ -102,3 +102,11 @@ Keep all Phase 12 reporting, PostgreSQL/RLS, backup/restore, accounting, worker 
 - [ ] Runtime startup/memory/API/database query measurements remain unavailable. Current frontend observations: Gym Web/SuperAdmin tests 41/41 and 26/26; Vite transformed 3,438 modules; main bundle approximately 468.1 kB raw / 155.16 kB gzip; build phases approximately 0.75/0.83 seconds. These are build/test observations only.
 - [x] Current-source .NET solution Release build succeeded with 0 errors and 5 NU1900 vulnerability-index connectivity warnings. It compiled the update stager and test project; backend xUnit remains unverified (no discovered/executed results).
 - [x] Both app ESLint checks and shared frontend ESLint passed. Both React production builds passed.
+
+## Prompt 71 source checkpoint (`f2f4590`)
+
+- **Installer authoring: Partially implemented.** Added WiX 7.0.1 per-machine x64 MSI source, wizard, major-upgrade authoring, shortcuts, self-contained app/worker package inputs, source validation and reproducible test-package script. Package registers Local API and Device Worker disabled under LocalService. Database/TLS secret provisioning, migration setup, operational readiness, service identity/key access, production signing and rollback are not implemented/qualified. No MSI was built or installed.
+- **WiX tool approval: Externally gated.** The tool was not installed. The EULA `wix7` was not accepted and fee coverage/exemption was not assumed. The owner must review the official terms and approve the relevant command documented in `installer/README.md`. An approved product RTF is also an input.
+- **Windows reparse regression: Source fixed; xUnit unverified.** HTTPS request rejection and junction protection are separate tests. If the test account cannot create a junction, the reparse test gets a visible skip reason, so protection is not silently passed. Current focused VSTest stalled before discovery/results.
+- **Performance:** no new runtime benchmark. Existing test/build-time observations and debounce evidence are not startup, memory, API, database or workflow latency qualification.
+- **Secure updates:** signed staging still is not integrated with an authenticated feed, installer, backup/health gate or rollback. Unsigned updates remain prohibited.

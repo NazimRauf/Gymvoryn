@@ -307,3 +307,9 @@ Prompt 68 checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` — `Close bran
 - Source was staged by explicit filenames, reviewed, and checkpointed; retain the offline sync, installer, update install/rollback, performance, database, hardware, backup/recovery and security blockers.
 
 Source checkpoint: `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`Add Phase 13 appearance and update staging`). It contains 18 intended source/test/continuity files. Unrelated `Gymvoryn.slnLaunch`, the modified Phase 10F report, and all private untracked files were excluded.
+
+## Prompt 71 checkpoint — `f2f4590`
+
+- Fixed the Windows reparse test fixture without admin mode or security-setting changes: HTTPS rejection is separate; reparse coverage uses an ordinary-user directory junction when available and otherwise carries an explicit xUnit skip reason.
+- Added WiX 7.0.1 MSI source, build/validation scripts, disabled service registration, and Windows Service host support. Full solution Release build passed on the current source with `--no-restore`, 0 warnings/errors. Gym Web 41/41, SuperAdmin 26/26, both production builds, and both app ESLint checks passed. Backend xUnit remains unverified: the focused runner matched one DLL, emitted no results, and was interrupted. The external owner run of 371/327/1/43 predates this correction.
+- Installer package build and VM lifecycle qualification are deferred to the owner-controlled WiX EULA/fee gate, approved product license and available SDK packages. No permanent service was installed. Update installation/rollback remains incomplete. Runtime performance measurements and approved database qualification remain unavailable.

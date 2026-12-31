@@ -83,3 +83,15 @@ Gym Web: **41/41** and SuperAdmin: **26/26** passed. Both React production build
 Keep all inherited Phase 12, PostgreSQL, backup/recovery, accounting, device/hardware, automatic member data push/readback, standalone access, offline staff authentication, disconnected financial posting and security gates open. Phase 13 remains partial and is not commercial release qualification.
 
 Source checkpoint: `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`Add Phase 13 appearance and update staging`). A follow-up continuity commit records that checkpoint and does not change source. Unrelated launch/report modifications and private untracked files remain uncommitted.
+
+## Prompt 71 — Installer authoring and Windows test-fixture correction
+
+Checkpoint: `f2f45907f02136cf59c4a6a202394c00d2b00ffa` (`Add WiX test installer authoring and fix Windows reparse test`).
+
+The failed test fixture was corrected by separating HTTPS rejection and reparse-path rejection. The HTTPS test asserts no transport call occurs. Reparse coverage uses a temporary Windows junction and is dynamically marked skipped with a reason if junction creation is unavailable. The ordinary-user junction probe succeeded in this environment. The focused current-source xUnit run still did not return discovery or test results, so the corrected test is compiled but not xUnit-verified here.
+
+The test project Release build succeeded with 0 errors and 5 NU1900 advisory-feed warnings. A full solution Release build with `--no-restore` succeeded with 0 warnings and 0 errors. Gym Web 41/41 and SuperAdmin 26/26 passed; both production builds and app ESLint checks passed. These results are current-worktree results; the owner’s 371 discovered / 327 passed / 1 failed / 43 skipped run was against pre-fix `4f4ee51` and is recorded only as historical evidence.
+
+WiX 7.0.1 source and a packaging script now exist. The script requires explicit EULA intent, an owner-set fee state, an approved product-license RTF and loopback HTTPS origin, then publishes self-contained apps and builds an unsigned test MSI. WiX packages were not restored and no MSI was built/opened/installed. The service registrations are deliberately disabled because protected database/TLS configuration and migration ownership are not solved. Existing data outside Program Files is not deleted by this authoring, but install/upgrade/repair/uninstall and rollback still require isolated VM qualification. The source validation script was denied by the current PowerShell execution policy; no policy change was made. XML and PowerShell AST parsing passed.
+
+The signed update stager remains unwired. There is no authenticated discovery, trusted production signing key, installer handoff, backup/health lifecycle, or rollback. Performance has not been benchmarked at runtime. Preserve all inherited Phase 12, PostgreSQL, backup/recovery, accounting, hardware, device synchronization, offline, financial and security release gates.

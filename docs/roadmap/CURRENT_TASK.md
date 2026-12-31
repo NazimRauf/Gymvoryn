@@ -1,6 +1,6 @@
 # Current task - Phase 13 appearance, UX, installer and update workstreams
 
-**Resume checkpoint:** `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`ab81a16`), branch main. Phase 13 remains active. Prompt 70 appearance page, search debounce, and signed update staging source are committed here; see the Prompt 70 section below for verification and gates. Preserve unrelated and private files as stated below.
+**Resume checkpoint:** `f2f45907f02136cf59c4a6a202394c00d2b00ffa` (`f2f4590`), branch main. Phase 13 remains active. Prompt 70 appearance page, search debounce, and signed update staging source are committed here; see the Prompt 70 section below for verification and gates. Preserve unrelated and private files as stated below.
 
 ## Implemented in this source batch
 
@@ -120,3 +120,25 @@ Remove-Item Env:NUGET_PACKAGES
 Retain the actual discovered/executed/passed/failed/skipped counts and test the exact committed source. No PostgreSQL execution is implied.
 
 Retain actual xUnit discovered/executed/passed/failed/skipped counts. Do not use the sandbox build or historical counts as test evidence. Do not provision PostgreSQL or install services without approval. Preserve unrelated modified files and private untracked files; do not read private login files or push.
+
+## Prompt 71 — Windows junction test and installer authoring checkpoint (`f2f4590`)
+
+- Owner external backend run at `4f4ee51` is pre-fix evidence: 371 discovered, 327 passed, 1 failed, 43 skipped, 5 NU1900 warnings. The failure was the combined HTTPS/reparse test using `Directory.CreateSymbolicLink`, which can require Windows privilege.
+- Split the HTTPS assertion from reparse-point coverage. HTTPS rejection asserts the transport is never called. Reparse protection now uses a temporary Windows directory junction created with `mklink /J`; xUnit discovery assigns an explicit skip reason if the OS/account cannot create a junction. A direct junction probe under this ordinary user succeeded, but the current xUnit run did not reach discovery/results.
+- Current test-project Release build passed (0 errors, 5 NU1900 advisory-feed warnings). Current full solution Release build passed with `--no-restore` (0 warnings, 0 errors). Focused xUnit again matched the assembly and stalled without results; it was stopped after a bounded wait. Current-source xUnit counts are unavailable, not passes.
+- Gym Web: 41/41 passed, production build passed, ESLint passed. SuperAdmin: 26/26 passed, production build passed, ESLint passed. A shared-frontend `npm run lint` command was attempted in `frontend/`, but no `lint` script is defined there; this is not a source lint failure.
+- Added WiX Toolset 7.0.1 MSI authoring and reproducible `installer/Build-TestInstaller.ps1` plus source validation. It deploys self-contained Local API/Device Worker, local web files and shortcuts; both service entries are disabled. Local API and Worker now support Windows Service hosting. It does not migrate/configure a customer database, provision TLS, enable services, or delete external customer data.
+- No WiX package restore/build, MSI build/open/install, or service install occurred. WiX v7 EULA acceptance and fee determination remain owner-controlled; an approved product license RTF and package source availability are also required. The installer validation script could not execute under the existing PowerShell execution policy; policy/security settings were left unchanged. Its XML and PowerShell AST were parsed as part of source review.
+- Signed update remains a staging foundation only: no authenticated update discovery, host service, installer handoff, pre-upgrade backup, health validation or rollback. No production signing keys are available.
+
+Normal Visual Studio Developer PowerShell backend command for this exact source:
+
+```powershell
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --logger 'console;verbosity=normal'
+$testExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
+"Backend xUnit exit: $testExit"
+```
+
+The previous 371/327/1/43 owner run must not be applied to this source. Preserve all PostgreSQL/RLS, backup/recovery, accounting, device, offline access, automatic member data push/readback, appearance sync, production installer, signing, update/rollback, and measured performance blockers.
