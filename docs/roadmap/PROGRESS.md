@@ -199,3 +199,11 @@ Latest source checkpoint `39d4c16`: full Release build 0 errors/5 NU1900 warning
 - Revalidated account, branch, custom permissions, report entitlement and finance permission after report rendering and before publication; added a least-privilege migration inventory test and normal-role rejection test.
 - Test project build: passed. Full Release solution build: passed, 0 errors and 5 NU1900 warnings. Focused VSTest: 1 assembly matched, collector loopback timeout at 15 seconds, 0 cases executed, exit 1. `git diff --check`: passed. PostgreSQL migration and RLS remain unexecuted.
 - Remaining: complete SuperAdmin operational aggregates, run current xUnit externally, qualify role/RLS and worker behavior against approved isolated PostgreSQL, finish PDF visual/crash follow-up, and preserve existing hardware/backup/Phase 13 blockers.
+
+### Verification after checkpoint 6154a2b
+
+- Gym Web: 33/33 passed; production build and ESLint passed.
+- SuperAdmin: 19/19 passed; production build and ESLint passed.
+- Shared `frontend` has no package scripts of its own; its files are consumed from both application builds and covered by their ESLint invocation only where ESLint traverses the app project. A standalone shared-package lint command is unavailable.
+- Full .NET Release build is on this source and passed with 0 errors, 5 NU1900 warnings (NuGet vulnerability metadata unavailable). The test project compiles. Focused VSTest had 1 assembly match, then a 15-second data-collector connection timeout and 0 executed tests.
+- Git whitespace check passed. The checkpoint is local only; no remote push.

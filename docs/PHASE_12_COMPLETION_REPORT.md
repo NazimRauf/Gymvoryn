@@ -281,3 +281,11 @@ Implemented after the parent HEAD: dedicated cloud report-worker connection iden
 Verification on this source: infrastructure and test project compile; full solution Release build passed with 0 errors and five NU1900 vulnerability service warnings. Focused xUnit attempt matched one DLL, timed out connecting to the data collector after 15 seconds, exited 1, and executed 0 cases. `git diff --check` passed. No PostgreSQL database, migration, RLS, role, durable key-ring restart, worker concurrency or artifact retrieval was executed. No new PDF was visually inspected. Current backend xUnit counts remain unverified for this source.
 
 Status: **PHASE 12 SOFTWARE FOUNDATION — PARTIAL VERIFICATION**. See `docs/roadmap/PHASE_12_REQUIREMENTS.md`, `docs/roadmap/CURRENT_TASK.md` and `docs/RELEASE_BLOCKERS.md` for requirement status and exact external test command. Phase 13 has not started.
+
+### Verification after checkpoint 6154a2b
+
+- Gym Web: 33/33 passed; production build and ESLint passed.
+- SuperAdmin: 19/19 passed; production build and ESLint passed.
+- Shared `frontend` has no package scripts of its own; its files are consumed from both application builds and covered by their ESLint invocation only where ESLint traverses the app project. A standalone shared-package lint command is unavailable.
+- Full .NET Release build is on this source and passed with 0 errors, 5 NU1900 warnings (NuGet vulnerability metadata unavailable). The test project compiles. Focused VSTest had 1 assembly match, then a 15-second data-collector connection timeout and 0 executed tests.
+- Git whitespace check passed. The checkpoint is local only; no remote push.

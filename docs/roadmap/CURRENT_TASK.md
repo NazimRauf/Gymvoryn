@@ -222,3 +222,11 @@ $testExit = $LASTEXITCODE
 ```
 
 Retain the diagnostic log on failure and report discovered/passed/failed/skipped counts from that run. Do not count this build as a test pass.
+
+### Verification after checkpoint 6154a2b
+
+- Gym Web: 33/33 passed; production build and ESLint passed.
+- SuperAdmin: 19/19 passed; production build and ESLint passed.
+- Shared `frontend` has no package scripts of its own; its files are consumed from both application builds and covered by their ESLint invocation only where ESLint traverses the app project. A standalone shared-package lint command is unavailable.
+- Full .NET Release build is on this source and passed with 0 errors, 5 NU1900 warnings (NuGet vulnerability metadata unavailable). The test project compiles. Focused VSTest had 1 assembly match, then a 15-second data-collector connection timeout and 0 executed tests.
+- Git whitespace check passed. The checkpoint is local only; no remote push.
