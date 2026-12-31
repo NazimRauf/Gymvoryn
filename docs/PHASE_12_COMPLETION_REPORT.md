@@ -186,7 +186,7 @@ The source increment is checkpointed at `53db68c` (`Add branch and time-slot rep
 - Genuine PDF was not implemented. PDFsharp 7.0 preview is AGPL-3.0-only; PdfSharpCore 1.3.67 is MIT but uses legacy dependencies, NuGet advisory status cannot be verified, and no local font suitable for the requested Unicode path is bundled. No PDF was generated or represented as verified.
 - Tenant growth query and platform billing query remain unexecuted against PostgreSQL/RLS. Saved reports and scheduled report worker/persistence remain unimplemented. Source is checkpointed at `38ef1c7`; this documentation checkpoint records the resumed verification limitation.
 
-## Prompt 59 continuation — saved report and schedule foundation
+## Prompt 59 continuation ï¿½ saved report and schedule foundation
 
 - Added cloud migration `20270107010001_CloudSavedReports` with account-owned saved preferences, one schedule per saved report, report-run metadata, composite ownership references, branch references, forced tenant RLS and restricted `gym_cloud` grants. Migration execution remains unverified because no approved PostgreSQL environment was available.
 - Added owner-scoped list/create/edit/delete and run-preflight APIs. Each route rechecks current grants and authorized branch scope. The run-preflight resolves the saved date range in the tenant timezone and points to the existing CSV/XLSX endpoint. Saved preferences do not persist report contents. Current execution supports one branch; comparison preference is stored but not calculated. Parameters currently must be an empty object.
@@ -196,7 +196,7 @@ The source increment is checkpointed at `53db68c` (`Add branch and time-slot rep
 - No new SuperAdmin installation/device/license/synchronization/backup aggregates were implemented in this increment. Existing tenant/subscription metrics remain as documented above.
 - These results do not close PostgreSQL/RLS, actual schedule worker, PDF, export authorization, SuperAdmin operations, or inherited release gates.
 
-### Checkpoint 12.16 — saved reports and schedule configuration
+### Checkpoint 12.16 ï¿½ saved reports and schedule configuration
 
 - Checkpoint `014adcb` adds account-bound saved report settings and daily/weekly/monthly schedule configuration. The migration contains forced-RLS preference, schedule and run metadata tables, with owner/branch foreign keys.
 - Saved settings can be listed, created, updated with an optimistic version, deleted and run-preflight checked. The existing CSV/XLSX path rechecks current authorization on export. Settings only are persisted. Non-empty custom parameters, comparison calculation and saved multi-branch execution are unavailable.
@@ -205,7 +205,7 @@ The source increment is checkpointed at `53db68c` (`Add branch and time-slot rep
 - Database migration/RLS and report authorization are unverified. PDF remains unavailable because NuGet acquisition/transitive security review and font qualification could not complete. No PDF was generated.
 - Next: scheduled worker plus owner-facing schedule/history controls, broad platform installation/device/license/synchronization/backup aggregates, safe PDF generation once dependencies are reviewed, then complete regression and requirement handover.
 
-### Prompt 60 — persistence migration regression
+### Prompt 60 ï¿½ persistence migration regression
 
 - External owner run against prior HEAD `33940cb`: 308 discovered, 265 passed, 1 failed, 42 skipped. Failure: cloud `ModelsAndSecurityScriptsAreConsistent`, expected 14 migration IDs, actual 15. The newly added `CloudSavedReports` migration is legitimate and is after `CloudAccessSettings`; it is cloud-only. The EF snapshots remain unchanged because these are custom raw-SQL tables outside the EF entity model.
 - Updated the consistency test for local 11 / cloud 15 migration inventories, explicit final cloud ordering, local/cloud separation, RLS and tenant policy totals (23/32), runtime grants and FK relationships. Removed the migration's `ON DELETE CASCADE` and DELETE grants. Added restrictive ownership FKs for report runs and soft deletion for preferences/schedules so report history can remain referenced.
@@ -213,13 +213,13 @@ The source increment is checkpointed at `53db68c` (`Add branch and time-slot rep
 - NuGet owner report: normal PowerShell reached api.nuget.org TCP 443 and received HTTP 200. Sandbox restore of a temporary isolated project still fails socket 10013. Dependency graph investigated from official pages: PDFsharp 6.2.4 -> Logging.Abstractions >=8.0.3 and Pkcs >=8.0.1; net10 compatible. Review pins Pkcs 10.0.16 (official fix is 10.0.13), Logging.Abstractions 10.0.16, and its net10 dependency DI.Abstractions 10.0.16. The Microsoft packages are listed MIT. Restore, transitive vulnerability audit and binary provenance/hash verification remain unexecuted in the restricted shell.
 - Next exact work: run the listed normal PowerShell commands against the rebuilt source to confirm migration consistency; run the temporary project restore and vulnerability/package audit; only then add the PDF dependency to the actual solution. Preserve 42 database skips and all Phase 13/device/backup/security blockers.
 
-## Checkpoint 12.17 — corrected migration consistency
+## Checkpoint 12.17 ï¿½ corrected migration consistency
 
 Source checkpoint `ec21e1c` follows a full Release solution build (0 warnings/errors). It updates only the saved report API/migration and the database persistence consistency test.
 
 The added migration is legitimate and cloud-only: local inventory 11, cloud inventory 15. The revised test pins the cloud order, checks these raw SQL tables exist only in the cloud script, validates tenant/account/schedule ownership references, verifies no cascading deletes or runtime DELETE grant, and checks forced-RLS/policy totals of 23 local and 32 cloud. The EF model snapshot remains consistent because these SQL tables are not EF entities.
 
-The owner’s external failing run (308 discovered /265 passed /1 failed /42 skipped) predates checkpoint `ec21e1c`; it does not verify the fix. A sandbox filtered VSTest attempt again executed 0 cases due data-collector handshake timeout. PostgreSQL-dependent tests remain unqualified.
+The ownerï¿½s external failing run (308 discovered /265 passed /1 failed /42 skipped) predates checkpoint `ec21e1c`; it does not verify the fix. A sandbox filtered VSTest attempt again executed 0 cases due data-collector handshake timeout. PostgreSQL-dependent tests remain unqualified.
 
 The source checkpoint also removes the preference/schedule cascade behavior and uses soft deletes. Future `report_runs` rows have matching tenant/schedule/report/account FKs. Actual migration execution and runtime-role behavior remain database-deferred.
 
@@ -266,4 +266,4 @@ Focused backend xUnit did not execute cases. VSTest matched the test DLL; diagno
 
 Still unverified: cloud migration and forced RLS execution; concurrent claims, leases, retries, service restart, cancellation, actual artifacts and downloads; cross-tenant/branch/permission denial; key-ring persistence across hosts; dedicated least-privilege worker role; synchronous render cancellation; desktop PDF reader issue; all inherited PostgreSQL, accounting, backup, hardware, device synchronization, offline and Phase 13 blockers. No commercial readiness claim.
 
-Checkpoint `b4ef208` contains the Prompt 62 scheduled report source. The working tree still preserves prior unrelated/private files outside this commit.
+Checkpoint `fbd5c9c` contains the Prompt 62 scheduled report source. The working tree still preserves prior unrelated/private files outside this commit.

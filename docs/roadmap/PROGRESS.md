@@ -121,7 +121,7 @@ Resume from actual HEAD after recording the documentation hash for `aa1c413`. Th
 - Local Release solution build: 0 warnings/errors. Gym Web: 32/32 tests; production build and ESLint passed. SuperAdmin: 19/19 tests; production build and ESLint passed. NuGet and PDF output were not verified.
 - Next continuation: implement a durable cloud schedule worker with idempotent claims, restart recovery, authorization revalidation and run-history retrieval; add UI; obtain and audit a safe PDF dependency graph before generating/inspecting PDFs; extend operational SuperAdmin aggregates. Keep PostgreSQL/RLS and external provider qualification open.
 
-### Checkpoint 12.16 — saved-report preferences and schedule configuration
+### Checkpoint 12.16 ï¿½ saved-report preferences and schedule configuration
 
 - Source checkpoint `014adcb` (`Add saved report preferences and schedule configuration`). It contains six explicitly reviewed source/test/frontend files. No private or unrelated files were included.
 - Verified after source compilation: full solution Release build, 0 warnings/errors; Gym Web 32/32, production build and app ESLint passed; SuperAdmin 19/19, production build and app ESLint passed.
@@ -185,4 +185,4 @@ Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tr
 - Verified: Infra/test project build succeeded; solution Release build succeeded (0 errors, 5 NU1900 advisory-source warnings); Gym Web 33/33 and SuperAdmin 19/19; both app production builds and ESLint passed.
 - Deferred: PostgreSQL migration, forced RLS, atomic claim concurrency, worker restart and artifact/download database tests; the sandbox backend xUnit command matched DLL but executed 0 cases. Data Protection key-ring persistence, a dedicated worker role and cancellable rendering remain deployment/security gates. See CURRENT_TASK and RELEASE_BLOCKERS.
 
-Checkpoint `b4ef208` is committed. It includes hosted worker, report-run migration/API/UI, retry tests and verification notes. No backend xUnit or PostgreSQL run is claimed. Existing unrelated/private files remain outside.
+Checkpoint `fbd5c9c` is committed. It includes hosted worker, report-run migration/API/UI, retry tests and verification notes. No backend xUnit or PostgreSQL run is claimed. Existing unrelated/private files remain outside.

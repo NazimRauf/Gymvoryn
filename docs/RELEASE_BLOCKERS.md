@@ -1,4 +1,4 @@
-﻿# Release blockers
+# Release blockers
 
 ## Open during revised Phase 10A
 
@@ -129,4 +129,4 @@ Local Phase 12 checkpoints: fef6d48 PDF backend and 88389a8 PDF UI. Neither remo
 - VSTest sandbox diagnostic: collector started and VSTest waited on loopback `127.0.0.1:49433` for 90 seconds; 0 cases ran. No security controls were changed. Run the focused test from normal Developer PowerShell as documented in `roadmap/CURRENT_TASK.md`.
 - PDF `PdfCheck.exe` 0xe0434352 origin is unresolved. A previous temporary harness threw `TypeLoadException` due to a reflection target mismatch and later direct PDF creation/reopen succeeded; no matching Application event was present. This does not prove the owner's executable crash is fixed.
 
-Checkpoint `b4ef208` adds implementation source but does not close any database, xUnit, worker identity, Data Protection key custody, or recovery blockers listed above.
+Checkpoint `fbd5c9c` adds implementation source but does not close any database, xUnit, worker identity, Data Protection key custody, or recovery blockers listed above.

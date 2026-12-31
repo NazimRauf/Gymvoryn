@@ -221,7 +221,7 @@ Use `[x]` only for status supported by current source or actual verification. Sk
 
 Update this table and corresponding status bullets at every subsequent local checkpoint.
 
-### Prompt 59 continuation — saved reports and schedule configuration
+### Prompt 59 continuation ï¿½ saved reports and schedule configuration
 
 - [x] Persist account-owned report preferences with report type, branch scope, range/custom dates, comparison preference, currency, format and opaque-empty parameter object. **Implemented in source** in `Identity/SavedReportPreferences.cs` and cloud migration `20270107010001_CloudSavedReports`; database migration/RLS execution is **Deferred**. Create, edit (optimistic version), delete, list and run-preflight endpoints recheck current report/export grants and branch scope. The Run URL is for the existing single-branch CSV/XLSX exporter; saved comparison is persisted but not calculated. Preferences do not contain report contents.
 - [x] Add persisted daily/weekly/monthly schedule configuration and timezone-aware next-occurrence planning with bounded retry metadata. **Partially implemented**: migration and authenticated owner-scoped read/create/update APIs exist, with account/report/branch ownership, timezone validation, cadence validation, optimistic version, retry bounds, and DST gap/ambiguity handling. No scheduled-report hosted worker, automatic run claim, persisted generated artifact, in-app generated history API, restart recovery or recipient delivery exists; the API explicitly returns `execution: not-configured`. Do not mark automatic scheduled execution complete.
@@ -243,7 +243,7 @@ Update this table and corresponding status bullets at every subsequent local che
 - Owner reports normal PowerShell NuGet connectivity HTTP 200. This sandbox's restore of a separate temporary review project failed `NU1301` with socket 10013; no repo package files or caches were changed. Official NuGet metadata shows PDFsharp 6.2.4 direct minimum dependencies `Microsoft.Extensions.Logging.Abstractions >=8.0.3` and `System.Security.Cryptography.Pkcs >=8.0.1`, net10 compatible. Temporary review pins Pkcs, Logging.Abstractions, and its net10 DI abstraction dependency to 10.0.16. The official package pages mark these Microsoft dependencies MIT; Pkcs 10.0.16 is later than the published fixed-in-10.0.13 version. Actual restore, resolved graph, transitive advisory scan and package hash/signature review remain to be run in normal PowerShell.
 - PDF generation remains unimplemented until isolated restore/audit and local font validation succeed. No Urdu shaping claim.
 
-### Checkpoint 12.17 — persistence regression and report migration fix
+### Checkpoint 12.17 ï¿½ persistence regression and report migration fix
 
 - Source checkpoint `ec21e1c` (`Align persistence checks with cloud reporting migration`). It follows a rebuilt full solution Release build with 0 warnings/errors.
 - Corrected the failed test's expectation only after verifying migration inventory: CloudSavedReports is a genuine registered migration, cloud chain count 15, local chain remains 11. The test now validates ordering/boundaries, raw SQL table presence by context, forced RLS/policy counts (cloud 32/local 23), safe grants, restrictive report ownership FKs, and no cascade.
@@ -297,4 +297,4 @@ Current reviewed code/test checkpoint: `e988312` (follows `cda7ce2`). Working tr
 - **Database verified:** none for this increment. Migration, forced RLS, DB claim atomicity, concurrent workers, restart, authorization, encrypted artifact storage, retention, cancellation and real run retrieval need approved isolated PostgreSQL.
 - **Partially implemented / deferred:** shared `gym_cloud` runtime role is used for worker tenant-scoped operations; a separately provisioned worker-only role and grants are not available. Data Protection key-ring persistence across deployment hosts is not configured. XLSX/PDF synchronous rendering cannot be interrupted mid-render. Multi-branch schedules remain disabled by the existing execution contract. No external email/SMS/WhatsApp provider.
 
-Checkpoint status: `b4ef208` committed the worker/run-history increment. Frontend verified; backend source compiled; backend xUnit and all database-backed requirements remain deferred as stated above.
+Checkpoint status: `fbd5c9c` committed the worker/run-history increment. Frontend verified; backend source compiled; backend xUnit and all database-backed requirements remain deferred as stated above.
