@@ -38,11 +38,11 @@
 - Added journal-recorded payment-method breakdown (collections, refunds/reversals and net) to the branch-scoped report response, XLSX and accessible Gym Web table. Events without a method remain absent from this breakdown; no method is inferred. The backend Release test project build passed with 0 warnings/errors. Gym Web passed 31/31 on the repeat run after its mocked response included the new field; SuperAdmin passed 18/18. Both production builds and app lint passed, and the full solution `.slnx` Release build passed with 0 warnings/errors.
 - Focused VSTest attempt exits 1 after 10 seconds, matches the DLL but executes/discovers 0 tests; existing diagnostics identify loopback `SocketException (10013)`. Do not count backend xUnit cases as executed. A first Gym Web run failed 1 test because the fixture lacked the added API field; fixture was updated and the full suite passed on rerun. The first run is not concealed.
 - The new payment-method test body was invoked directly by a temporary .NET console harness and passed. This is synthetic/direct method verification, not an xUnit run. Restore reported NU1900 because nuget.org vulnerability metadata could not be reached.
-- New source increment is not yet checkpointed. Preserve this exact status and update hash after explicit-path commit. Phase 12 remains incomplete; next substantive gaps remain logical slot utilization, branch comparisons, PDF, saved/scheduled reports, forecast and platform analytics.
+- Source and test increment is locally checkpointed at `aa1c413` (`Add recorded payment method reporting`). The checkpoint includes report JSON, XLSX and accessible Report Center table, plus the focused test body. Phase 12 remains incomplete; next substantive gaps remain logical slot utilization, branch comparisons, PDF, saved/scheduled reports, forecast and platform analytics.
 
 ## Next step
 
-Resume from actual HEAD after checkpointing the uncommitted payment-method increment. Then prioritize logical time-slot attribution/utilization and branch comparisons, followed by PDF, saved/scheduled reporting, forecasts and platform analytics. Backend xUnit is still blocked by sandbox loopback socket error 10013; PostgreSQL and NuGet advisory scans are separately unavailable.
+Resume from actual HEAD after recording the documentation hash for `aa1c413`. Then prioritize logical time-slot attribution/utilization and branch comparisons, followed by PDF, saved/scheduled reporting, forecasts and platform analytics. Backend xUnit is still blocked by sandbox loopback socket error 10013; PostgreSQL and NuGet advisory scans are separately unavailable.
 
 ## Prompt 53 continuation — active source tranche
 
