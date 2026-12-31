@@ -9,6 +9,7 @@ namespace Gymvoryn.Local.API
         public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+            builder.Host.UseWindowsService(options => options.ServiceName = "Gymvoryn Local API");
 
             Gymvoryn.Sync.BackgroundSync.AddLocalSync(builder.Services,builder.Configuration);
             builder.Services.AddLocalStore(builder.Configuration.GetConnectionString("LocalDatabase"));
@@ -28,6 +29,14 @@ namespace Gymvoryn.Local.API
             }
 
             app.UseHttpsRedirection();
+
+            // The installed local portal is built into wwwroot. Development and
+            // API-only deployments without a built portal continue to serve API routes only.
+            if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html")))
+            {
+                app.UseDefaultFiles();
+                app.UseStaticFiles();
+            }
 
             app.UseGymIdentity(true);
             app.MapLocalActivation();

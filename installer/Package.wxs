@@ -1,0 +1,86 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Id="Gymvoryn.Desktop"
+           Name="Gymvoryn"
+           Manufacturer="Gymvoryn"
+           Version="$(var.PackageVersion)"
+           UpgradeCode="5E39B461-2F69-4EAE-9A77-B1437AF893E1"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer Gymvoryn version is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Condition Message="Gymvoryn requires 64-bit Windows.">VersionNT64</Condition>
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.ProductLicenseRtf)" />
+
+    <Feature Id="Complete" Title="Gymvoryn" Level="1">
+      <ComponentGroupRef Id="ApplicationFiles" />
+      <ComponentGroupRef Id="ServiceDefinitions" />
+      <ComponentGroupRef Id="UserShortcuts" />
+    </Feature>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Gymvoryn">
+        <Directory Id="LOCALAPIFOLDER" Name="Local API" />
+        <Directory Id="DEVICEWORKERFOLDER" Name="Device Worker" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="GYMVORYNPROGRAMMENU" Name="Gymvoryn" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="ApplicationFiles">
+      <Files Include="$(var.LocalApiPublishRoot)\**" Directory="LOCALAPIFOLDER">
+        <Exclude Files="Gymvoryn.Local.API.exe" />
+        <Exclude Files="appsettings.Development.json" />
+      </Files>
+      <Files Include="$(var.DeviceWorkerPublishRoot)\**" Directory="DEVICEWORKERFOLDER">
+        <Exclude Files="Gymvoryn.Devices.Worker.exe" />
+        <Exclude Files="appsettings.Development.json" />
+      </Files>
+    </ComponentGroup>
+
+    <ComponentGroup Id="ServiceDefinitions">
+      <!-- Services are deliberately installed disabled. The current product has
+           no qualified protected connection-secret provisioning workflow. -->
+      <Component Id="LocalApiService" Guid="E8B41462-AF4A-43E4-B547-430D8B50BCA9" Directory="LOCALAPIFOLDER">
+        <File Id="LocalApiExecutable" Source="$(var.LocalApiPublishRoot)\Gymvoryn.Local.API.exe" KeyPath="yes" />
+        <ServiceInstall Id="LocalApiWindowsService"
+                        Name="GymvorynLocalApi"
+                        DisplayName="Gymvoryn Local API"
+                        Description="Local Gymvoryn API host. Configure protected database and TLS settings before enabling."
+                        Type="ownProcess"
+                        Start="disabled"
+                        ErrorControl="normal"
+                        Account="NT AUTHORITY\LocalService" />
+        <ServiceControl Id="LocalApiServiceControl" Name="GymvorynLocalApi" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+
+      <Component Id="DeviceWorkerService" Guid="A60EDC7E-7C2F-4405-8DD5-60F1EAE456EF" Directory="DEVICEWORKERFOLDER">
+        <File Id="DeviceWorkerExecutable" Source="$(var.DeviceWorkerPublishRoot)\Gymvoryn.Devices.Worker.exe" KeyPath="yes" />
+        <ServiceInstall Id="DeviceWorkerWindowsService"
+                        Name="GymvorynDeviceWorker"
+                        DisplayName="Gymvoryn Device Worker"
+                        Description="Gymvoryn device background worker. Configure protected database and device credentials before enabling."
+                        Type="ownProcess"
+                        Start="disabled"
+                        ErrorControl="normal"
+                        Account="NT AUTHORITY\LocalService" />
+        <ServiceControl Id="DeviceWorkerServiceControl" Name="GymvorynDeviceWorker" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="UserShortcuts">
+      <Component Id="DesktopShortcut" Guid="F49773B0-35C1-45BA-8292-7A19CE106314" Directory="DesktopFolder">
+        <File Id="DesktopInternetShortcut" Source="$(var.ShortcutRoot)\Gymvoryn.url" KeyPath="yes" />
+      </Component>
+      <Component Id="StartMenuShortcut" Guid="913B2417-6DF9-44B3-B40C-466A531AB8FE" Directory="GYMVORYNPROGRAMMENU">
+        <File Id="StartMenuInternetShortcut" Source="$(var.ShortcutRoot)\Gymvoryn.url" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

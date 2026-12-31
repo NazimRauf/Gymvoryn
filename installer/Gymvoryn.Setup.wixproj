@@ -1,0 +1,11 @@
+<Project Sdk="WixToolset.Sdk/7.0.1">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <Platform>x64</Platform>
+    <DefineConstants>$(DefineConstants);PackageVersion=$(PackageVersion);LocalApiPublishRoot=$(LocalApiPublishRoot);DeviceWorkerPublishRoot=$(DeviceWorkerPublishRoot);ShortcutRoot=$(ShortcutRoot);ProductLicenseRtf=$(ProductLicenseRtf)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="7.0.1" />
+  </ItemGroup>
+</Project>

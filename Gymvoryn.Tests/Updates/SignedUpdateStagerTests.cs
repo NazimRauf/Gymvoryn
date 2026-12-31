@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using Gymvoryn.Application.Updates;
@@ -75,34 +76,43 @@ public sealed class SignedUpdateStagerTests
     }
 
     [Fact]
-    public async Task RejectsNonHttpsAndReparsePointStagingDirectory()
+    public async Task RejectsNonHttpsBeforeSendingRequest()
     {
-        using var signer = RSA.Create(3072);
-        var package = new byte[] { 1 };
-        var manifest = CreateManifest(signer, package);
-        var trust = new Dictionary<string, byte[]> { [manifest.KeyId] = signer.ExportSubjectPublicKeyInfo() };
         using var directory = new TempDirectory();
-        using var client = CreateClient((request, _) => Task.FromResult(Response(request.RequestUri!, package)));
+        using var client = CreateClient((_, _) => throw new InvalidOperationException("A non-HTTPS request must not reach the transport."));
         var stager = new SignedUpdateStager(client);
+        var manifest = new SignedUpdateManifest(1, "Gymvoryn", "1.3.0", "1.2.0", "1.9.0", "windows-x64",
+            1, new string('0', 64), "unused", Now.AddMinutes(-1), Now.AddDays(1), "unused");
 
         var http = await stager.StageAsync(new Uri("http://updates.example.test/package.gvu"), manifest,
-            "1.2.0", "windows-x64", Now, trust, directory.Path);
+            "1.2.0", "windows-x64", Now, new Dictionary<string, byte[]>(), directory.Path);
         Assert.Equal("update_uri_invalid", http.Code);
+        Assert.Empty(Directory.GetFiles(directory.Path));
+        Assert.Empty(Directory.GetDirectories(directory.Path));
+    }
 
-        var link = System.IO.Path.Combine(directory.Path, "link");
+    [WindowsJunctionFact]
+    public async Task RejectsReparsePointStagingDirectoryBeforeSendingRequest()
+    {
+        using var destination = new TempDirectory();
+        using var target = new TempDirectory();
+        var junction = Path.Combine(destination.Path, "staging-junction");
+        Assert.True(WindowsJunction.TryCreate(junction, target.Path, out var reason), reason);
+
         try
         {
-            Directory.CreateSymbolicLink(link, directory.Path);
-            var reparse = await stager.StageAsync(PackageUri, manifest, "1.2.0", "windows-x64", Now, trust, link);
-            Assert.Equal("staging_directory_unavailable", reparse.Code);
+            using var client = CreateClient((_, _) => throw new InvalidOperationException("The rejected junction must not reach the network."));
+            var stager = new SignedUpdateStager(client);
+            var result = await stager.StageAsync(PackageUri, new SignedUpdateManifest(1, "Gymvoryn", "1.3.0", "1.2.0",
+                "1.9.0", "windows-x64", 1, new string('0', 64), "untrusted", Now.AddMinutes(-1), Now.AddDays(1), "bad"),
+                "1.2.0", "windows-x64", Now, new Dictionary<string, byte[]>(), junction);
+
+            Assert.False(result.Accepted);
+            Assert.Equal("staging_directory_unavailable", result.Code);
         }
-        catch (PlatformNotSupportedException)
+        finally
         {
-            // Symbolic-link creation may be unavailable in restricted test environments.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // The test must not change host permissions to manufacture this case.
+            if (Directory.Exists(junction)) Directory.Delete(junction);
         }
     }
 
@@ -136,5 +146,83 @@ public sealed class SignedUpdateStagerTests
         public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gymvoryn-update-" + Guid.NewGuid().ToString("N"));
         public TempDirectory() => Directory.CreateDirectory(Path);
         public void Dispose() => Directory.Delete(Path, recursive: true);
+    }
+
+    internal static bool CanCreateJunction(out string reason)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            reason = "reparse-point protection requires a Windows directory junction";
+            return false;
+        }
+        using var parent = new TempDirectory();
+        using var target = new TempDirectory();
+        var junction = Path.Combine(parent.Path, "probe-junction");
+        var created = WindowsJunction.TryCreate(junction, target.Path, out reason);
+        if (created) Directory.Delete(junction);
+        return created;
+    }
+}
+
+/// <summary>Runs only when an ordinary temporary directory junction can be created safely.</summary>
+public sealed class WindowsJunctionFactAttribute : FactAttribute
+{
+    public WindowsJunctionFactAttribute()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip = "Reparse-point staging protection requires a Windows directory junction.";
+            return;
+        }
+
+        if (!SignedUpdateStagerTests.CanCreateJunction(out var reason))
+            Skip = $"Reparse-point protection test skipped: {reason}; the assertion was not exercised.";
+    }
+}
+
+internal static class WindowsJunction
+{
+    internal static bool TryCreate(string junction, string target, out string reason)
+    {
+        reason = "junction_creation_unavailable";
+        if (!OperatingSystem.IsWindows()) return false;
+
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                Arguments = $"/d /c mklink /J \"{junction}\" \"{target}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = Path.GetTempPath()
+            }
+        };
+
+        try
+        {
+            if (!process.Start()) return false;
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(5000))
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit();
+                reason = "junction_creation_timeout";
+                return false;
+            }
+            _ = stdout.GetAwaiter().GetResult();
+            _ = stderr.GetAwaiter().GetResult();
+            if (process.ExitCode != 0) return false;
+            reason = "junction_created";
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            reason = "junction_creation_unavailable";
+            return false;
+        }
     }
 }

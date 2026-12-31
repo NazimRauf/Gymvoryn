@@ -9,6 +9,8 @@ public class Program
     {
         var rotate=args.Length>0 && args[0]=="--replace-hikvision-secret";
         var builder = Host.CreateApplicationBuilder(rotate ? [] : args);
+        if (!rotate)
+            builder.Services.AddWindowsService(options => options.ServiceName = "Gymvoryn Device Worker");
 
         builder.Services.AddHostedService<Worker>();
         Gymvoryn.Sync.DeviceHost.Register(builder.Services, builder.Configuration, builder.Environment);
