@@ -345,3 +345,8 @@ All other checklist entries retain their prior status. Do not interpret this del
 - Git whitespace check passed. The checkpoint is local only; no remote push.
 
 Current verified implementation source checkpoint: `7351ee8` (`Add platform operational analytics`). Its backend tests compiled but did not execute in the sandbox; frontend tests/builds/lint and solution build are recorded above. PostgreSQL remains unverified.
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| Operational trend charts and accessible values | Unit verified | Lightweight monthly bar visuals with role labels and exact-value semantic tables; Web 34/34 and SuperAdmin 19/19 after the chart change. Equivalent previous-period comparisons are not implemented. |
+| Latest source checkpoint | Implemented | `5155d1a` includes the platform chart UI; analytics backend/security checkpoint is `7351ee8`. No PostgreSQL or current-source backend xUnit result is implied. |

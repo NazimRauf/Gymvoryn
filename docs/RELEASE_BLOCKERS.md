@@ -161,3 +161,5 @@ Durable protected keys require `DataProtection:ReportKeyRingPath` (existing full
 - Preserve all prior gates: PostgreSQL and migration/RLS qualification; current-source xUnit; report export authorization and performance; PDF viewer/Unicode/Urdu qualification; worker role and protected key custody; real backup/restore, new-computer recovery, retention and measured RPO/RTO; accounting review; device/vendor physical qualification and automatic data push; standalone access, offline staff authentication, disconnected financial posting; production worker isolation; Phase 13 themes/branding/animations; installer and secure updates.
 
 The Prompt 64 implementation checkpoint is `7351ee8`. Its aggregate SQL, current-source backend xUnit, and all PostgreSQL security/worker checks remain unverified; preserve the blocker list above.
+
+Follow-up checkpoint `5155d1a` adds accessible visual trend bars and table alternatives; it does not provide equivalent-period comparisons. No backend or database qualification gate was closed by that frontend-only checkpoint.
