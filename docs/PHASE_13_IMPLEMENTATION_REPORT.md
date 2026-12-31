@@ -55,3 +55,7 @@ Build times and bundle sizes above are build-output observations, not measuremen
 All Phase 12/PostgreSQL, forced RLS, backup/restore/key custody, accounting, hardware/vendor, automatic device synchronization/readback, standalone access, offline staff authentication, disconnected financial posting, installer and secure-update blockers remain in `docs/RELEASE_BLOCKERS.md`.
 
 Next: review and commit only the intended appearance, animation, manifest-validation, test and Phase 13 continuity files. Then use normal Visual Studio 2026 Developer PowerShell to execute current-source backend xUnit. Continue the dedicated settings page, full animation coverage, approved database qualification, and installer/update integration only with the required packaging and signing contracts. Do not claim commercial readiness.
+
+## Platform appearance response follow-up
+
+The platform appearance endpoint returns account-level theme and animation preferences without gym-only branding fields. Shared frontend hydration now safely defaults omitted branding colors and applies only recognized animation modes. A regression test uses the platform response shape. Gym Web passed 39/39 and SuperAdmin passed 24/24; both production builds, both app ESLint checks, and shared frontend ESLint passed. `git diff --check` passed. This frontend-only change provides no new backend xUnit or database evidence.

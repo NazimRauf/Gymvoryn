@@ -289,3 +289,9 @@ Prompt 68 checkpoint: `ad5d5033a4274d0ad815709888a0c1d2205706bf` — `Close bran
 - Backend VSTest: one assembly matched, no discovery/results, bounded run interrupted exit 1, 0 cases counted. PostgreSQL was not used.
 - Measured output only: Web main JS 467.23 kB raw / 154.89 kB gzip; SuperAdmin 467.24 kB / 154.89 kB; Vite phases 1.02/1.26s. No runtime startup/memory/API/database performance claim.
 - Preserve Phase 12/PostgreSQL, backup/recovery, accounting, device/vendor/synchronization, offline-access, security, installer and update gates. Continue from the current source and run backend xUnit in normal Developer PowerShell using CURRENT_TASK.md instructions.
+
+### Platform appearance response follow-up
+
+- Gym and platform appearance payloads now have safe distinct shapes. Platform hydration tolerates omitted gym branding fields and unsupported animation values; the frontend test fixture matches the platform API response contract.
+- Gym Web 39/39; SuperAdmin 24/24; shared frontend lint, both app builds, and both app ESLint checks passed. UI-only change; no new backend xUnit run or database verification is claimed.
+- Local checkpoint `fbb2e15a1f2024ccc6a4dacc29849a63b13ab30d` (`Harden platform appearance hydration`) contains only the two frontend files and four Phase 13 continuity/report files. Unrelated launch/Phase 10F report files and private untracked files remain untouched.

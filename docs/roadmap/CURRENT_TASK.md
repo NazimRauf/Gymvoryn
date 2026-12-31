@@ -91,4 +91,10 @@ $testExit = $LASTEXITCODE
 Remove-Item Env:NUGET_PACKAGES
 "Backend xUnit exit: $testExit"
 
+## Platform appearance response hardening
+
+Follow-up source change (pending checkpoint): platform appearance responses intentionally omit gym-only branding fields. Theme hydration now treats branding colors and animation settings as optional and uses safe defaults. The shared appearance regression fixture now models the actual smaller platform response, rather than masking the API boundary with a gym-shaped object. This prevents platform account appearance hydration from throwing and incorrectly falling back to device cache.
+
+Current-source verification for this UI-only follow-up: Gym Web 39/39; SuperAdmin 24/24; shared frontend ESLint passed; both React production builds and both app ESLint checks passed. No backend files changed, so the previously recorded backend VSTest stall (zero cases counted) and full Release build evidence remain as recorded above; this follow-up does not add backend xUnit evidence. `git diff --check` passed. PostgreSQL migration/RLS and browser persistence qualification remain outstanding.
+
 Retain actual xUnit discovered/executed/passed/failed/skipped counts. Do not use the sandbox build or historical counts as test evidence. Do not provision PostgreSQL or install services without approval. Preserve unrelated modified files and private untracked files; do not read private login files or push.

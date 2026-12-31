@@ -361,13 +361,14 @@ export function Theme({ session, branch }: { session?: Session; branch?: string 
     const route = session.platform ? 'appearance' : `gym/appearance${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`
     const value = await session.appearance<AppearanceView>(route)
     setAppearance(value)
-    setBrandColors(brandTarget === 'branch' ? value.branchColors : value.tenantColors)
+    const resolvedColors = value.brandColors ?? {}
+    setBrandColors(brandTarget === 'branch' ? value.branchColors ?? {} : value.tenantColors ?? {})
     setSelected(value.effectiveTheme)
     applyThemeDocument(value.effectiveTheme)
-    applyBrandColors(value.brandColors)
+    applyBrandColors(resolvedColors)
     applyBrandLogo(value.logoId)
-    setAnimationMode(value.animationMode)
-    remember({ effectiveTheme: value.effectiveTheme, brandColors: value.brandColors, logoId: value.logoId, animationMode: value.animationMode })
+    if (animationModes.includes(value.animationMode)) setAnimationMode(value.animationMode)
+    remember({ effectiveTheme: value.effectiveTheme, brandColors: resolvedColors, logoId: value.logoId, animationMode: value.animationMode })
     return value
   }
   useEffect(() => {
@@ -405,14 +406,15 @@ export function Theme({ session, branch }: { session?: Session; branch?: string 
         : `gym/appearance${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`
       void session.appearance<AppearanceView>(route).then((value) => {
         if (!active || !validTheme(value.effectiveTheme)) return
+        const resolvedColors = value.brandColors ?? {}
         setAppearance(value)
-        setBrandColors(brandTarget === 'branch' ? value.branchColors : value.tenantColors)
+        setBrandColors(brandTarget === 'branch' ? value.branchColors ?? {} : value.tenantColors ?? {})
         setSelected(value.effectiveTheme)
         applyThemeDocument(value.effectiveTheme)
-        applyBrandColors(value.brandColors)
+        applyBrandColors(resolvedColors)
         applyBrandLogo(value.logoId)
-        setAnimationMode(value.animationMode)
-        remember({ effectiveTheme: value.effectiveTheme, brandColors: value.brandColors, logoId: value.logoId, animationMode: value.animationMode })
+        if (animationModes.includes(value.animationMode)) setAnimationMode(value.animationMode)
+        remember({ effectiveTheme: value.effectiveTheme, brandColors: resolvedColors, logoId: value.logoId, animationMode: value.animationMode })
       }).catch(() => { if (active) setSaveStatus('Using the last saved appearance on this device.') })
     }
     return () => { active = false }

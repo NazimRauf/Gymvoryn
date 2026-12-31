@@ -78,6 +78,13 @@
 - PostgreSQL migration/RLS/API tests: **not executed**; no approved isolated PostgreSQL environment was available.
 - No installer package was built or installed. No real signed update package, production trust anchor, update installation, rollback, or key-rotation test exists.
 
+### Follow-up appearance contract regression
+
+- [x] Platform appearance hydration tolerates the platform API's account-only response without gym tenant/branch color or logo fields.
+- [x] Frontend fixture represents the distinct platform response and protects against treating omitted gym branding as an error.
+- [x] Gym Web 39/39 and SuperAdmin 24/24 passed; both production builds and app ESLint checks plus shared frontend ESLint passed on this UI-only follow-up.
+- [ ] Backend xUnit, PostgreSQL migration/RLS and persistent API behavior are not verified by this frontend regression.
+
 ## Release gates retained
 
 Keep all Phase 12 reporting, PostgreSQL/RLS, backup/restore, accounting, worker identity/key custody, hardware/device integration, automatic member-data push/readback, standalone access, offline authentication, disconnected financial posting, installer and update blockers until their own evidence is recorded. Phase 13 appearance source does not close any of these inherited gates.

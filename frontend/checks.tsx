@@ -39,7 +39,12 @@ export function portalTests(path: PortalPath) {
   it('loads and persists account appearance through the authorized realm while caching only appearance values', async () => {
     const identity = { userId: crypto.randomUUID(), tenantId: platform ? null : crypto.randomUUID(), role: platform ? 'SupportOperator' : 'Trainer',
       name: 'Synthetic operator', permissions: ['dashboard.view'], branches: [], installationId: null }
-    const appearance = vi.fn(async (_resource: string, data?: unknown) => data ? { version: 1 } : ({
+    const appearance = vi.fn(async (_resource: string, data?: unknown) => data ? { version: 1 } : platform ? ({
+      // Platform API intentionally returns account settings only; gym branding
+      // fields belong to the tenant appearance API and must remain optional.
+      effectiveTheme: 'midnight-gold', themeSource: 'account', accountTheme: null,
+      accountVersion: 0, animationMode: 'Smooth',
+    }) : ({
       effectiveTheme: 'midnight-gold', themeSource: 'tenant', accountTheme: null, branchTheme: null, tenantTheme: 'midnight-gold',
       brandColors: {}, brandSource: 'system', tenantColors: {}, branchColors: {}, accountVersion: 0, branchVersion: null,
       tenantVersion: 1, logoId: 'monogram', animationMode: 'Smooth',
@@ -62,7 +67,7 @@ export function portalTests(path: PortalPath) {
     expect(document.documentElement.dataset.theme).toBe('ocean-blue')
     const cached = JSON.parse(localStorage.getItem(key) ?? '{}')
     expect(cached.effectiveTheme).toBe('ocean-blue')
-    expect(cached.logoId).toBe('monogram')
+    expect(cached.logoId).toBe(platform ? undefined : 'monogram')
     expect(cached.animationMode).toBe('Premium')
     expect(JSON.stringify(cached)).not.toContain('accessToken')
     localStorage.removeItem(key)
