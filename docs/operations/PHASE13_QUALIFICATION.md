@@ -92,7 +92,19 @@ Use `Covered` only with the owner-held coverage evidence path. This produces an 
 
 Use [RECOVERY_TESTING.md](RECOVERY_TESTING.md) and an isolated PostgreSQL pair. Create synthetic source data, create and integrity-check backups, restore into a fresh isolated target, verify RLS/roles/financial/sync invariants and actual duration, and preserve the source. Do not mark recovery or RPO/RTO qualified from file encryption tests alone.
 
-The current signed-update staging service has no authenticated discovery endpoint, deployment trust key, MSI handoff, pre-upgrade backup coordinator, service lifecycle, post-upgrade health evaluator, or rollback controller. Do not execute an update test until these source integrations and a legitimate test signing key/package exist. In a disposable VM, future qualification must reject unsigned/tampered packages, stage only after signature and digest validation, keep credentials private, make a pre-upgrade recovery point, coordinate services, verify readiness after upgrade, and restore/rollback safely on failure. No production signing key or credential is present in this repository.
+Current source includes a bounded HTTPS feed reader and a signed-stager adapter, plus synthetic tests for redirect/origin rejection and package revalidation. These adapters are not registered by a hosted runner. No bounded nonterminal-operation enumeration/runner, deployment trust provisioning, MSI handoff, pre-upgrade backup coordinator, service lifecycle, post-upgrade health evaluator, or rollback controller is available. Do not execute an update test until these integrations and a legitimate test signing key/package exist. In a disposable VM, future qualification must reject unsigned/tampered packages, stage only after signature and digest validation, keep credentials private, make a pre-upgrade recovery point, coordinate services, verify readiness after upgrade, and restore/rollback safely on failure. No production signing key or credential is present in this repository.
+
+After the approved source adapters and test host are available, use the following exact bounded focused invocation from normal Visual Studio 2026 Developer PowerShell. The current sandbox VSTest host matches the test assembly but stalls before test discovery/results, so keep the owner-run output separate and retain the exit code:
+
+```powershell
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet build .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore
+if ($LASTEXITCODE -ne 0) { throw 'Test assembly build failed.' }
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-build --no-restore --filter 'FullyQualifiedName~Gymvoryn.Tests.Updates' --logger 'console;verbosity=normal'
+$updateExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
+"Focused update xUnit exit: $updateExit"
+```
 
 ## 6. Performance and hardware
 

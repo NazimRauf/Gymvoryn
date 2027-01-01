@@ -141,6 +141,16 @@ Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 "Backend xUnit exit: $testExit"
 ```
 
+## Prompt 75 continuation (source checkpoint after `e9c6caa`)
+
+- Added `HttpsUpdateDiscovery` and `SignedUpdatePackageStagerAdapter` to connect the versioned bounded HTTPS feed to the existing signed-manifest/package stager. The feed uses default platform TLS validation, rejects redirects and cross-origin package locations; the adapter revalidates signature, version, platform, size, digest, content-addressed path and reparse ancestors. Added synthetic tests for feed redirect/origin rejection and package stage/tamper revalidation. These tests compile; VSTest remains blocked before discovery/results.
+- The process-local cache was explicitly set for the full Release build: `$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'`. This resolved the JavaScript SDK probe. Full solution Release build then passed with 0 warnings and 0 errors.
+- Update application is still not operational: the adapter pair is not registered and no hosted runner exists. The journal now exposes bounded nonterminal-operation enumeration for restart recovery, but the runner is not wired. Concrete backup verification, installer elevation/handoff, Windows service coordination, post-update health, rollback adapters, authenticated feed credentials/trust provisioning and a qualified production signing root are absent. No package was installed or executed.
+- Bootstrap remains fail-closed. Shared LocalService identity currently enables the Local API and Device Worker to access the same user-scoped non-exportable CNG installation key. Moving them to separate service identities without redesign/re-enrollment would break signing. Protected DB configuration, TLS certificate/private-key provisioning, restricted migration identity and service health/recovery contracts remain absent. No live machine change was made.
+- Bench.exe diagnostics: no matching executable, dump or crash log was found in workspace/TEMP. The bounded Windows Application Error/WER query found five generic `0xe0434352` events, all for `dotnet.exe` or an unrelated `FalconAttendance.Api.exe`; none named Bench.exe. The exception cause remains undetermined.
+- The prior direct synthetic attendance benchmark remains 5.110 ms median / 5,118,112 bytes median allocation over 9 samples (24,000 facts, 3 warmups). This is not an xUnit result or a broad runtime benchmark.
+- Focused updater VSTest still matched one DLL and produced no test results before bounded interruption (exit 1; 0 cases executed). Test assembly and full solution compile passed. Gym Web 43/43 and SuperAdmin 28/28 passed on unchanged frontend source; both React builds and app lint checks passed in the preceding Prompt 74 run.
+
 The previous 371/327/1/43 owner run must not be applied to this source. Preserve all PostgreSQL/RLS, backup/recovery, accounting, device, offline access, automatic member data push/readback, appearance sync, production installer, signing, update/rollback, and measured performance blockers.
 
 ## Prompt 72 continuation — checkpoint `9e5ef2c`

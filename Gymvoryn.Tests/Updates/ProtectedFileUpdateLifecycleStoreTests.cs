@@ -62,6 +62,27 @@ public sealed class ProtectedFileUpdateLifecycleStoreTests
     }
 
     [Fact]
+    public async Task ListsBoundedNonterminalOperationsForRestartRecovery()
+    {
+        using var directory = new TemporaryDirectory();
+        var provider = new EphemeralDataProtectionProvider();
+        var store = new ProtectedFileUpdateLifecycleStore(new(directory.Path),
+            provider.CreateProtector("synthetic-test.update-journal.v1"));
+        var first = Record() with { UpdatedAtUtc = Now.AddMinutes(-2) };
+        var second = Record() with { UpdatedAtUtc = Now.AddMinutes(-1), Status = UpdateLifecycleStatus.RollingBack };
+        var completed = Record() with { Status = UpdateLifecycleStatus.Completed };
+        Assert.True(await store.TryCreateAsync(first, default));
+        Assert.True(await store.TryCreateAsync(second, default));
+        Assert.True(await store.TryCreateAsync(completed, default));
+
+        var result = await store.ListRecoverableAsync(1, default);
+
+        var selected = Assert.Single(result);
+        Assert.Equal(first.OperationId, selected.OperationId);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ListRecoverableAsync(501, default));
+    }
+
+    [Fact]
     public void RejectsReparsePointJournalDirectory()
     {
         using var target = new TemporaryDirectory();

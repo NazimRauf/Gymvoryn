@@ -336,3 +336,14 @@ Source checkpoint: `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`Add Phase 13 app
 - [ ] Runtime benchmark timing, full xUnit execution, PostgreSQL/RLS, and update/installer integration remain unverified.
 
 Verification on this worktree: full solution build attempted and blocked by missing `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` resolution plus NuGet service-index connectivity. Ordinary .NET projects and test assembly compiled. A separate temporary console benchmark of the existing 24k attendance aggregation workload (3 warmups, 9 samples) measured median 5.110 ms and 5,118,112 current-thread allocated bytes; this is not xUnit or an API/database/browser benchmark. Do not infer full solution build success or xUnit success. No machine-level changes occurred.
+
+## Prompt 75 connected source work
+
+- [x] Add bounded HTTPS feed discovery and an adapter to the existing signed package stager, plus synthetic feed-origin/redirect and staged-package tamper tests. Source compiles; xUnit execution remains blocked.
+- [x] Resolve JS SDK source probing by setting the previously verified process-local `NUGET_PACKAGES` path. Full Release solution build then passed: 0 warnings/errors.
+- [x] Add bounded nonterminal-operation enumeration to the encrypted journal for restart recovery.
+- [ ] Updater remains not operational: adapters are not registered and no restart-resume hosted runner exists; no concrete backup/service/MSI/health/rollback providers, authenticated deployment credentials or production trust roots.
+- [ ] Installer/bootstrap remains fail-closed due to missing protected DB/TLS/migration/service identity providers and the shared CNG key identity dependency. No live OS changes were made.
+- [x] Bench.exe crash evidence reviewed without inferring a cause: no matching binary/dump/log; five generic WER/application events were for dotnet.exe or an unrelated attendance API, none for Bench.exe.
+
+Current focused updater VSTest still matched one test assembly but returned no test discovery/results before a bounded interrupt (exit 1; 0 executed). No database or live installer/update operation was performed.

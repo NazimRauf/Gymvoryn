@@ -171,6 +171,11 @@ public sealed class UpdateLifecycleTests
         public Task<UpdateLifecycleRecord?> GetAsync(Guid operationId, CancellationToken cancellationToken) =>
             Task.FromResult(rows.GetValueOrDefault(operationId));
 
+        public Task<IReadOnlyList<UpdateLifecycleRecord>> ListRecoverableAsync(int maximumCount,
+            CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<UpdateLifecycleRecord>>(rows.Values
+            .Where(x => x.Status is not (UpdateLifecycleStatus.Completed or UpdateLifecycleStatus.RolledBack or UpdateLifecycleStatus.Failed))
+            .OrderBy(x => x.UpdatedAtUtc).Take(maximumCount).ToArray());
+
         public Task<bool> TryCreateAsync(UpdateLifecycleRecord record, CancellationToken cancellationToken)
         {
             if (rows.ContainsKey(record.OperationId) || rows.Values.Any(x => x.OfferId == record.OfferId)) return Task.FromResult(false);
