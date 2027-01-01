@@ -54,3 +54,7 @@ Remove-Item Env:NUGET_PACKAGES
 ```
 
 Before running, confirm the fixture still refuses non-loopback hosts, non-test database names, unexpected role names and populated public schemas. Use synthetic rows only. No automatic drop/cleanup occurs; a DBA must dispose only the authorized temporary pair and temporary credentials after saving sanitized results. The command applies migrations through tests; it does not create roles, start servers, install services, change firewall rules, or reset a database. The fixture and report-worker RLS assertions have not executed because no approved isolated endpoint was available in this run.
+
+## Local installation backup-reader fixture
+
+The isolated integration suite also requires `GYM_TEST_LOCAL_BACKUP` pointing at `gymvoryn_local_test` as the restricted `gym_backup_reader` login. Its current migration chain adds a SELECT-only backup policy while preserving forced RLS for `gym_local`. `LocalBackupReaderRoleTests` verifies every public table can be read by the backup identity, that it has no table write grants, and that the runtime identity remains tenant-scoped. This connection is required only with `GYM_TEST_POSTGRES=1`; missing or unsafe role configuration fails test setup rather than substituting another login.

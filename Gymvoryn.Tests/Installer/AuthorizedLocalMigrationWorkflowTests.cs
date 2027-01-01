@@ -33,7 +33,7 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
 
         var manifest = await AuthorizedLocalMigrationRunner.RunForInstallationAsync(MigrationConnection,
             true, true, new FixedInspector(new(true, false, false, false, false, false, true)), Installation,
-            () => source, storage, new FakeKeys(), (_, _) => { migrationCalls++; return Task.CompletedTask; });
+            (_, _) => Task.FromResult<IBackupSource>(source), storage, new FakeKeys(), (_, _) => { migrationCalls++; return Task.CompletedTask; });
 
         Assert.NotNull(manifest);
         Assert.Equal(Purpose.PreUpgrade, manifest!.Request.Purpose);
@@ -41,6 +41,40 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
         Assert.Equal(1, storage.PublishCalls);
         Assert.Equal(1, storage.VerifyCalls);
         Assert.Equal(1, migrationCalls);
+    }
+
+    [Fact]
+    public async Task ExistingInstallationBackupIsCataloguedForRetentionAndIsolatedRestore()
+    {
+        var directory = Directory.CreateTempSubdirectory("gym-migration-backup-");
+        try
+        {
+            var storage = new LocalStore(directory.FullName, Installation, reserveBytes: 0);
+            var source = new FakeSource(Installation, complete: true);
+            var keys = new FakeKeys();
+            var migrationCalls = 0;
+
+            var manifest = await AuthorizedLocalMigrationRunner.RunForInstallationAsync(MigrationConnection,
+                true, true, new FixedInspector(new(true, false, false, false, false, false, true)), Installation,
+                (_, _) => Task.FromResult<IBackupSource>(source), storage, keys,
+                (_, _) => { migrationCalls++; return Task.CompletedTask; });
+
+            var catalogJob = Assert.Single(storage.Read().Jobs);
+            Assert.NotNull(manifest);
+            Assert.Equal(manifest!.Request.Id, catalogJob.Id);
+            Assert.Equal(Purpose.PreUpgrade, catalogJob.Purpose);
+            Assert.Equal(Stage.Completed, catalogJob.Stage);
+            Assert.True(catalogJob.Protected);
+            Assert.Equal(1, migrationCalls);
+            var reopened = await storage.Verify(manifest.Request.Id, Installation, keys, default);
+            Assert.Equal(manifest.Request.Id, reopened.Request.Id);
+            Assert.Equal(manifest.Sha256, reopened.Sha256);
+            Assert.Equal(manifest.FileBytes, reopened.FileBytes);
+        }
+        finally
+        {
+            Directory.Delete(directory.FullName, recursive: true);
+        }
     }
 
     [Fact]
@@ -52,7 +86,7 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             AuthorizedLocalMigrationRunner.RunForInstallationAsync(MigrationConnection, true, true,
                 new FixedInspector(new(true, false, false, false, false, false, false)), Installation,
-                () => new FakeSource(Installation, complete: false), storage, new FakeKeys(),
+                (_, _) => Task.FromResult<IBackupSource>(new FakeSource(Installation, complete: false)), storage, new FakeKeys(),
                 (_, _) => { migrationCalls++; return Task.CompletedTask; }));
 
         Assert.Equal(0, storage.PublishCalls);
@@ -81,7 +115,7 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             AuthorizedLocalMigrationRunner.RunForInstallationAsync(MigrationConnection, true, true,
-                new FailedInspector(), Installation, () => new FakeSource(Installation, complete: true),
+                new FailedInspector(), Installation, (_, _) => Task.FromResult<IBackupSource>(new FakeSource(Installation, complete: true)),
                 storage, new FakeKeys(), (_, _) => { migrationCalls++; return Task.CompletedTask; }));
 
         Assert.Equal(0, storage.PublishCalls);
@@ -108,7 +142,8 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
         public BackupSnapshot Description { get; } = new(owner, "1.0", "schema-v1", 17,
             complete ? FullDatabaseContract.Format : "branch-jsonl-v1",
             complete ? FullDatabaseContract.Categories : ["members"], []);
-        public Task WriteTo(Stream destination, CancellationToken token) => Task.CompletedTask;
+        public async Task WriteTo(Stream destination, CancellationToken token) =>
+            await destination.WriteAsync(new byte[] { 0x47, 0x59, 0x4D, 0x56 }, token);
     }
 
     private sealed class FakeKeys : IRecoveryKeys

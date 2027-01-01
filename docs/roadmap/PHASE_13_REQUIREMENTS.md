@@ -249,3 +249,17 @@ The Local API migration command now wires the installed protected config and `gy
 Status by requirement: source implemented for full custom database backup format, encrypted LocalStore publication contract, integrity/completeness contract, installation scope binding, isolated-only full restore route, existing-vs-fresh classification, and pre-migration verified backup orchestration. Unit tests compile; no current xUnit cases executed. Database backup/restore, RLS completeness, encrypted artifact run, migration execution, first-run activation, service startup/readiness, interrupted real backup recovery, customer-data preservation, and MSI/bootstrap flow are unverified or not connected. Existing backup and recovery release blockers remain in force.
 
 Final source builds: `Gymvoryn.Tests.csproj` Release succeeded with 0 warnings/errors; `Gymvoryn.Local.API.csproj` Release succeeded with 0 warnings/errors. Focused VSTest matched the test assembly and stalled before discovery/results; interrupted with 0 results. Full `.slnx` build failed on NuGet connectivity and unavailable JavaScript SDK `1.0.6165494`. No database, migration, certificate enrollment, activation, service or MSI operation was executed.
+## Prompt 83 installation-wide backup implementation status
+
+- [x] Protect backup connection, storage directory and pinned PostgreSQL utility paths/hashes in the existing service-identity deployment configuration.
+- [x] Create and clean a restricted short-lived pgpass file under the service profile; reject unsafe reparse/ACL state.
+- [x] Keep a DPAPI-protected recovery-key ring under the service identity, retaining old key IDs during rotation.
+- [x] Add local-only backup-reader migration and pre-export coverage provisioning. The reader is checked for least privilege and receives SELECT-only access through an additional forced-RLS policy. Existing runtime tenant role policy is not changed.
+- [x] Connect configured full encrypted backup provider to existing-install migration and update backup gates; use `BackupRunner` catalog records for protected-point retention/restore discovery.
+- [x] Add source regression coverage for policy inventory, database mismatch/TLS refusal, and synthetic catalogued pre-migration artifact.
+- [ ] Execute test suite against current assembly: sandbox VSTest host connection timed out before discovery.
+- [ ] Apply cloud/local migrations and exercise forced-RLS backup role against approved disposable PostgreSQL 17.
+- [ ] Execute actual pg_dump and encrypted artifact verification; execute actual isolated pg_restore with a protected recovery-stage credential/provider.
+- [ ] Qualify installation-key activation, MSI/service startup, health/readiness and recovery under authorized Windows deployment.
+
+No production database, credentials, service or machine settings were used. Database-only archive coverage excludes external media and non-exportable OS/CNG keys. An encrypted archive integrity check is not restore qualification.

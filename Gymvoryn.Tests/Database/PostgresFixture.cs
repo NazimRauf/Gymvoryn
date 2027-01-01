@@ -43,6 +43,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             "MIGRATOR" => "gym_migrator",
             "REGISTRY" => local ? "gym_local_setup" : "gym_platform",
             "REPORT_WORKER" when !local => "gym_report_worker",
+            "BACKUP" when local => "gym_backup_reader",
             _ => local ? "gym_local" : "gym_cloud"
         };
         if (settings.Host != "127.0.0.1" || settings.Username != expected ||
@@ -79,6 +80,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         if (!Enabled) return;
         await AssertReportWorkerRoleProvisioned();
+        await AssertLocalBackupReaderRoleProvisioned();
         foreach (var local in new[] { false, true })
         {
             await using var db = Create(A.Id, local, "MIGRATOR");
@@ -151,5 +153,22 @@ public sealed class PostgresFixture : IAsyncLifetime
             """,db);
         if(await command.ExecuteScalarAsync() is not true)
             throw new InvalidOperationException("The dedicated report-worker test login is not least-privileged.");
+    }
+
+    private static async Task AssertLocalBackupReaderRoleProvisioned()
+    {
+        var connection = Connection(true, "BACKUP");
+        await using var db = new NpgsqlConnection(connection);
+        await db.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT current_user='gym_backup_reader' AND current_database()='gymvoryn_local_test'
+                AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole AND NOT r.rolcreatedb
+                AND NOT r.rolreplication AND NOT has_database_privilege(r.oid,current_database(),'CREATE')
+                AND NOT has_database_privilege(r.oid,current_database(),'TEMP')
+                AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m WHERE m.roleid=r.oid OR m.member=r.oid)
+            FROM pg_catalog.pg_roles r WHERE r.rolname=current_user
+            """, db);
+        if (await command.ExecuteScalarAsync() is not true)
+            throw new InvalidOperationException("The dedicated local backup reader login is not least-privileged.");
     }
 }

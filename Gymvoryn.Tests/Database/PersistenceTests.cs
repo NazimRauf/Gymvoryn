@@ -27,7 +27,7 @@ public sealed class PersistenceTests
         using GymContext db = local ? new LocalFactory().CreateDbContext([]) : new CloudFactory().CreateDbContext([]);
         Assert.False(db.Database.HasPendingModelChanges());
         var migrations = db.Database.GetMigrations().ToArray();
-        Assert.Equal(local ? 12 : 20, migrations.Length);
+        Assert.Equal(local ? 13 : 20, migrations.Length);
         Assert.EndsWith(local ? "_IdentityLocal" : "_IdentityCloud", migrations[1]);
         if (!local) Assert.EndsWith("_Onboarding", migrations[2]);
         Assert.EndsWith(local ? "_LocalActivation" : "_Activation", migrations[local ? 2 : 3]);
@@ -90,9 +90,15 @@ public sealed class PersistenceTests
         else
         {
             Assert.EndsWith("LocalBranchTimeZones", migrations[11]);
+            Assert.EndsWith("LocalBackupReadAccess", migrations[12]);
             Assert.DoesNotContain("public.report_preferences", sql);
             Assert.DoesNotContain("public.report_schedules", sql);
             Assert.DoesNotContain("public.report_runs", sql);
+            Assert.Contains("CREATE POLICY gym_backup_reader_full_read", sql);
+            Assert.Contains("TO gym_backup_reader USING (true)", sql);
+            Assert.Contains("GRANT SELECT ON TABLE public.", sql);
+            Assert.DoesNotContain("TO gym_local USING (true)", sql);
+            Assert.Contains("large object read coverage is incomplete", sql);
         }
         Assert.Equal(local ? 23 : 34, sql.Split("FORCE ROW LEVEL SECURITY").Length - 1);
         Assert.Equal(local ? 23 : 33, sql.Split("CREATE POLICY tenant_scope").Length - 1);

@@ -5,6 +5,7 @@ using System.Security;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using Microsoft.AspNetCore.DataProtection;
+using Gymvoryn.Backup;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
@@ -199,10 +200,15 @@ public static class LocalServiceIdentityProvisioner
             var root = Directory.GetParent(keyRingPath)?.FullName ?? throw new InvalidOperationException("Service profile path is invalid.");
             var provider = DataProtectionProvider.Create(new DirectoryInfo(keyRingPath), options => options.ProtectKeysWithDpapi());
             var protector = provider.CreateProtector(DataProtectionPurpose);
+            var backupKeyProtector = provider.CreateProtector("Gymvoryn.InstallationBackupRecoveryKeys.v1");
+            var backupKeyPath = Path.Combine(root, "installation-backup-recovery.gvk");
+            using (ProtectedLocalBackupRecoveryKeys.InitializeOrOpen(backupKeyPath, backupKeyProtector)) { }
             var validated = ProtectedLocalDeploymentConfigurationProvider.Protect(configuration, protector);
             CryptographicOperations.ZeroMemory(validated);
             await VerifyDatabaseRoleAsync(configuration.LocalDatabase, "gym_local").ConfigureAwait(false);
             await VerifyDatabaseRoleAsync(configuration.LocalSetup, "gym_local_setup").ConfigureAwait(false);
+            if (configuration.BackupDatabase is not null)
+                await VerifyDatabaseRoleAsync(configuration.BackupDatabase, "gym_backup_reader").ConfigureAwait(false);
             path = Path.Combine(root, "deployment.gvc");
             ProtectedLocalDeploymentConfigurationProvider.ProvisionTrustedAndSave(path, configuration, protector);
         }

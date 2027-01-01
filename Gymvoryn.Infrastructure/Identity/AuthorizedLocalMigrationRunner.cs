@@ -22,7 +22,7 @@ public static class AuthorizedLocalMigrationRunner
     /// </summary>
     public static async Task<Manifest?> RunForInstallationAsync(string? migrationConnection,
         bool ownerAuthorized, bool explicitConfirmation, ILocalDatabaseInspector inspector,
-        Owner? owner, Func<IBackupSource>? fullBackupSource, IBackupStorage? storage,
+        Owner? owner, Func<Owner, CancellationToken, Task<IBackupSource>>? fullBackupSource, IBackupStorage? storage,
         IRecoveryKeys? recoveryKeys, Func<string, CancellationToken, Task> migrate,
         TimeProvider? clock = null, CancellationToken cancellationToken = default)
     {
@@ -40,19 +40,38 @@ public static class AuthorizedLocalMigrationRunner
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        if (owner is null && inspector is ILocalInstallationOwnerResolver ownerResolver)
+            owner = await ownerResolver.ReadBoundInstallationOwnerAsync(cancellationToken).ConfigureAwait(false);
         if (owner is null)
             throw new InvalidOperationException("An existing database requires a bound installation identity before backup or migration.");
         ArgumentNullException.ThrowIfNull(fullBackupSource);
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(recoveryKeys);
-        var source = fullBackupSource() ?? throw new InvalidOperationException("Installation backup source is unavailable.");
+        var source = await fullBackupSource(owner, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Installation backup source is unavailable.");
+        using var sourceLifetime = source as IDisposable;
         if (source.Description.Owner != owner || !Gymvoryn.Backup.FullDatabaseContract.Covers(source.Description))
             throw new InvalidOperationException("Existing customer data requires a complete installation-scoped backup; no migration was applied.");
 
         var now = (clock ?? TimeProvider.System).GetUtcNow();
         var request = new Request(Guid.NewGuid(), Purpose.PreUpgrade, source.Description, now);
-        var published = await storage.Publish(request, source, recoveryKeys, _ => { }, cancellationToken)
-            .ConfigureAwait(false);
+        Manifest published;
+        if (storage is LocalStore localStore)
+        {
+            var runner = new BackupRunner(localStore, recoveryKeys, clock ?? TimeProvider.System);
+            var queued = runner.Queue(request.Id, request.Purpose);
+            if (queued.Stage != Stage.Queued)
+                throw new InvalidOperationException("The pre-migration backup operation is already in a non-queueable state.");
+            var completed = await runner.Tick(source, cancellationToken).ConfigureAwait(false);
+            if (completed is not { Stage: Stage.Completed } || completed.Id != request.Id)
+                throw new InvalidOperationException("Pre-migration backup execution did not complete; no migration was applied.");
+            published = await localStore.Verify(request.Id, owner, recoveryKeys, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            published = await storage.Publish(request, source, recoveryKeys, _ => { }, cancellationToken)
+                .ConfigureAwait(false);
+        }
         if (published.Request.Id != request.Id || published.Status != "Encrypted" ||
             published.Request.Source != source.Description)
             throw new InvalidOperationException("Pre-migration backup publication was incomplete; no migration was applied.");

@@ -1,12 +1,17 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace Gymvoryn.Infrastructure.Identity;
 
 public sealed record LocalDeploymentConfiguration(int FormatVersion, string LocalDatabase,
-    string LocalSetup, string TlsCertificateSha256, string ActivationOperatorCode, string ActivationCloudOrigin);
+    string LocalSetup, string TlsCertificateSha256, string ActivationOperatorCode, string ActivationCloudOrigin,
+    string? BackupDatabase = null, string? BackupDirectory = null, string? PostgresToolsDirectory = null,
+    Dictionary<string, string>? PostgresToolSha256 = null);
 
 /// <summary>Loads an authenticated-encrypted local deployment payload. Plain connection strings
 /// are never read from appsettings, command arguments, or logs. The protector is provided by the
@@ -189,6 +194,163 @@ public static class ProtectedLocalDeploymentConfigurationProvider
         if ((runtime.Host is not ("localhost" or "127.0.0.1" or "::1") && runtime.SslMode != Npgsql.SslMode.VerifyFull) ||
             (setup.Host is not ("localhost" or "127.0.0.1" or "::1") && setup.SslMode != Npgsql.SslMode.VerifyFull))
             throw new CryptographicException("Remote database connections require verified TLS.");
+
+        var backupFields = new[] { value.BackupDatabase, value.BackupDirectory, value.PostgresToolsDirectory };
+        if (backupFields.All(string.IsNullOrWhiteSpace))
+        {
+            if (value.PostgresToolSha256 is { Count: > 0 })
+                throw new CryptographicException("PostgreSQL tool hashes require the complete backup configuration.");
+            return;
+        }
+        if (backupFields.Any(string.IsNullOrWhiteSpace) || value.BackupDatabase!.Length > 4096 ||
+            !Path.IsPathFullyQualified(value.BackupDirectory!) || !Path.IsPathFullyQualified(value.PostgresToolsDirectory!) ||
+            HasTraversal(value.BackupDirectory!) || HasTraversal(value.PostgresToolsDirectory!))
+            throw new CryptographicException("The full backup configuration is incomplete or contains an unsafe path.");
+
+        var backupDatabase = value.BackupDatabase!;
+        var backupDirectory = value.BackupDirectory!;
+        var toolsDirectory = value.PostgresToolsDirectory!;
+        var backup = new Npgsql.NpgsqlConnectionStringBuilder(backupDatabase);
+        if (!string.Equals(backup.Database, setup.Database, StringComparison.Ordinal) || backup.Port != setup.Port)
+            throw new CryptographicException("The backup credential must target the same database instance as the local setup credential.");
+        if (backup.Username != "gym_backup_reader" || string.IsNullOrEmpty(backup.Password) ||
+            backup.Host is not ("localhost" or "127.0.0.1" or "::1") ||
+            backup.SslMode != Npgsql.SslMode.VerifyFull ||
+            backup.NoResetOnClose || backup.Multiplexing || backup.IncludeErrorDetail || backup.LogParameters ||
+            !Regex.IsMatch(backup.Database ?? string.Empty, @"\Agym_[a-z0-9_]{1,50}\z", RegexOptions.CultureInvariant))
+            throw new CryptographicException("The full backup database credential must be a local, restricted gym_backup_reader credential.");
+        if (value.PostgresToolSha256 is not { Count: 3 } hashes ||
+            !new[] { "pg_dump", "pg_restore", "psql" }.All(hashes.ContainsKey) ||
+            hashes.Any(item => item.Value is not { Length: 64 } || item.Value.Any(ch => !Uri.IsHexDigit(ch))))
+            throw new CryptographicException("Pinned hashes for pg_dump, pg_restore and psql are required.");
+
+        if (backupDirectory.StartsWith("\\\\", StringComparison.Ordinal) || backupDirectory.StartsWith("//", StringComparison.Ordinal) ||
+            toolsDirectory.StartsWith("\\\\", StringComparison.Ordinal) || toolsDirectory.StartsWith("//", StringComparison.Ordinal) ||
+            !Directory.Exists(backupDirectory) || !Directory.Exists(toolsDirectory))
+            throw new CryptographicException("Backup storage and PostgreSQL tools must use existing local directories.");
+        EnsureSafeParents(Path.Combine(backupDirectory, "probe"));
+        EnsureSafeParents(Path.Combine(toolsDirectory, "probe"));
+    }
+
+    private static bool HasTraversal(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+        .Any(part => part is "." or "..");
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static TemporaryPostgresPassFile CreateTemporaryBackupPassFile(LocalDeploymentConfiguration value,
+        string serviceProfileDirectory)
+    {
+        Validate(value);
+        if (value.BackupDatabase is null || value.BackupDirectory is null || value.PostgresToolsDirectory is null ||
+            value.PostgresToolSha256 is null)
+            throw new InvalidOperationException("Protected full backup configuration is unavailable.");
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The installed backup credential file is supported only in the Windows service profile.");
+        if (string.IsNullOrWhiteSpace(serviceProfileDirectory) || !Path.IsPathFullyQualified(serviceProfileDirectory) ||
+            !Directory.Exists(serviceProfileDirectory))
+            throw new InvalidOperationException("The existing service profile directory is unavailable.");
+        EnsureSafeParents(Path.Combine(serviceProfileDirectory, "passfile-probe"));
+        var serviceSid = WindowsIdentity.GetCurrent().User ?? throw new UnauthorizedAccessException("Service profile identity is unavailable.");
+        if (!HasRestrictedCredentialAcl(new DirectoryInfo(serviceProfileDirectory).GetAccessControl(), serviceSid))
+            throw new UnauthorizedAccessException("The service profile directory ACL is not restricted to the service identity, LocalSystem and local administrators.");
+        CleanupStalePassFiles(serviceProfileDirectory, serviceSid);
+        var settings = new Npgsql.NpgsqlConnectionStringBuilder(value.BackupDatabase);
+        var password = settings.Password ?? string.Empty;
+        if (password.Any(ch => ch is '\r' or '\n' or '\0'))
+            throw new CryptographicException("Backup password contains unsupported credential-file characters.");
+        var escaped = password.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace(":", "\\:", StringComparison.Ordinal);
+        var path = Path.Combine(serviceProfileDirectory, $".gymvoryn-pgpass-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                       4096, FileOptions.WriteThrough))
+            {
+                var line = $"127.0.0.1:{settings.Port}:{settings.Database}:gym_backup_reader:{escaped}\n";
+                var bytes = System.Text.Encoding.UTF8.GetBytes(line);
+                try { file.Write(bytes); file.Flush(flushToDisk: true); }
+                finally { CryptographicOperations.ZeroMemory(bytes); }
+            }
+
+            var fileInfo = new FileInfo(path);
+            if ((fileInfo.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                !HasRestrictedCredentialAcl(fileInfo.GetAccessControl(), serviceSid))
+                throw new UnauthorizedAccessException("The temporary backup credential file did not inherit a restricted service profile ACL.");
+            return new TemporaryPostgresPassFile(path,
+                new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
+        }
+        catch (Exception createError)
+        {
+            try { if (File.Exists(path)) File.Delete(path); }
+            catch (Exception cleanupError)
+            {
+                throw new InvalidOperationException("Temporary backup credential creation failed and cleanup also failed; operator cleanup is required.",
+                    new AggregateException(createError, cleanupError));
+            }
+            throw new InvalidOperationException("Could not create a protected temporary backup credential file.", createError);
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void CleanupStalePassFiles(string directory, SecurityIdentifier serviceSid)
+    {
+        foreach (var path in Directory.EnumerateFiles(directory, ".gymvoryn-pgpass-*.tmp", SearchOption.TopDirectoryOnly))
+        {
+            var file = new FileInfo(path);
+            file.Refresh();
+            if (!file.Exists) continue;
+            if ((file.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                !HasRestrictedCredentialAcl(file.GetAccessControl(), serviceSid))
+                throw new InvalidDataException("An unsafe stale PostgreSQL credential file blocks backup execution.");
+            if (file.Length > 8192) throw new InvalidDataException("Stale credential file exceeded its size bound.");
+            FileStream exclusive;
+            try { exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException)
+            {
+                // Another local backup process owns a read lease; leave its live credentials alone.
+                continue;
+            }
+            using (exclusive)
+            {
+                var zeros = new byte[4096];
+                var remaining = exclusive.Length;
+                exclusive.Position = 0;
+                while (remaining > 0)
+                {
+                    var count = (int)Math.Min(zeros.Length, remaining);
+                    exclusive.Write(zeros, 0, count);
+                    remaining -= count;
+                }
+                exclusive.Flush(flushToDisk: true);
+            }
+            File.Delete(path);
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static bool HasRestrictedCredentialAcl(FileSystemSecurity security, SecurityIdentifier serviceSid)
+    {
+        try
+        {
+            if (!Equals(security.GetOwner(typeof(SecurityIdentifier)), serviceSid)) return false;
+            var allowed = new HashSet<SecurityIdentifier>
+            {
+                serviceSid,
+                new(WellKnownSidType.LocalSystemSid, null),
+                new(WellKnownSidType.BuiltinAdministratorsSid, null)
+            };
+            var serviceRead = false;
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (rule.AccessControlType != AccessControlType.Allow) continue;
+                if (rule.FileSystemRights == 0 || rule.IdentityReference is not SecurityIdentifier sid) continue;
+                if (!allowed.Contains(sid)) return false;
+                if (sid == serviceSid && (rule.FileSystemRights & FileSystemRights.ReadData) != 0) serviceRead = true;
+            }
+            return serviceRead;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static void EnsureSafeParents(string path)
@@ -199,5 +361,38 @@ public static class ProtectedLocalDeploymentConfigurationProvider
         for (var directory = current.Directory; directory is not null; directory = directory.Parent)
             if (directory.Exists && (directory.Attributes & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidOperationException("Protected configuration reparse traversal is rejected.");
+    }
+}
+
+public sealed class TemporaryPostgresPassFile : IDisposable
+{
+    private readonly FileStream _readLease;
+    private bool _disposed;
+    internal TemporaryPostgresPassFile(string path, FileStream readLease) { Path = path; _readLease = readLease; }
+    public string Path { get; }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _readLease.Dispose();
+        if (!File.Exists(Path)) return;
+        if ((File.GetAttributes(Path) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Temporary backup credential file became a reparse point.");
+        try
+        {
+            using var file = new FileStream(Path, FileMode.Open, FileAccess.Write, FileShare.None);
+            var zeros = new byte[Math.Min(4096, checked((int)Math.Min(file.Length, 4096)))];
+            long remaining = file.Length;
+            file.Position = 0;
+            while (remaining > 0)
+            {
+                var count = (int)Math.Min(zeros.Length, remaining);
+                file.Write(zeros, 0, count);
+                remaining -= count;
+            }
+            file.Flush(flushToDisk: true);
+        }
+        finally { File.Delete(Path); }
     }
 }

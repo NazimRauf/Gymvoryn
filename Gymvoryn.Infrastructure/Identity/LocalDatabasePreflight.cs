@@ -31,6 +31,11 @@ public interface ILocalDatabaseInspector
     Task<LocalDatabaseInventory> InspectAsync(CancellationToken cancellationToken = default);
 }
 
+public interface ILocalInstallationOwnerResolver
+{
+    Task<Gymvoryn.Backup.Owner> ReadBoundInstallationOwnerAsync(CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// A failed or incomplete inspection throws and never becomes FreshEmpty. Only a completed
 /// catalog inspection with no user state is eligible for the fresh-install path.
@@ -52,7 +57,7 @@ public static class LocalDatabasePreflight
 }
 
 /// <summary>Catalog-only inspector for an explicitly provisioned setup-role connection.</summary>
-public sealed class NpgsqlLocalDatabaseInspector : ILocalDatabaseInspector
+public sealed class NpgsqlLocalDatabaseInspector : ILocalDatabaseInspector, ILocalInstallationOwnerResolver
 {
     private const string InventorySql = """
         WITH user_namespaces AS (
@@ -119,5 +124,61 @@ public sealed class NpgsqlLocalDatabaseInspector : ILocalDatabaseInspector
         return new LocalDatabaseInventory(
             reader.GetBoolean(0), reader.GetBoolean(1), reader.GetBoolean(2), reader.GetBoolean(3),
             reader.GetBoolean(4), reader.GetBoolean(5), reader.GetBoolean(6));
+    }
+
+    /// <summary>Resolves the already-activated local installation from the database's unique
+    /// binding. It never accepts owner identifiers from caller configuration.</summary>
+    public async Task<Gymvoryn.Backup.Owner> ReadBoundInstallationOwnerAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await TryReadBoundInstallationOwnerAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("An existing database has no valid local installation binding; migration is blocked.");
+    }
+
+    public async Task<Gymvoryn.Backup.Owner?> TryReadBoundInstallationOwnerAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("""
+            SELECT b.tenant_id, i."BranchId", b.installation_id
+              FROM public.local_binding b
+              JOIN public."Installations" i ON i."Id"=b.installation_id AND i."TenantId"=b.tenant_id
+             ORDER BY b.singleton
+             LIMIT 2
+            """, connection)
+        {
+            CommandTimeout = 10
+        };
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) return null;
+        var tenant = reader.GetGuid(0);
+        var branch = reader.GetGuid(1);
+        var installation = reader.GetGuid(2);
+        if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            throw new InvalidOperationException("Multiple local installation bindings are ambiguous; migration is blocked.");
+        var owner = new Gymvoryn.Backup.Owner(Gymvoryn.Backup.Boundary.Installation, tenant, branch, installation);
+        if (!owner.Valid) throw new InvalidOperationException("Local installation binding is invalid; migration is blocked.");
+        return owner;
+    }
+
+    public async Task<string> ReadSchemaVersionAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var exists = new NpgsqlCommand("SELECT to_regclass('public.\"__LocalHistory\"') IS NOT NULL", connection)
+        {
+            CommandTimeout = 10
+        };
+        if (await exists.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+            return "unmigrated";
+        await using var command = new NpgsqlCommand("SELECT \"MigrationId\" FROM public.\"__LocalHistory\" ORDER BY \"MigrationId\" DESC LIMIT 1", connection)
+        {
+            CommandTimeout = 10
+        };
+        var value = (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 128)
+            throw new InvalidOperationException("Local migration history is ambiguous; full backup is blocked.");
+        return value;
     }
 }

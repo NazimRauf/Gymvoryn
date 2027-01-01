@@ -1,6 +1,8 @@
 ﻿
 using Gymvoryn.Infrastructure.Persistence;
 using Gymvoryn.Infrastructure.Identity;
+using Gymvoryn.Backup;
+using Gymvoryn.Application.Updates;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting.WindowsServices;
@@ -43,18 +45,37 @@ namespace Gymvoryn.Local.API
                     throw new InvalidOperationException("Protected local deployment provisioning requires an interactive Windows console.");
                 using var runtimeInput = ReadHiddenSecret("Runtime database connection string (gym_local): ");
                 using var migrationInput = ReadHiddenSecret("Migration database connection string (gym_local_setup): ");
+                using var backupInput = ReadHiddenSecret("Installation backup database connection string (gym_backup_reader, local PostgreSQL, SSL Mode=VerifyFull): ");
                 using var activationCodeInput = ReadHiddenSecret("Authorized one-time Local API activation operator code (64 hex characters): ");
                 Console.Write("Authorized Gymvoryn cloud HTTPS origin (for example https://api.example.test/): ");
                 var activationCloudOrigin = Console.ReadLine()?.Trim() ?? string.Empty;
                 Console.Write("TLS certificate SHA-256 fingerprint: ");
                 var fingerprint = Console.ReadLine()?.Trim() ?? string.Empty;
+                Console.Write("Existing local encrypted backup directory: ");
+                var backupDirectory = Console.ReadLine()?.Trim() ?? string.Empty;
+                Console.Write("Existing approved PostgreSQL utility directory: ");
+                var postgresToolsDirectory = Console.ReadLine()?.Trim() ?? string.Empty;
+                Console.Write("SHA-256 for pg_dump.exe: ");
+                var pgDumpSha256 = Console.ReadLine()?.Trim() ?? string.Empty;
+                Console.Write("SHA-256 for pg_restore.exe: ");
+                var pgRestoreSha256 = Console.ReadLine()?.Trim() ?? string.Empty;
+                Console.Write("SHA-256 for psql.exe: ");
+                var psqlSha256 = Console.ReadLine()?.Trim() ?? string.Empty;
                 var runtime = RevealSecretForImmediateProtection(runtimeInput);
                 var migration = RevealSecretForImmediateProtection(migrationInput);
+                var backup = RevealSecretForImmediateProtection(backupInput);
                 var activationCode = RevealSecretForImmediateProtection(activationCodeInput);
                 try
                 {
                     var provisioned = await LocalServiceIdentityProvisioner.ProvisionProtectedConfigurationAsync(
-                        new LocalDeploymentConfiguration(1, runtime, migration, fingerprint, activationCode, activationCloudOrigin));
+                        new LocalDeploymentConfiguration(1, runtime, migration, fingerprint, activationCode, activationCloudOrigin,
+                            backup, backupDirectory, postgresToolsDirectory,
+                            new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["pg_dump"] = pgDumpSha256,
+                                ["pg_restore"] = pgRestoreSha256,
+                                ["psql"] = psqlSha256
+                            }));
                     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
                     {
                         status = "protected_configuration_verified",
@@ -87,11 +108,15 @@ namespace Gymvoryn.Local.API
 
             string? localDatabase = builder.Configuration.GetConnectionString("LocalDatabase");
             System.Security.Cryptography.X509Certificates.X509Certificate2? serviceTlsCertificate = null;
+            LocalDeploymentConfiguration? protectedDeployment = null;
+            WindowsServiceProfilePaths? serviceProfilePaths = null;
+            Microsoft.AspNetCore.DataProtection.IDataProtectionProvider? localDataProtection = null;
             if (WindowsServiceHelpers.IsWindowsService())
             {
                 if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
                 LocalServiceIdentityProvisioner.ValidateCurrentSharedServiceIdentity();
                 var profilePaths = LocalServiceIdentityProvisioner.GetCurrentServiceProfilePaths();
+                serviceProfilePaths = profilePaths;
                 var protectedPath = builder.Configuration["Deployment:ProtectedConfigurationPath"] ?? profilePaths.ProtectedConfigurationPath;
                 var keyRingPath = builder.Configuration["Deployment:DataProtectionKeyRingPath"] ?? profilePaths.DataProtectionKeyRingPath;
                 if (string.IsNullOrWhiteSpace(protectedPath) || !Path.IsPathFullyQualified(protectedPath) ||
@@ -105,8 +130,10 @@ namespace Gymvoryn.Local.API
                         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
                         options.ProtectKeysWithDpapi();
                     });
+                localDataProtection = dataProtection;
                 var protector = dataProtection.CreateProtector("Gymvoryn.LocalDeploymentConfiguration.v1");
                 var deployment = ProtectedLocalDeploymentConfigurationProvider.Load(protectedPath, protector);
+                protectedDeployment = deployment;
                 serviceTlsCertificate = ProtectedLocalDeploymentConfigurationProvider.OpenInstalledTlsCertificate(deployment);
                 int port;
                 try
@@ -133,6 +160,34 @@ namespace Gymvoryn.Local.API
 
             Gymvoryn.Sync.BackgroundSync.AddLocalSync(builder.Services,builder.Configuration);
             builder.Services.AddLocalStore(localDatabase);
+
+            if (protectedDeployment is { BackupDatabase: not null } backupDeployment &&
+                serviceProfilePaths is not null && localDataProtection is not null)
+            {
+                var serviceProfileRoot = Path.GetDirectoryName(serviceProfilePaths.ProtectedConfigurationPath)
+                    ?? throw new InvalidOperationException("Service-profile backup root is unavailable.");
+                var keyPath = Path.Combine(serviceProfileRoot, "installation-backup-recovery.gvk");
+                var keyProtector = localDataProtection.CreateProtector("Gymvoryn.InstallationBackupRecoveryKeys.v1");
+                using (ProtectedLocalBackupRecoveryKeys.Open(keyPath, keyProtector)) { }
+                builder.Services.AddSingleton<ProtectedLocalBackupRecoveryKeys>(_ =>
+                    ProtectedLocalBackupRecoveryKeys.Open(keyPath, keyProtector));
+                builder.Services.AddSingleton<IRecoveryKeys>(services =>
+                    services.GetRequiredService<ProtectedLocalBackupRecoveryKeys>());
+                builder.Services.AddSingleton<IVerifiedUpdateBackupGate>(services =>
+                    new LocalInstallationUpdateBackupGate(
+                        owner => new LocalStore(backupDeployment.BackupDirectory!, owner),
+                        services.GetRequiredService<IRecoveryKeys>(),
+                        async token =>
+                        {
+                            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+                            await LocalBackupRlsAccessProvisioner.EnsureFullReadCoverageAsync(
+                                backupDeployment.LocalSetup, backupDeployment.BackupDatabase!, token).ConfigureAwait(false);
+                            var currentInspector = new NpgsqlLocalDatabaseInspector(backupDeployment.LocalSetup);
+                            var owner = await currentInspector.ReadBoundInstallationOwnerAsync(token).ConfigureAwait(false);
+                            return await LocalInstallationBackupSource.CreateAsync(backupDeployment,
+                                serviceProfileRoot, owner, token).ConfigureAwait(false);
+                        }, TimeProvider.System));
+            }
 
             builder.Services.AddGymIdentity(true, localDatabase,
                 configuration: builder.Configuration);
@@ -191,9 +246,29 @@ namespace Gymvoryn.Local.API
             var deployment = ProtectedLocalDeploymentConfigurationProvider.Load(profile.ProtectedConfigurationPath, protector);
             using var certificate = ProtectedLocalDeploymentConfigurationProvider.OpenInstalledTlsCertificate(deployment);
             var inspector = new NpgsqlLocalDatabaseInspector(deployment.LocalSetup);
+            var backupRoot = Path.GetDirectoryName(profile.ProtectedConfigurationPath)
+                ?? throw new InvalidOperationException("Service-profile backup root is unavailable.");
+            Owner? installationOwner = null;
+            IBackupStorage? backupStorage = null;
+            ProtectedLocalBackupRecoveryKeys? backupKeys = null;
+            if ((await inspector.InspectAsync(CancellationToken.None).ConfigureAwait(false)).HasExistingState)
+            {
+                if (deployment.BackupDatabase is null)
+                    throw new InvalidOperationException("An existing database requires protected full-backup configuration; no migration was applied.");
+                await LocalBackupRlsAccessProvisioner.EnsureFullReadCoverageAsync(
+                    deployment.LocalSetup, deployment.BackupDatabase, CancellationToken.None).ConfigureAwait(false);
+                installationOwner = await inspector.ReadBoundInstallationOwnerAsync(CancellationToken.None).ConfigureAwait(false);
+                backupStorage = new LocalStore(deployment.BackupDirectory!, installationOwner);
+                backupKeys = ProtectedLocalBackupRecoveryKeys.Open(
+                    Path.Combine(backupRoot, "installation-backup-recovery.gvk"),
+                    dataProtection.CreateProtector("Gymvoryn.InstallationBackupRecoveryKeys.v1"));
+            }
+            using var disposeBackupKeys = backupKeys;
             var result = await AuthorizedLocalMigrationRunner.RunForInstallationAsync(deployment.LocalSetup,
-                ownerAuthorized: true, explicitConfirmation: true, inspector: inspector, owner: null,
-                fullBackupSource: null, storage: null, recoveryKeys: null,
+                ownerAuthorized: true, explicitConfirmation: true, inspector: inspector, owner: installationOwner,
+                fullBackupSource: backupStorage is null || backupKeys is null ? null :
+                    async (owner, token) => await LocalInstallationBackupSource.CreateAsync(deployment, backupRoot, owner, token).ConfigureAwait(false),
+                storage: backupStorage, recoveryKeys: backupKeys,
                 migrate: async (connection, token) =>
                 {
                     var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<LocalDbContext>();
@@ -202,9 +277,9 @@ namespace Gymvoryn.Local.API
                     await db.Database.MigrateAsync(token).ConfigureAwait(false);
                 }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
 
-            if (result is not null)
-                throw new InvalidOperationException("Unexpected backup result on the fresh-install migration path.");
-            Console.WriteLine("Fresh empty database migrations completed. First-run activation and service readiness remain separate required steps.");
+            Console.WriteLine(result is null
+                ? "Fresh empty database migrations completed. First-run activation and service readiness remain separate required steps."
+                : "Existing installation database migrations completed after encrypted backup publication and verification. Service readiness remains a separate required step.");
         }
 
         private static SecureString ReadHiddenSecret(string prompt)

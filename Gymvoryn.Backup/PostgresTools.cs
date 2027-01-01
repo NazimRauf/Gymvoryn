@@ -115,7 +115,7 @@ public sealed class PostgresTools(string directory,IReadOnlyDictionary<string,st
             "--no-owner","--no-acl","--lock-wait-timeout=10s"],null,output,ct);
     }
 
-    internal async Task<string[]> ReadExtensions(PgEndpoint endpoint,CancellationToken ct)
+    public async Task<string[]> ReadExtensions(PgEndpoint endpoint,CancellationToken ct)
     {
         if(endpoint.Isolated) throw new InvalidDataException();
         await Probe(endpoint,"pg_dump",ct);

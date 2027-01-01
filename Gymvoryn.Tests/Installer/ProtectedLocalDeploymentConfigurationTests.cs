@@ -107,6 +107,88 @@ public sealed class ProtectedLocalDeploymentConfigurationTests
     }
 
     [Fact]
+    public void BackupCredentialIsProtectedAndRequiresPinnedLocalToolsAndStorage()
+    {
+        using var directory = new TemporaryDirectory();
+        var backupDirectory = Directory.CreateDirectory(System.IO.Path.Combine(directory.Path, "backups")).FullName;
+        var toolsDirectory = Directory.CreateDirectory(System.IO.Path.Combine(directory.Path, "tools")).FullName;
+        var configured = Valid with
+        {
+            BackupDatabase = "Host=127.0.0.1;Port=5432;Database=gymvoryn_local;Username=gym_backup_reader;Password=backup-secret;SSL Mode=VerifyFull",
+            BackupDirectory = backupDirectory,
+            PostgresToolsDirectory = toolsDirectory,
+            PostgresToolSha256 = new Dictionary<string, string>
+            {
+                ["pg_dump"] = new string('A', 64),
+                ["pg_restore"] = new string('B', 64),
+                ["psql"] = new string('C', 64)
+            }
+        };
+        var protector = new EphemeralDataProtectionProvider().CreateProtector("synthetic.local-config.test");
+        var protectedFile = System.IO.Path.Combine(directory.Path, "deployment.gvc");
+
+        ProtectedLocalDeploymentConfigurationProvider.SaveProtectedAtomically(protectedFile, configured, protector);
+
+        var ciphertext = File.ReadAllText(protectedFile);
+        Assert.DoesNotContain("backup-secret", ciphertext, StringComparison.Ordinal);
+        var recovered = ProtectedLocalDeploymentConfigurationProvider.Load(protectedFile, protector);
+        Assert.Equal(configured.BackupDatabase, recovered.BackupDatabase);
+        Assert.Equal(configured.PostgresToolSha256, recovered.PostgresToolSha256);
+        Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
+            configured with { BackupDatabase = configured.BackupDatabase.Replace("gym_backup_reader", "gym_local", StringComparison.Ordinal) }, protector));
+        Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
+            configured with { PostgresToolSha256 = new Dictionary<string, string> { ["pg_dump"] = new string('A', 64) } }, protector));
+        Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
+            configured with { BackupDatabase = configured.BackupDatabase.Replace("127.0.0.1", "backup.example.test", StringComparison.Ordinal) }, protector));
+        Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
+            configured with { BackupDatabase = configured.BackupDatabase.Replace("gymvoryn_local", "another_database", StringComparison.Ordinal) }, protector));
+    }
+
+    [Fact]
+    public async Task BackupRlsProvisionerRejectsDatabaseMismatchBeforeOpeningConnections()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LocalBackupRlsAccessProvisioner.EnsureFullReadCoverageAsync(
+            "Host=localhost;Port=5432;Database=gymvoryn_local;Username=gym_local_setup;Password=setup-synthetic",
+            "Host=localhost;Port=5432;Database=gym_other;Username=gym_backup_reader;Password=backup-synthetic;SSL Mode=VerifyFull"));
+    }
+
+    [Fact]
+    public async Task BackupRlsProvisionerRejectsUnverifiedTlsAndUnsafeSetupRoleBeforeConnecting()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LocalBackupRlsAccessProvisioner.EnsureFullReadCoverageAsync(
+            "Host=localhost;Database=gymvoryn_local;Username=gym_migrator;Password=setup-synthetic",
+            "Host=localhost;Database=gymvoryn_local;Username=gym_backup_reader;Password=backup-synthetic;SSL Mode=VerifyFull"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LocalBackupRlsAccessProvisioner.EnsureFullReadCoverageAsync(
+            "Host=localhost;Database=gymvoryn_local;Username=gym_local_setup;Password=setup-synthetic",
+            "Host=localhost;Database=gymvoryn_local;Username=gym_backup_reader;Password=backup-synthetic;SSL Mode=Prefer"));
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void TemporaryBackupPassfileIsRestrictedToExistingServiceProfileAndDeletedOnDispose()
+    {
+        using var directory = new TemporaryDirectory();
+        var backupDirectory = Directory.CreateDirectory(System.IO.Path.Combine(directory.Path, "backups")).FullName;
+        var toolsDirectory = Directory.CreateDirectory(System.IO.Path.Combine(directory.Path, "tools")).FullName;
+        var configured = Valid with
+        {
+            BackupDatabase = "Host=127.0.0.1;Port=5432;Database=gymvoryn_local;Username=gym_backup_reader;Password=back\\:up-secret;SSL Mode=VerifyFull",
+            BackupDirectory = backupDirectory,
+            PostgresToolsDirectory = toolsDirectory,
+            PostgresToolSha256 = new Dictionary<string, string>
+            {
+                ["pg_dump"] = new string('A', 64), ["pg_restore"] = new string('B', 64), ["psql"] = new string('C', 64)
+            }
+        };
+
+        var passFile = ProtectedLocalDeploymentConfigurationProvider.CreateTemporaryBackupPassFile(configured, directory.Path);
+        var path = passFile.Path;
+        Assert.Contains("127.0.0.1:5432:gymvoryn_local:gym_backup_reader:back\\\\\\:up-secret", File.ReadAllText(path), StringComparison.Ordinal);
+        passFile.Dispose();
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
     public void InstalledHttpsProfileBindsOnlyTheBoundedLoopbackPortByContract()
     {
         Assert.Equal(55443, ProtectedLocalDeploymentConfigurationProvider.ValidateInstalledEndpointProfile(false, null, null));
