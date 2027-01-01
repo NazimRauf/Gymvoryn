@@ -110,3 +110,12 @@ Keep all Phase 12 reporting, PostgreSQL/RLS, backup/restore, accounting, worker 
 - **Windows reparse regression: Source fixed; xUnit unverified.** HTTPS request rejection and junction protection are separate tests. If the test account cannot create a junction, the reparse test gets a visible skip reason, so protection is not silently passed. Current focused VSTest stalled before discovery/results.
 - **Performance:** no new runtime benchmark. Existing test/build-time observations and debounce evidence are not startup, memory, API, database or workflow latency qualification.
 - **Secure updates:** signed staging still is not integrated with an authenticated feed, installer, backup/health gate or rollback. Unsigned updates remain prohibited.
+
+## Prompt 72 follow-up (`9e5ef2c`)
+
+- [x] Installer MSI version argument now enforces major/minor 0–255 and build 0–65535. PowerShell AST and boundary checks passed; MSI compilation/install did not run.
+- [ ] Working deployment installer is still incomplete: protected DB/TLS configuration, distinct migration setup, service profile/key access, operational service enablement/readiness and isolated upgrade/repair/uninstall/data-preservation qualification are missing. WiX v7 EULA/fee/product-license decisions are owner-gated.
+- [ ] Secure updater remains staging-only; authenticated discovery, installer handoff, backup checks, service coordination, health check, failure recovery and rollback are absent source integrations.
+- [ ] Account-authenticated appearance preference synchronization has no safe protocol. Existing offline sync carries tenant/installation scope, not the authenticated account. Do not reuse it or enable offline staff authentication.
+- [ ] Runtime benchmarks for startup, dashboard, search, payments, attendance, reports and memory remain unavailable. No benchmark result is inferred from build/test times.
+- [x] Consolidated owner qualification procedure prepared at `docs/operations/PHASE13_QUALIFICATION.md`; it describes execution prerequisites and does not close any gate.

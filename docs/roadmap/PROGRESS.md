@@ -313,3 +313,9 @@ Source checkpoint: `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`Add Phase 13 app
 - Fixed the Windows reparse test fixture without admin mode or security-setting changes: HTTPS rejection is separate; reparse coverage uses an ordinary-user directory junction when available and otherwise carries an explicit xUnit skip reason.
 - Added WiX 7.0.1 MSI source, build/validation scripts, disabled service registration, and Windows Service host support. Full solution Release build passed on the current source with `--no-restore`, 0 warnings/errors. Gym Web 41/41, SuperAdmin 26/26, both production builds, and both app ESLint checks passed. Backend xUnit remains unverified: the focused runner matched one DLL, emitted no results, and was interrupted. The external owner run of 371/327/1/43 predates this correction.
 - Installer package build and VM lifecycle qualification are deferred to the owner-controlled WiX EULA/fee gate, approved product license and available SDK packages. No permanent service was installed. Update installation/rollback remains incomplete. Runtime performance measurements and approved database qualification remain unavailable.
+
+## Prompt 72 checkpoint — source fix `9e5ef2c`
+
+- Corrected MSI version validation to the Windows Installer 8/8/16-bit limits. PowerShell AST parsing and direct boundary checks passed: `1.2.3` and `255.255.65535` accepted; major/minor/build overflow, malformed input and large integer overflow rejected. No WiX invocation occurred.
+- Added one consolidated owner-run qualification procedure at `docs/operations/PHASE13_QUALIFICATION.md` covering DB/RLS, backend xUnit, frontends/browser, backup recovery, MSI, signed updates, performance and hardware.
+- Source integrations still absent for protected installer configuration/migrations, authenticated update lifecycle and account-aware offline appearance sync. Runtime performance remains unmeasured. All inherited blockers stay open.

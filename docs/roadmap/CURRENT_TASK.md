@@ -142,3 +142,10 @@ Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 ```
 
 The previous 371/327/1/43 owner run must not be applied to this source. Preserve all PostgreSQL/RLS, backup/recovery, accounting, device, offline access, automatic member data push/readback, appearance sync, production installer, signing, update/rollback, and measured performance blockers.
+
+## Prompt 72 continuation — checkpoint `9e5ef2c`
+
+- Fixed the installer script’s MSI `ProductVersion` validation to require exactly three decimal components within Windows Installer limits (major/minor 0–255, build 0–65535). PowerShell AST parse and boundary cases passed for valid maximums, out-of-range fields, malformed input and integer overflow. This did not invoke WiX or change policy.
+- Consolidated qualification steps in `docs/operations/PHASE13_QUALIFICATION.md` for backend/PostgreSQL/RLS, frontend and browser workflows, backup restore, installer VM testing, updates, performance and physical devices. External resources and required approval are explicit.
+- Actual remaining source gaps: installer database/TLS/migration/service-profile initialization; authenticated update discovery, MSI handoff, service coordination, backup/health/rollback; account-authenticated offline appearance preference sync; runtime performance harness/results. The existing installation sync identifies tenant/installation rather than account, so it cannot safely carry account preferences. Missing product behavior is not marked as an external test pass.
+- WiX owner approval remains required before package restore/build: review and accept v7 EULA `wix7`; determine fee coverage/exemption; provide approved product RTF and loopback origin. WiX v7 fee applies to revenue-generating binary use at annual gross revenue of at least US$10,000; verify the current official terms linked in installer/README.md.

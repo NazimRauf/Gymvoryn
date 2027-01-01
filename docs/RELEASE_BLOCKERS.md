@@ -238,3 +238,11 @@ See `docs/roadmap/PHASE_13_REQUIREMENTS.md` and `docs/PHASE_13_IMPLEMENTATION_RE
 - Signed update staging is not integrated into a live authenticated update flow. Pre-upgrade backup, installer handoff, post-upgrade health check, recovery/rollback, signing-key custody/rotation and production signature qualification remain open.
 - Current test fixture now uses a directory junction and explicit skip reason where unavailable; the focused xUnit run remains blocked before discovery/results. Owner pre-fix results at `4f4ee51` (371 discovered, 327 passed, 1 failed, 43 skipped, 5 NU1900) are not evidence for `f2f4590`.
 - No runtime startup/memory/API/database/payment/attendance/report performance benchmarks were performed. Approved PostgreSQL, hardware, offline appearance synchronization and all inherited release gates remain unchanged.
+
+## Prompt 72 source gaps and qualification
+
+- MSI version validation source is corrected and boundary-checked at `9e5ef2c`; no MSI compilation occurred. Still missing protected DB/TLS and LocalSetup migration provisioning, installation-key-compatible service profile, readiness configuration, production signing, and isolated install/repair/upgrade/uninstall/data preservation testing.
+- Update lifecycle has real missing source work: no authenticated discovery contract, app-hosted update worker, installer invocation boundary, pre-upgrade backup check, service lifecycle coordination, health evaluator or safe rollback coordinator. Staging alone is not an updater.
+- Account-aware offline appearance preference sync is not implemented. Current local synchronization identity is tenant/installation and has no authenticated account binding; repurposing it is unsafe.
+- No runtime performance benchmarks exist for startup, dashboard, search, payment, attendance, report APIs or memory. Approved synthetic database and browser runtime are needed for representative measurement.
+- See `docs/operations/PHASE13_QUALIFICATION.md` for one owner-run qualification sequence. It does not remove any database, RLS, backup/recovery, installer, update, hardware, accounting, offline authentication, or security blocker.
