@@ -19,6 +19,7 @@ import { Session, type PortalPath } from './client'
 import { hasReadableThemeText, premiumThemes } from './theme'
 import { animationModes, resolveMotionPolicy, setAnimationMode } from './motion'
 import { Brand, Theme } from './ui'
+import { accountAppearancePendingKey, syncPendingAccountAppearance, writePendingAccountAppearance } from './appearanceSync'
 
 export function portalTests(path: PortalPath) {
   const platform = path.includes('platform')
@@ -35,6 +36,36 @@ export function portalTests(path: PortalPath) {
     expect(resolveMotionPolicy('Minimal', false).transition.duration).toBeLessThan(resolveMotionPolicy('Smooth', false).transition.duration)
     expect(resolveMotionPolicy('Premium', false).transition.duration).toBeGreaterThan(resolveMotionPolicy('Smooth', false).transition.duration)
     expect(resolveMotionPolicy('Premium', true)).toEqual({ reducedMotion: 'always', transition: { duration: 0 } })
+  })
+  it('replays pending appearance only for the matching authenticated account and matching server version', async () => {
+    const owner = { realm: platform ? 'platform' as const : 'cloud' as const,
+      tenantId: platform ? null : 'tenant-a', accountId: 'account-a' }
+    const key = accountAppearancePendingKey(owner)
+    const pending = { ...owner, themeId: 'ocean-blue', animationMode: 'Minimal', baseVersion: 4 }
+    writePendingAccountAppearance(localStorage, key, pending)
+    const save = vi.fn(async () => ({ version: 5 }))
+    expect(await syncPendingAccountAppearance({ storage: localStorage, key,
+      authenticated: { ...owner, accountId: 'account-b' }, serverVersion: 4, save })).toBe('identity-mismatch')
+    expect(await syncPendingAccountAppearance({ storage: localStorage, key,
+      authenticated: owner, serverVersion: 5, save })).toBe('conflict')
+    expect(save).not.toHaveBeenCalled()
+    expect(localStorage.getItem(key)).not.toBeNull()
+    expect(await syncPendingAccountAppearance({ storage: localStorage, key,
+      authenticated: owner, serverVersion: 4, save })).toBe('synced')
+    expect(save).toHaveBeenCalledWith(pending)
+    expect(localStorage.getItem(key)).toBeNull()
+  })
+  it('keeps a pending appearance when the authenticated update fails or is not confirmed', async () => {
+    const identity = { realm: 'cloud' as const, tenantId: 'tenant-a', accountId: 'account-a' }
+    const key = accountAppearancePendingKey(identity)
+    writePendingAccountAppearance(localStorage, key, { ...identity, themeId: 'midnight-gold', animationMode: 'Smooth', baseVersion: 2 })
+    expect(await syncPendingAccountAppearance({ storage: localStorage, key, authenticated: identity, serverVersion: 2,
+      save: async () => { throw new Error('synthetic network failure') } })).toBe('failed')
+    expect(localStorage.getItem(key)).not.toBeNull()
+    expect(await syncPendingAccountAppearance({ storage: localStorage, key, authenticated: identity, serverVersion: 2,
+      save: async () => ({ version: 2 }) })).toBe('failed')
+    expect(localStorage.getItem(key)).not.toBeNull()
+    localStorage.removeItem(key)
   })
   it('loads and persists account appearance through the authorized realm while caching only appearance values', async () => {
     const identity = { userId: crypto.randomUUID(), tenantId: platform ? null : crypto.randomUUID(), role: platform ? 'SupportOperator' : 'Trainer',
@@ -85,6 +116,9 @@ export function portalTests(path: PortalPath) {
     expect(document.documentElement.dataset.brandLogo).toBe('strength')
     expect(screen.getByRole('button', { name: 'Minimal' })).toHaveAttribute('aria-pressed', 'true')
     expect(appearance).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ocean Blue' }))
+    expect(localStorage.getItem(accountAppearancePendingKey({ realm: 'cloud', tenantId: identity.tenantId,
+      accountId: identity.userId }))).toBeNull()
     localStorage.removeItem(key)
   })
   it('clears a previous tenant appearance before loading an account with no cached record', async () => {

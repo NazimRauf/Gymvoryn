@@ -325,3 +325,14 @@ Source checkpoint: `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`Add Phase 13 app
 - Added a deterministic synthetic in-memory attendance report benchmark, compiled into the test assembly. It reports median aggregation time and per-call allocations through xUnit detailed output. No result was measured because focused VSTest stalled before completion.
 - Release solution build and test-project build passed with 0 warnings/errors. Do not count these builds as xUnit execution.
 - Source review confirms missing installer bootstrap/update lifecycle/account-aware offline preference sync. Existing signing, owner and account boundaries remain unchanged; no service, database, TLS trust or installer was altered.
+
+## Prompt 74 source increment
+
+- [x] Add account/tenant/realm-scoped appearance pending data and authenticated replay, version conflict handling, and account-switch guard. Frontend verified on current source: Web 43/43; SuperAdmin 28/28; both production builds and both app ESLint checks passed.
+- [x] Add updater lifecycle orchestration and an opt-in encrypted, bounded, atomic single-host update journal with exclusive lease/CAS handling. Test source covers workflow, restart reconstruction, tampering, duplicate offers, interrupted install and unsafe rollback. Backend test-project Release build: 0 warnings/errors. The VSTest host matched the assembly but returned no discovery/results in a bounded attempt; 0 xUnit cases count for this source.
+- [x] Add fail-closed installer bootstrap orchestration and isolated fake-adapter test source; no live OS changes. Apply remains blocked by absent concrete protected DB/TLS/migration providers. The bootstrap test script was not executed because of the existing PowerShell policy; no policy change was made.
+- [ ] Wire authenticated update discovery, backup verification, service/installer handoff and health/rollback adapters into a hosted local updater. The current DI registration supplies only an opt-in journal; no production update operation is available.
+- [ ] Complete protected installer config/TLS/service identity/migration startup. Existing MSI services remain disabled, and current LocalService/CNG key coupling requires a deliberate identity/re-enrollment design.
+- [ ] Runtime benchmark timing, full xUnit execution, PostgreSQL/RLS, and update/installer integration remain unverified.
+
+Verification on this worktree: full solution build attempted and blocked by missing `Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` resolution plus NuGet service-index connectivity. Ordinary .NET projects and test assembly compiled. Do not infer full solution build success or xUnit success. No machine-level changes occurred.

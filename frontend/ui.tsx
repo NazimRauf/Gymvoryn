@@ -5,6 +5,7 @@ import type { Session } from './client'
 import { appearanceModes, premiumThemes } from './theme'
 import { animationModes, getAnimationMode, setAnimationMode, subscribeAnimationMode } from './motion'
 import { useSyncExternalStore } from 'react'
+import { accountAppearancePendingKey, readPendingAccountAppearance, syncPendingAccountAppearance, writePendingAccountAppearance } from './appearanceSync'
 import {
   ArrowLeft,
   ArrowRight,
@@ -348,7 +349,10 @@ export function Theme({ session, branch, page = false }: { session?: Session; br
   const [saveStatus, setSaveStatus] = useState('')
   const [preview, setPreview] = useState<string | null>(null)
   const identity = session?.snapshot().user
+  const realm = session?.platform ? 'platform' : 'cloud'
   const cacheKey = identity ? `gymvoryn-appearance-v1:${identity.tenantId ?? 'platform'}:${identity.userId}:${branch ?? 'all'}` : null
+  const pendingKey = identity && session && !session.local
+    ? accountAppearancePendingKey({ realm, tenantId: identity.tenantId, accountId: identity.userId }) : null
   const remember = useCallback((value: ThemeCache) => {
     if (!cacheKey) return
     try {
@@ -404,17 +408,45 @@ export function Theme({ session, branch, page = false }: { session?: Session; br
       const route = session.platform
         ? 'appearance'
         : `gym/appearance${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`
-      void session.appearance<AppearanceView>(route).then((value) => {
+      void session.appearance<AppearanceView>(route, undefined, undefined,
+        { userId: identity!.userId, tenantId: identity!.tenantId, platform: session.platform }).then(async (value) => {
         if (!active || !validTheme(value.effectiveTheme)) return
-        const resolvedColors = value.brandColors ?? {}
-        setAppearance(value)
-        setBrandColors(brandTarget === 'branch' ? value.branchColors ?? {} : value.tenantColors ?? {})
-        setSelected(value.effectiveTheme)
-        applyThemeDocument(value.effectiveTheme)
+        let resolved = value
+        if (pendingKey && identity) {
+          const queued = readPendingAccountAppearance(localStorage, pendingKey)
+          const syncResult = await syncPendingAccountAppearance({
+            storage: localStorage,
+            key: pendingKey,
+            authenticated: { realm, tenantId: identity.tenantId, accountId: identity.userId },
+            serverVersion: value.accountVersion,
+            save: (pending) => session.appearance<{ version: number }>(
+              session.platform ? 'appearance/account' : 'gym/appearance/account',
+              { themeId: pending.themeId, animationMode: pending.animationMode, version: pending.baseVersion },
+              undefined,
+              { userId: identity.userId, tenantId: identity.tenantId, platform: session.platform },
+            ),
+          })
+          if (syncResult === 'synced' && queued) resolved = { ...value,
+            effectiveTheme: queued.themeId,
+            accountTheme: queued.themeId,
+            accountVersion: value.accountVersion + 1,
+            animationMode: animationModes.includes(queued.animationMode as typeof animationModes[number])
+              ? queued.animationMode as typeof animationModes[number] : value.animationMode,
+            themeSource: 'account',
+          }
+          else if (syncResult === 'conflict') setSaveStatus('A pending account appearance change conflicts with a newer server version. Choose a theme again to apply it safely.')
+          else if (syncResult === 'failed') setSaveStatus('A pending account appearance change could not be synchronized. It remains on this device for a later authenticated session.')
+        }
+        if (!active) return
+        const resolvedColors = resolved.brandColors ?? {}
+        setAppearance(resolved)
+        setBrandColors(brandTarget === 'branch' ? resolved.branchColors ?? {} : resolved.tenantColors ?? {})
+        setSelected(resolved.effectiveTheme)
+        applyThemeDocument(resolved.effectiveTheme)
         applyBrandColors(resolvedColors)
-        applyBrandLogo(value.logoId)
-        if (animationModes.includes(value.animationMode)) setAnimationMode(value.animationMode)
-        remember({ effectiveTheme: value.effectiveTheme, brandColors: resolvedColors, logoId: value.logoId, animationMode: value.animationMode })
+        applyBrandLogo(resolved.logoId)
+        if (animationModes.includes(resolved.animationMode)) setAnimationMode(resolved.animationMode)
+        remember({ effectiveTheme: resolved.effectiveTheme, brandColors: resolvedColors, logoId: resolved.logoId, animationMode: resolved.animationMode })
       }).catch(() => { if (active) setSaveStatus('Using the last saved appearance on this device.') })
     }
     return () => { active = false }
@@ -441,7 +473,14 @@ export function Theme({ session, branch, page = false }: { session?: Session; br
       setSaveStatus('Account appearance saved.')
     } catch {
       remember({ effectiveTheme: id, brandColors: appearance?.brandColors ?? {}, logoId: appearance?.logoId, animationMode: selectedAnimation })
-      setSaveStatus('This theme is active on this device. Sign in online to save the account preference.')
+      if (pendingKey) {
+        try { writePendingAccountAppearance(localStorage, pendingKey, { realm, tenantId: identity.tenantId,
+          accountId: identity.userId, themeId: id, animationMode: selectedAnimation, baseVersion: appearance?.accountVersion ?? 0 }) }
+        catch { /* Local cache failure must not affect authentication or account state. */ }
+      }
+      setSaveStatus(pendingKey
+        ? 'The account update did not complete. This appearance change is queued for this account and will retry after an authenticated connection.'
+        : 'This theme is active on this device. Account changes require an online session.')
     }
   }
   const saveAnimationMode = async (mode: typeof animationModes[number]) => {
@@ -460,7 +499,15 @@ export function Theme({ session, branch, page = false }: { session?: Session; br
       setAppearance((current) => current ? { ...current, animationMode: mode, accountVersion: result.version } : current)
       setSaveStatus('Animation preference saved to your account.')
     } catch {
-      setSaveStatus('Animation preference is active on this device. Account sync requires an online session.')
+      if (pendingKey && identity) {
+        try { writePendingAccountAppearance(localStorage, pendingKey, { realm, tenantId: identity.tenantId,
+          accountId: identity.userId, themeId: appearance?.accountTheme ?? selected, animationMode: mode,
+          baseVersion: appearance?.accountVersion ?? 0 }) }
+        catch { /* Optional preference cache only. */ }
+      }
+      setSaveStatus(pendingKey
+        ? 'The account update did not complete. This animation preference is queued for this account and will retry after an authenticated connection.'
+        : 'Animation preference is active on this device. Account sync requires an online session.')
     }
   }
   const previewTheme = premiumThemes.find((theme) => theme.id === preview) ??

@@ -218,13 +218,18 @@ export class Session {
     if (!this.ticket) throw new ApiError(401)
     return this.send<T>(this.path.slice(0, -4) + resource, data, this.ticket.accessToken, signal)
   }
-  async appearance<T>(resource: string, data?: unknown, signal?: AbortSignal) {
+  async appearance<T>(resource: string, data?: unknown, signal?: AbortSignal,
+    expectedAccount?: { userId: string; tenantId: string | null; platform: boolean }) {
     if (!(resource === 'appearance' || resource === 'appearance/account' ||
       /^gym\/appearance(?:\?branch=[a-f\d-]{36})?$/i.test(resource) ||
       resource === 'gym/appearance/account' || resource === 'gym/appearance/tenant' ||
       /^gym\/appearance\/branches\/[a-f\d-]{36}$/i.test(resource))) throw new ApiError(400)
     await this.renew
     if (!this.ticket) throw new ApiError(401)
+    // A queued preference must not cross an account switch while token renewal is in flight.
+    const authenticated = this.state.user
+    if (expectedAccount && (!authenticated || authenticated.userId !== expectedAccount.userId ||
+      authenticated.tenantId !== expectedAccount.tenantId || this.platform !== expectedAccount.platform)) throw new ApiError(401)
     return this.send<T>(this.path.slice(0, -4) + resource, data, this.ticket.accessToken, signal)
   }
   async organizationBlob(resource: string) {
