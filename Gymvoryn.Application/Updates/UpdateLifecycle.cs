@@ -42,6 +42,7 @@ public sealed record UpdateLifecycleRecord(
 public interface IUpdateLifecycleStore
 {
     Task<UpdateLifecycleRecord?> GetAsync(Guid operationId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<UpdateLifecycleRecord>> GetResumableAsync(int maximum, CancellationToken cancellationToken);
     Task<IReadOnlyList<UpdateLifecycleRecord>> ListRecoverableAsync(int maximumCount,
         CancellationToken cancellationToken);
     Task<bool> TryCreateAsync(UpdateLifecycleRecord record, CancellationToken cancellationToken);

@@ -347,3 +347,10 @@ Verification on this worktree: full solution build attempted and blocked by miss
 - [x] Bench.exe crash evidence reviewed without inferring a cause: no matching binary/dump/log; five generic WER/application events were for dotnet.exe or an unrelated attendance API, none for Bench.exe.
 
 Current focused updater VSTest still matched one test assembly but returned no test discovery/results before a bounded interrupt (exit 1; 0 executed). No database or live installer/update operation was performed.
+
+## Prompt 76
+
+- Connected hosted updater source to the existing durable lifecycle and registered authenticated HTTPS discovery/signed package staging behind explicit configuration checks. Recovery scans are bounded, leased and resilient to discovery outages.
+- Added synthetic tests for disabled-by-default and staged-operation recovery, and a managed benchmark diagnostic wrapper.
+- Corrected test project metadata (`IsTestProject=true`) after MSBuild showed earlier `dotnet test` had been a successful no-op. Current full Release solution build is 0 warnings/0 errors; backend xUnit still stalls before discovery/results (0 executed). The changed test sources compile.
+- Live update remains disabled because qualified backup, service coordinator, MSI handoff, health and rollback providers are absent. Bootstrap still has no protected provisioned DB/TLS/service/key/migration providers. Existing LocalService shared CNG profile is not a dedicated Gymvoryn account.

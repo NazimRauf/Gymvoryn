@@ -14,7 +14,8 @@ namespace Gymvoryn.Local.API
             Gymvoryn.Sync.BackgroundSync.AddLocalSync(builder.Services,builder.Configuration);
             builder.Services.AddLocalStore(builder.Configuration.GetConnectionString("LocalDatabase"));
 
-            builder.Services.AddGymIdentity(true, builder.Configuration.GetConnectionString("LocalDatabase"));
+            builder.Services.AddGymIdentity(true, builder.Configuration.GetConnectionString("LocalDatabase"),
+                configuration: builder.Configuration);
             builder.Services.AddControllers();
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();

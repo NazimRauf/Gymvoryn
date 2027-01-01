@@ -146,3 +146,22 @@ Keep all Phase 12 reporting, PostgreSQL/RLS, backup/restore, accounting, worker 
 - [ ] Bootstrap implementation remains fail-closed. Database configuration protection, TLS provisioning, restricted migration, service readiness/recovery and dedicated service identity are not connected. Existing shared LocalService identity is coupled to a non-exportable CurrentUser CNG key used by both API and device worker; preserve re-enrollment under the final approved identity and never export/copy the key.
 - [x] Bench.exe investigation found no matching dump, executable or crash log. Generic WER/Application Error matches referred to dotnet.exe or unrelated FalconAttendance.Api.exe; root cause of the reported exception remains unknown.
 - [ ] Broad startup/API/database/payment/attendance/report/memory performance qualification remains unmeasured. Direct synthetic attendance aggregation benchmark is 5.110 ms median and 5,118,112 current-thread bytes over 9 samples/24k facts; it is not xUnit or production-scale evidence.
+
+## Prompt 76 operational integration checkpoint
+
+Source changes now at an uncommitted continuation after baseline `3681e26`:
+
+- Added the bounded hosted `UpdateLifecycleWorker` around the existing `UpdateLifecycle` and encrypted single-host journal. It resumes up to 20 persisted nonterminal operations and uses a journal lease; update discovery and signed package staging are registered only when an explicit `Updates:WorkerEnabled=true` configuration passes HTTPS, staging-path, public-key, version, platform, polling and durable-store checks.
+- Local API now passes its configuration into identity hosting, so the opt-in runtime configuration is actually visible to the update-store and worker registration.
+- A feed outage no longer blocks already-staged operation recovery; an un-staged record is left pending until an authenticated matching offer is available. Journal scans enforce record bounds, integrity and reparse-point checks and order work by last update time.
+- Added synthetic worker restart/feed-outage and disabled-worker tests. Added a managed benchmark exception boundary that emits elapsed time, HRESULT, message, stack and structured JSON. `Gymvoryn.Tests.csproj` now sets `IsTestProject=true`; prior dotnet test commands were silently skipped by MSBuild without that metadata.
+
+Verification on this source:
+
+- Full solution Release build: passed, 0 warnings, 0 errors (using the existing local package cache; offline restore was limited to that cache).
+- Backend test project Release build: passed, 0 warnings, 0 errors.
+- Focused xUnit invocation: assembly matched, then VSTest stalled before discovery/results; interrupted after a bounded wait. 0 executed, 0 passes reported for this invocation. New worker and benchmark test source is compiled but not xUnit-verified.
+- `git diff --check`: passed.
+- No MSI, Windows service, database, credential, certificate or update package was operated. No live updater provider is currently registered in the product. Worker enablement intentionally fails closed until qualified backup, service coordinator, installer handoff, health and rollback interfaces are supplied.
+
+Open operational gates: protected deployment database configuration and TLS/service profile; authorized migration/runtime credential separation; dedicated shared least-privilege service identity and CNG key re-enrollment under that identity (the existing MSI `LocalService` profile is shared but not dedicated); five concrete updater providers; production signing and authenticated feed trust; isolated MSI/update recovery qualification. Do not export existing private keys. The installer and updater are not production-ready.

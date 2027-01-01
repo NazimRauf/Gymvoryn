@@ -17,6 +17,16 @@ public sealed class AttendanceAnalyticsMicrobenchmarkTests(ITestOutputHelper out
     [Fact]
     public void ReportsMedianElapsedTimeAndAllocationForSyntheticFacts()
     {
+        var result = ManagedBenchmarkRunner.Run(
+            nameof(AttendanceAnalyticsMicrobenchmarkTests),
+            RunBenchmark);
+
+        output.WriteLine(ManagedBenchmarkRunner.ToJson(result));
+        Assert.True(result.Succeeded, result.ToDiagnosticText());
+    }
+
+    private void RunBenchmark()
+    {
         var range = new AnalyticsRange(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
         var facts = CreateFacts(range);
 

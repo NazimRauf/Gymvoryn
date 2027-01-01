@@ -186,3 +186,21 @@ $testExit = $LASTEXITCODE
 Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 "Backend xUnit exit: $testExit"
 ```
+
+## Prompt 76 continuation (source built; xUnit blocked)
+
+- Current source descends from checkpoint `3681e26`; see the Prompt 76 section in the Phase 13 checklist/report for exact changes and gates.
+- Focus next on implementing concrete qualified providers for the existing update lifecycle (pre-upgrade backup validation, shared service coordination, authenticated MSI handoff, health checks, safe app-only rollback), plus protected bootstrap inputs. Do not add a second update architecture. Keep all live service/installer/migration actions behind owner approval.
+- Current services both run as LocalService and share a non-exportable user-scoped installation CNG key. Do not change service identities until the dedicated shared account/profile is provisioned and installation key is re-enrolled under it through authorized activation. Never copy/export the existing private key.
+- The test project now has `<IsTestProject>true</IsTestProject>`. Full Release build passed (0 warnings/errors), but focused VSTest matched the test assembly then stalled before discovery/results (0 executed). Exact normal Developer PowerShell invocation is in the final continuation report. PostgreSQL, MSI, update providers/signing, TLS, protected secrets and deployment qualification remain open.
+
+Exact normal Visual Studio Developer PowerShell verification for current backend source:
+
+```powershell
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --logger 'console;verbosity=normal'
+$testExit = $LASTEXITCODE
+"Backend xUnit exit: $testExit"
+```
+
+For the focused tests first, add `--filter 'FullyQualifiedName~UpdateLifecycleTests.HostedWorkerRecoversStagedOperationWhenFeedIsUnavailable|FullyQualifiedName~UpdateLifecycleTests.DisabledHostedWorkerDoesNotDiscoverOrResumeOperations|FullyQualifiedName~ProtectedFileUpdateLifecycleStoreTests.ResumableScanReturnsOldestNonterminalRecordsAndRejectsTampering|FullyQualifiedName~ManagedBenchmarkRunnerTests'`. The checked-in test-project flag makes this an actual xUnit run rather than an MSBuild no-op. Record the actual assembly revision and counts.

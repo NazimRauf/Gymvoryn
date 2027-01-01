@@ -45,6 +45,29 @@ public sealed class ProtectedFileUpdateLifecycleStore : IUpdateLifecycleStore
         return await ReadAsync(RecordPath(operationId), cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<UpdateLifecycleRecord>> GetResumableAsync(int maximum,
+        CancellationToken cancellationToken)
+    {
+        if (maximum is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(maximum));
+        await using var gate = await AcquireAsync(cancellationToken).ConfigureAwait(false);
+        var paths = Directory.EnumerateFiles(_directory, "*.update", SearchOption.TopDirectoryOnly)
+            .Take(_maximumRecords + 1).ToArray();
+        if (paths.Length > _maximumRecords)
+            throw new InvalidOperationException("Update journal exceeds its configured record limit.");
+
+        var records = new List<UpdateLifecycleRecord>(Math.Min(paths.Length, maximum));
+        foreach (var path in paths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureNotReparsePoint(path);
+            var record = await ReadAsync(path, cancellationToken).ConfigureAwait(false)
+                ?? throw new CryptographicException("Update journal changed while it was being read.");
+            if (record.Status is not (UpdateLifecycleStatus.Completed or UpdateLifecycleStatus.RolledBack or UpdateLifecycleStatus.Failed))
+                records.Add(record);
+        }
+        return records.OrderBy(x => x.UpdatedAtUtc).ThenBy(x => x.OperationId).Take(maximum).ToArray();
+    }
+
     public async Task<IReadOnlyList<UpdateLifecycleRecord>> ListRecoverableAsync(int maximumCount,
         CancellationToken cancellationToken)
     {

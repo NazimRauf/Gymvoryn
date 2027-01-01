@@ -54,8 +54,10 @@ public static class IdentityHosting
         var dataProtection = services.AddDataProtection().SetApplicationName(local ? "Gymvoryn.Local" : "Gymvoryn.Cloud");
         var reportWorker = ReportWorkerRuntime.Configure(services, local, reportWorkerConnection, configuration, dataProtection);
         var updateStore = UpdateLifecycleRuntime.Configure(services, local, configuration, dataProtection);
+        var updateWorker = UpdateLifecycleRuntime.ConfigureWorker(services, local, configuration, updateStore);
         services.AddSingleton(reportWorker);
         services.AddSingleton(updateStore);
+        services.AddSingleton(updateWorker);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<BackupRegistry>();
         if(!local)

@@ -1,4 +1,6 @@
 using Gymvoryn.Application.Updates;
+using Gymvoryn.Infrastructure.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gymvoryn.Tests.Updates;
 
@@ -127,6 +129,49 @@ public sealed class UpdateLifecycleTests
         Assert.Equal(0, f.Installer.RollbackCalls);
     }
 
+    [Fact]
+    public async Task HostedWorkerRecoversStagedOperationWhenFeedIsUnavailable()
+    {
+        var f = new Fixture();
+        var staged = f.CreateRecord() with
+        {
+            PackageSha256 = f.Offer.Manifest.PackageSha256,
+            PackageLength = f.Offer.Manifest.PackageLength,
+            PackagePath = "C:\\protected\\staged.gvu",
+            Status = UpdateLifecycleStatus.Staged
+        };
+        Assert.True(await f.Store.TryCreateAsync(staged, default));
+
+        var worker = new UpdateLifecycleWorker(f.Lifecycle(), f.Store, new UnavailableDiscovery(),
+            TimeProvider.System, NullLogger<UpdateLifecycleWorker>.Instance, "worker-a", "1.2.0", true,
+            TimeSpan.FromSeconds(15));
+        await worker.StartAsync(default);
+        try
+        {
+            Assert.Equal(1, f.Installer.InstallCalls);
+            Assert.Equal(1, f.Backup.Calls);
+            Assert.Equal(UpdateLifecycleStatus.Completed, (await f.Store.GetAsync(f.Operation, default))!.Status);
+        }
+        finally { await worker.StopAsync(new CancellationTokenSource(TimeSpan.FromSeconds(2)).Token); }
+    }
+
+    [Fact]
+    public async Task DisabledHostedWorkerDoesNotDiscoverOrResumeOperations()
+    {
+        var f = new Fixture();
+        Assert.True(await f.Store.TryCreateAsync(f.CreateRecord(), default));
+        var discovery = new CountingDiscovery(f.Offer);
+        var worker = new UpdateLifecycleWorker(f.Lifecycle(), f.Store, discovery, TimeProvider.System,
+            NullLogger<UpdateLifecycleWorker>.Instance, "worker-a", "1.2.0", false, TimeSpan.FromSeconds(15));
+
+        await worker.StartAsync(default);
+        await worker.StopAsync(default);
+
+        Assert.Equal(0, discovery.Calls);
+        Assert.Equal(0, f.Stager.Calls);
+        Assert.Equal(UpdateLifecycleStatus.Discovered, (await f.Store.GetAsync(f.Operation, default))!.Status);
+    }
+
     private sealed class Fixture
     {
         internal readonly Guid Operation = Guid.NewGuid();
@@ -164,12 +209,33 @@ public sealed class UpdateLifecycleTests
         public Task<AuthenticatedUpdateOffer?> DiscoverAsync(CancellationToken cancellationToken) => Task.FromResult<AuthenticatedUpdateOffer?>(offer);
     }
 
+    private sealed class CountingDiscovery(AuthenticatedUpdateOffer offer) : IAuthenticatedUpdateDiscovery
+    {
+        internal int Calls;
+        public Task<AuthenticatedUpdateOffer?> DiscoverAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult<AuthenticatedUpdateOffer?>(offer);
+        }
+    }
+
+    private sealed class UnavailableDiscovery : IAuthenticatedUpdateDiscovery
+    {
+        public Task<AuthenticatedUpdateOffer?> DiscoverAsync(CancellationToken cancellationToken) =>
+            Task.FromException<AuthenticatedUpdateOffer?>(new IOException("synthetic feed unavailable"));
+    }
+
     private sealed class FakeStore : IUpdateLifecycleStore
     {
         private readonly Dictionary<Guid, UpdateLifecycleRecord> rows = [];
 
         public Task<UpdateLifecycleRecord?> GetAsync(Guid operationId, CancellationToken cancellationToken) =>
             Task.FromResult(rows.GetValueOrDefault(operationId));
+
+        public Task<IReadOnlyList<UpdateLifecycleRecord>> GetResumableAsync(int maximum, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<UpdateLifecycleRecord>>(rows.Values.Where(x =>
+                x.Status is not (UpdateLifecycleStatus.Completed or UpdateLifecycleStatus.RolledBack or UpdateLifecycleStatus.Failed))
+                .Take(maximum).ToArray());
 
         public Task<IReadOnlyList<UpdateLifecycleRecord>> ListRecoverableAsync(int maximumCount,
             CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<UpdateLifecycleRecord>>(rows.Values

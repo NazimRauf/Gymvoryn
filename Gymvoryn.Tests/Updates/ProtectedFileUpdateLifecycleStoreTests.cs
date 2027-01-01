@@ -83,6 +83,29 @@ public sealed class ProtectedFileUpdateLifecycleStoreTests
     }
 
     [Fact]
+    public async Task ResumableScanReturnsOldestNonterminalRecordsAndRejectsTampering()
+    {
+        using var directory = new TemporaryDirectory();
+        var provider = new EphemeralDataProtectionProvider();
+        var store = new ProtectedFileUpdateLifecycleStore(new(directory.Path),
+            provider.CreateProtector("synthetic-test.update-journal.v1"));
+        var newer = Record() with { UpdatedAtUtc = Now.AddMinutes(-1) };
+        var older = Record() with { UpdatedAtUtc = Now.AddMinutes(-2), Status = UpdateLifecycleStatus.Staged };
+        var completed = Record() with { Status = UpdateLifecycleStatus.Completed };
+        Assert.True(await store.TryCreateAsync(newer, default));
+        Assert.True(await store.TryCreateAsync(older, default));
+        Assert.True(await store.TryCreateAsync(completed, default));
+
+        var selected = Assert.Single(await store.GetResumableAsync(1, default));
+        Assert.Equal(older.OperationId, selected.OperationId);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.GetResumableAsync(101, default));
+
+        var path = System.IO.Path.Combine(directory.Path, newer.OperationId.ToString("N") + ".update");
+        await File.WriteAllBytesAsync(path, [1, 2, 3, 4]);
+        await Assert.ThrowsAsync<System.Security.Cryptography.CryptographicException>(() => store.GetResumableAsync(10, default));
+    }
+
+    [Fact]
     public void RejectsReparsePointJournalDirectory()
     {
         using var target = new TemporaryDirectory();
