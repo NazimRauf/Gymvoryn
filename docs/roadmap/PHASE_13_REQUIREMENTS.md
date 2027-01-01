@@ -263,3 +263,4 @@ Final source builds: `Gymvoryn.Tests.csproj` Release succeeded with 0 warnings/e
 - [ ] Qualify installation-key activation, MSI/service startup, health/readiness and recovery under authorized Windows deployment.
 
 No production database, credentials, service or machine settings were used. Database-only archive coverage excludes external media and non-exportable OS/CNG keys. An encrypted archive integrity check is not restore qualification.
+Prompt 83 local source checkpoint: `efbaac0` (`Connect installation backups to local migrations`). The checkpoint is local only. It contains the restricted backup reader/RLS integration and its source/tests; qualification boundaries above remain unchanged.
