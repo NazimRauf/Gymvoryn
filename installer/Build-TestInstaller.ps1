@@ -52,6 +52,7 @@ $runId = [guid]::NewGuid().ToString('N')
 $work = Join-Path $PSScriptRoot ("obj\package-$runId")
 $localOut = Join-Path $work 'LocalApi'
 $workerOut = Join-Path $work 'DeviceWorker'
+$setupOut = Join-Path $localOut 'Setup'
 $shortcutOut = Join-Path $work 'Shortcuts'
 $output = Join-Path $repo 'artifacts\installer'
 New-Item -ItemType Directory -Force -Path $localOut, $workerOut, $shortcutOut, $output | Out-Null
@@ -74,6 +75,13 @@ if ($LASTEXITCODE -ne 0) { throw "Local API publish failed with exit code $LASTE
 & dotnet publish $workerProject --configuration Release --runtime win-x64 --self-contained true `
     --output $workerOut -p:PublishSingleFile=false -p:PublishTrimmed=false
 if ($LASTEXITCODE -ne 0) { throw "Device Worker publish failed with exit code $LASTEXITCODE." }
+
+# Ship the reviewed, explicit-authorization bootstrap handoff with the MSI. The package
+# still installs services disabled; this does not run PowerShell or mutate machine state.
+New-Item -ItemType Directory -Force -Path $setupOut | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Bootstrap.ps1') -Destination (Join-Path $setupOut 'Bootstrap.ps1')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Bootstrap.Core.ps1') -Destination (Join-Path $setupOut 'Bootstrap.Core.ps1')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination (Join-Path $setupOut 'README.md')
 
 $webOutput = Join-Path $web 'dist'
 if (-not (Test-Path (Join-Path $webOutput 'index.html') -PathType Leaf)) { throw 'Local Gym Web output is missing index.html.' }
@@ -118,3 +126,4 @@ $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash
 Write-Output "Unsigned test MSI: $artifact"
 Write-Output "SHA-256: $hash"
 Write-Output 'The MSI installs both Windows services disabled. It is not operational until protected database/TLS configuration and migration readiness are independently provisioned and qualified.'
+Write-Output 'The packaged operator handoff is under Local API\Setup\Bootstrap.ps1; run it only from an elevated owner-approved PowerShell session after reviewing installer\README.md.'

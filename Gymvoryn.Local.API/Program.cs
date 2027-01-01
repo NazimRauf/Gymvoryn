@@ -95,6 +95,16 @@ namespace Gymvoryn.Local.API
                 }
                 return;
             }
+            if (args.Any(arg => arg.StartsWith("--migrate-local-as-final-service-identity", StringComparison.Ordinal)))
+            {
+                if (!args.SequenceEqual(new[] { "--migrate-local-as-final-service-identity", "--authorize-local-migration",
+                        "--confirm-local-migration" }, StringComparer.Ordinal))
+                    throw new InvalidOperationException("Post-MSI migration requires exact owner authorization flags; no credential is accepted on the command line.");
+                if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Authorized local migration requires Windows service identity protection.");
+                await LocalServiceIdentityProvisioner.RunAuthorizedUnderServiceIdentityAsync(RunAuthorizedLocalMigration)
+                    .ConfigureAwait(false);
+                return;
+            }
             if (args.Contains("--migrate-local", StringComparer.Ordinal))
             {
                 if (!args.Contains("--authorize-local-migration", StringComparer.Ordinal) ||
@@ -103,6 +113,22 @@ namespace Gymvoryn.Local.API
                     throw new InvalidOperationException("Local migration requires --migrate-local, --authorize-local-migration and --confirm-local-migration; no API host will start.");
                 if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Authorized local migration requires the protected Windows service profile.");
                 await RunAuthorizedLocalMigration();
+                return;
+            }
+            if (args.Any(arg => arg.StartsWith("--complete-local-initialization", StringComparison.Ordinal)))
+            {
+                if (!args.SequenceEqual(new[] { "--complete-local-initialization", "--authorize-local-initialization",
+                        "--confirm-local-initialization" }, StringComparer.Ordinal))
+                    throw new InvalidOperationException("Provisioning retry-secret cleanup requires exact owner authorization flags.");
+                if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Local initialization completion requires Windows services.");
+                var settings = new ConfigurationBuilder().SetBasePath(AppContext.BaseDirectory)
+                    .AddJsonFile("appsettings.json", optional: true).AddEnvironmentVariables().Build();
+                var port = ProtectedLocalDeploymentConfigurationProvider.ValidateInstalledEndpointProfile(
+                    settings.GetSection("Kestrel:Endpoints").GetChildren().Any(), settings["urls"],
+                    settings["Deployment:HttpsPort"]);
+                await LocalServiceIdentityProvisioner.CompleteInitializationAndClearRetryCredentialAsync(port)
+                    .ConfigureAwait(false);
+                Console.WriteLine("Both services, Local API readiness and license state verified; temporary LSA retry credential cleared.");
                 return;
             }
             if (args.Any(arg => arg.StartsWith("--activate-local", StringComparison.Ordinal)))
@@ -289,7 +315,17 @@ namespace Gymvoryn.Local.API
                     StoreOptions.Configure(options, connection, local: true);
                     await using var db = new LocalDbContext(options.Options, new Gymvoryn.Application.Security.TenantGuard());
                     await db.Database.MigrateAsync(token).ConfigureAwait(false);
-                }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+                }, cancellationToken: CancellationToken.None,
+                verifyRestorability: async (operationId, manifest, token) =>
+                {
+                    if (installationOwner is null || backupStorage is not LocalStore localStore || backupKeys is null ||
+                        deployment.RecoveryStageDatabase is null)
+                        throw new InvalidOperationException("Existing-database migrations require protected isolated restore-stage credentials and a complete installation backup; no migration was applied.");
+                    var coordinator = new LocalInstallationRestoreCoordinator(localStore, backupKeys,
+                        new BoundInstallationRestoreAuthority(installationOwner), deployment, backupRoot);
+                    return await coordinator.VerifyRestorabilityAsync(installationOwner.Installation,
+                        operationId, manifest.Request.Id, token).ConfigureAwait(false);
+                }).ConfigureAwait(false);
 
             Console.WriteLine(result is null
                 ? "Fresh empty database migrations completed. First-run activation and service readiness remain separate required steps."

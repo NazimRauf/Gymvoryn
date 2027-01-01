@@ -276,3 +276,28 @@ Prompt 83 local source checkpoint: `efbaac0` (`Connect installation backups to l
 - [ ] Execute PostgreSQL 17 backup/restore, Windows service-profile and activation, MSI, updater, and recovery tests in an approved isolated environment.
 
 Full Release build of current source: passed, 0 warnings and 0 errors. Focused xUnit produced no discovery or test results. No live operations were performed; this checklist is source status, not deployment qualification.
+## Prompt 85 restore and capacity integration
+
+- [x] Local API migration now invokes restore verification after the exact pre-upgrade backup is published and before migration.
+- [x] Restore evidence binds the migration operation, installation, backup ID/hash and isolated stage ID; mismatched, stale or failed evidence blocks migration.
+- [x] Capacity is measured through the protected loopback stage connection from the actual PostgreSQL data volume. Custom tablespaces and reparse paths are refused.
+- [ ] Execute this path against an approved isolated PostgreSQL 17 instance; verify pg_restore phases, RLS policies, data invariants and capacity failure behavior.
+- [ ] Connect the guided MSI/bootstrap stages and concrete SCM/readiness workflow; reuse qualified backup/restore and service providers in updater lifecycle.
+
+Current-source full Release build: 0 warnings/errors. xUnit was not completed in the sandbox; no current test counts are claimed.
+## Prompt 85 service lifecycle source delta
+
+Added explicit `Bootstrap.ps1 -InitializeServices -ConfirmGymvorynBootstrap`: read-only identity/image/profile checks, automatic start configuration only after operator confirmation, API-first SCM startup, bounded running and trusted HTTPS live/database-readiness/licensing checks, activation command handoff when no valid license is present, then Device Worker start. Failed start stops only the two named Gymvoryn services and restores disabled start modes where applicable. PowerShell AST parse passed; no service was started. Production installation remains gated by the missing Local API restore-verifier wiring for existing databases; no updater handoff or MSI operation was run.
+## Prompt 85 final source status correction
+
+- [x] Local API existing-database migration invokes isolated restore verification and validates exact operation/backup/install evidence.
+- [x] Restore coordinator measures actual local PostgreSQL default-tablespace volume space and rejects non-default tablespace/reparse conditions.
+- [x] Concrete post-MSI PowerShell SCM startup/readiness source is implemented with bounded checks, activation handoff and service recovery; it remains unexecuted.
+- [ ] Connect MSI to the complete guided protected configuration, migration, activation and service workflow. MSI still installs services disabled.
+- [ ] Register qualified service, installer handoff, health and rollback providers with secure updater lifecycle.
+- [ ] Run current xUnit/PowerShell test suites in an approved normal environment and qualify PostgreSQL 17 backup/restore and live service workflow.
+
+Build and parser evidence only; no current xUnit result or live deployment qualification.
+## Prompt 85 final identity migration and retry-credential integration (source only)
+
+The protected service-account retry password now remains only in LSA private data after protected configuration provisioning. New Local API operator switches run the existing authorized migration command while impersonating the final `GymvorynService` identity; inputs contain no password. A separate finalization switch checks both SCM services are automatic/running and verifies Local API database readiness and an accepted license state over trusted HTTPS before deleting the LSA retry credential. Bootstrap `-InitializeInstallation -ConfirmGymvorynBootstrap` sequences migration, API start/readiness, interactive activation if needed, worker start/readiness, then credential cleanup. Synthetic fake-adapter tests cover success order, migration refusal, readiness failure, and completion failure. Concrete Windows/LSA/SCM and PostgreSQL operations remain unexecuted.

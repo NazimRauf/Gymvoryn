@@ -25,7 +25,7 @@ public static class AuthorizedLocalMigrationRunner
         Owner? owner, Func<Owner, CancellationToken, Task<IBackupSource>>? fullBackupSource, IBackupStorage? storage,
         IRecoveryKeys? recoveryKeys, Func<string, CancellationToken, Task> migrate,
         TimeProvider? clock = null, CancellationToken cancellationToken = default,
-        Func<Manifest, CancellationToken, Task>? verifyRestorability = null)
+        Func<Guid, Manifest, CancellationToken, Task<RestoreVerificationEvidence>>? verifyRestorability = null)
     {
         ValidateRequest(migrationConnection, ownerAuthorized, explicitConfirmation, migrate);
         ArgumentNullException.ThrowIfNull(inspector);
@@ -79,7 +79,14 @@ public static class AuthorizedLocalMigrationRunner
 
         if (verifyRestorability is null)
             throw new InvalidOperationException("Existing-database migration requires isolated restore verification of the exact encrypted backup; no migration was applied.");
-        await verifyRestorability(published, cancellationToken).ConfigureAwait(false);
+        var migrationOperationId = Guid.NewGuid();
+        var evidence = await verifyRestorability(migrationOperationId, published, cancellationToken).ConfigureAwait(false);
+        var verifiedAt = (clock ?? TimeProvider.System).GetUtcNow();
+        if (evidence is not { StagingChecksPassed: true } || evidence.MigrationOperationId != migrationOperationId ||
+            evidence.BackupId != request.Id || evidence.Owner != owner || evidence.IsolatedStageId == Guid.Empty ||
+            evidence.IsolatedStageId == owner.Installation || evidence.ArchiveSha256 != published.Sha256 ||
+            evidence.VerifiedAt > verifiedAt || verifiedAt - evidence.VerifiedAt > TimeSpan.FromHours(4))
+            throw new InvalidOperationException("Isolated restore evidence is stale or does not bind the exact backup, installation and migration operation; no migration was applied.");
 
         await RunWithVerifiedBackupAsync(migrationConnection, ownerAuthorized, explicitConfirmation,
             storage, request.Id, owner, recoveryKeys, migrate, clock, cancellationToken: cancellationToken)

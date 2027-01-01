@@ -289,9 +289,190 @@ function Invoke-GymvorynBootstrap {
     finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force } }
 }
 
+function Get-GymvorynInstalledService {
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$TargetPath)
+    $matches = @(Get-CimInstance -ClassName Win32_Service -Filter ("Name='{0}'" -f $Name) -ErrorAction Stop)
+    if ($matches.Count -ne 1) { throw "Required Gymvoryn Windows service '$Name' is not registered exactly once." }
+    $service = $matches[0]
+    $expectedIdentity = ConvertTo-GymvorynServiceIdentity '.\GymvorynService'
+    $actualIdentity = ConvertTo-GymvorynServiceIdentity ([string]$service.StartName)
+    if ($actualIdentity -ne $expectedIdentity) { throw "Windows service '$Name' is not running under the provisioned shared Gymvoryn service identity." }
+
+    $raw = [Environment]::ExpandEnvironmentVariables([string]$service.PathName).Trim()
+    if ($raw.StartsWith('"')) {
+        $end = $raw.IndexOf('"', 1)
+        if ($end -lt 2) { throw "Windows service '$Name' has an invalid executable path." }
+        $image = $raw.Substring(1, $end - 1)
+    } else { $image = ($raw -split '\s+', 2)[0] }
+    $expectedImage = if ($Name -eq 'GymvorynLocalApi') {
+        Join-Path $TargetPath 'Local API\Gymvoryn.Local.API.exe'
+    } else { Join-Path $TargetPath 'Device Worker\Gymvoryn.Devices.Worker.exe' }
+    if (-not [string]::Equals([IO.Path]::GetFullPath($image), [IO.Path]::GetFullPath($expectedImage), [StringComparison]::OrdinalIgnoreCase) -or
+        -not (Test-Path -LiteralPath $expectedImage -PathType Leaf)) {
+        throw "Windows service '$Name' executable does not match the reviewed installation payload."
+    }
+    return $service
+}
+
+function Get-GymvorynInstalledHttpsPort {
+    param([Parameter(Mandatory)][string]$TargetPath)
+    $settingsPath = Join-Path $TargetPath 'Local API\appsettings.json'
+    if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) { throw 'Installed Local API settings are unavailable.' }
+    Assert-GymvorynNoReparseTraversal -Path $settingsPath
+    try { $settings = Get-Content -LiteralPath $settingsPath -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw 'Installed Local API settings are invalid.' }
+    if ($settings.urls -or $settings.Kestrel.Endpoints) { throw 'Installed Local API settings contain a non-profile listener override.' }
+    $port = 55443
+    if ($settings.Deployment.HttpsPort) {
+        if (-not [int]::TryParse([string]$settings.Deployment.HttpsPort, [ref]$port) -or $port -lt 1024 -or $port -gt 65535) {
+            throw 'Installed Local API HTTPS port is invalid.'
+        }
+    }
+    return $port
+}
+
+function Test-GymvorynLocalApiEndpoint {
+    param([Parameter(Mandatory)][int]$Port, [Parameter(Mandatory)][ValidateSet('live','ready','license')][string]$Endpoint)
+    $handler = [System.Net.Http.HttpClientHandler]::new()
+    $handler.AllowAutoRedirect = $false
+    $handler.UseCookies = $false
+    $handler.UseProxy = $false
+    $handler.CheckCertificateRevocationList = $true
+    $client = [System.Net.Http.HttpClient]::new($handler)
+    try {
+        $client.Timeout = [TimeSpan]::FromSeconds(3)
+        $response = $client.GetAsync("https://127.0.0.1:$Port/health/$Endpoint").GetAwaiter().GetResult()
+        try {
+            if (-not $response.IsSuccessStatusCode) { return $false }
+            if ($Endpoint -ne 'license') { return $true }
+            $json = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json -ErrorAction Stop
+            return $json.State -in @('Verified', 'Grace', 'Refresh pending')
+        } finally { $response.Dispose() }
+    } catch { return $false }
+    finally { $client.Dispose(); $handler.Dispose() }
+}
+
 class GymvorynDeploymentOperator {
-    [void] ValidateDeployment([string]$Target) { throw 'No complete installation-scoped pre-migration backup source or qualified migration/service recovery workflow is configured. Bootstrap refused.' }
-    [void] StartServices([string]$Target) { throw 'Service start is not configured.' }
-    [bool] CheckHealth([string]$Target) { return $false }
-    [void] StopServices([string]$Target) { }
+    [int]$ServiceTimeoutSeconds = 90
+    [int]$ReadinessTimeoutSeconds = 120
+    [hashtable]$OriginalStartModes = @{}
+
+    [void] ValidateDeployment([string]$Target) {
+        if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'Gymvoryn Windows service startup is supported only on Windows.' }
+        if ($this.ServiceTimeoutSeconds -lt 1 -or $this.ServiceTimeoutSeconds -gt 300 -or
+            $this.ReadinessTimeoutSeconds -lt 1 -or $this.ReadinessTimeoutSeconds -gt 600) {
+            throw 'Gymvoryn service and readiness timeouts must remain within the bounded operational limits.'
+        }
+        $targetPath = Test-GymvorynBootstrapTarget $Target
+        $api = Get-GymvorynInstalledService -Name 'GymvorynLocalApi' -TargetPath $targetPath
+        $worker = Get-GymvorynInstalledService -Name 'GymvorynDeviceWorker' -TargetPath $targetPath
+        if ($api.State -eq 'Running' -or $worker.State -eq 'Running') {
+            throw 'Installation bootstrap requires both Gymvoryn services stopped; existing service state was preserved.'
+        }
+        if ($api.StartMode -notin @('Disabled','Auto') -or $worker.StartMode -notin @('Disabled','Auto')) {
+            throw 'Gymvoryn service start modes are not an approved disabled/automatic profile.'
+        }
+        $profileKey = [Security.Principal.NTAccount]::new($env:COMPUTERNAME, 'GymvorynService').Translate([Security.Principal.SecurityIdentifier])
+        $profileKeyPath = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($profileKey.Value)"
+        if (-not (Test-Path -LiteralPath $profileKeyPath)) { throw 'Dedicated Gymvoryn service profile is unavailable.' }
+        $profilePath = [Environment]::ExpandEnvironmentVariables((Get-ItemProperty -LiteralPath $profileKeyPath -Name ProfileImagePath -ErrorAction Stop).ProfileImagePath)
+        $configPath = Join-Path $profilePath 'AppData\Local\Gymvoryn\deployment.gvc'
+        $keyRingPath = Join-Path $profilePath 'AppData\Local\Gymvoryn\DataProtection'
+        Assert-GymvorynNoReparseTraversal -Path $profilePath
+        if (-not (Test-Path -LiteralPath $configPath -PathType Leaf) -or -not (Test-Path -LiteralPath $keyRingPath -PathType Container)) {
+            throw 'Protected deployment configuration or service-profile key ring is unavailable; services remain stopped.'
+        }
+        $null = Get-GymvorynInstalledHttpsPort -TargetPath $targetPath
+        $this.OriginalStartModes = @{ GymvorynLocalApi = $api.StartMode; GymvorynDeviceWorker = $worker.StartMode }
+    }
+
+    [void] StartServices([string]$Target) {
+        $targetPath = [IO.Path]::GetFullPath($Target)
+        $this.ValidateDeployment($targetPath)
+        $port = Get-GymvorynInstalledHttpsPort -TargetPath $targetPath
+        try {
+            foreach ($name in @('GymvorynLocalApi','GymvorynDeviceWorker')) { Set-Service -Name $name -StartupType Automatic -ErrorAction Stop }
+            Start-Service -Name 'GymvorynLocalApi' -ErrorAction Stop
+            $apiService = Get-Service -Name 'GymvorynLocalApi' -ErrorAction Stop
+            $apiService.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds($this.ServiceTimeoutSeconds))
+            $deadline = [DateTime]::UtcNow.AddSeconds($this.ReadinessTimeoutSeconds)
+            while ([DateTime]::UtcNow -lt $deadline -and -not (Test-GymvorynLocalApiEndpoint -Port $port -Endpoint 'ready')) { Start-Sleep -Milliseconds 500 }
+            if (-not (Test-GymvorynLocalApiEndpoint -Port $port -Endpoint 'ready')) { throw 'Local API did not pass trusted HTTPS database readiness before the startup deadline.' }
+
+            if (-not (Test-GymvorynLocalApiEndpoint -Port $port -Endpoint 'license')) {
+                $api = Join-Path $targetPath 'Local API\Gymvoryn.Local.API.exe'
+                if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { throw 'First-run activation needs an interactive administrator console; worker remains stopped.' }
+                & $api --activate-local --authorize-local-activation --confirm-local-activation
+                if ($LASTEXITCODE -ne 0) { throw 'First-run activation did not complete; worker remains stopped.' }
+            }
+
+            Start-Service -Name 'GymvorynDeviceWorker' -ErrorAction Stop
+            $workerService = Get-Service -Name 'GymvorynDeviceWorker' -ErrorAction Stop
+            $workerService.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds($this.ServiceTimeoutSeconds))
+            if (-not $this.CheckHealth($targetPath)) { throw 'Gymvoryn services did not pass final readiness checks.' }
+        } catch {
+            try { $this.StopServices($targetPath) } catch { }
+            foreach ($name in @('GymvorynLocalApi','GymvorynDeviceWorker')) {
+                if ($this.OriginalStartModes[$name] -eq 'Disabled') { try { Set-Service -Name $name -StartupType Disabled -ErrorAction Stop } catch { } }
+            }
+            throw
+        }
+    }
+
+    [bool] CheckHealth([string]$Target) {
+        try {
+            $api = Get-Service -Name 'GymvorynLocalApi' -ErrorAction Stop
+            $worker = Get-Service -Name 'GymvorynDeviceWorker' -ErrorAction Stop
+            if ($api.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running -or
+                $worker.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running) { return $false }
+            $port = Get-GymvorynInstalledHttpsPort -TargetPath ([IO.Path]::GetFullPath($Target))
+            return (Test-GymvorynLocalApiEndpoint -Port $port -Endpoint 'live') -and
+                (Test-GymvorynLocalApiEndpoint -Port $port -Endpoint 'ready') -and
+                (Test-GymvorynLocalApiEndpoint -Port $port -Endpoint 'license')
+        } catch { return $false }
+    }
+
+    [void] StopServices([string]$Target) {
+        foreach ($name in @('GymvorynDeviceWorker','GymvorynLocalApi')) {
+            $service = Get-Service -Name $name -ErrorAction SilentlyContinue
+            if ($service -and $service.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped) {
+                Stop-Service -Name $name -ErrorAction Stop
+                $service = Get-Service -Name $name -ErrorAction Stop
+                $service.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds($this.ServiceTimeoutSeconds))
+            }
+        }
+        foreach ($name in @('GymvorynLocalApi','GymvorynDeviceWorker')) {
+            if ($this.OriginalStartModes.ContainsKey($name) -and $this.OriginalStartModes[$name] -eq 'Disabled') {
+                Set-Service -Name $name -StartupType Disabled -ErrorAction Stop
+            }
+        }
+    }
+}
+
+function Invoke-GymvorynPostMsiInitialization {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$TargetPath,
+        [Parameter(Mandatory)]$Operator,
+        [Parameter(Mandatory)][scriptblock]$Migrate,
+        [Parameter(Mandatory)][scriptblock]$Complete
+    )
+    $target = Test-GymvorynBootstrapTarget $TargetPath
+    if (-not $Operator -or -not $Operator.PSObject.Methods['ValidateDeployment'] -or
+        -not $Operator.PSObject.Methods['StartServices'] -or -not $Operator.PSObject.Methods['CheckHealth'] -or
+        -not $Operator.PSObject.Methods['StopServices']) { throw 'A deployment operator with validation, start, health and stop methods is required.' }
+    $Operator.ValidateDeployment($target)
+    try {
+        $migrationExitCode = & $Migrate
+        if ($migrationExitCode -ne 0) { throw "Authorized migration exited with code $migrationExitCode; services remain stopped and retry credentials remain protected." }
+        $Operator.StartServices($target)
+        if (-not $Operator.CheckHealth($target)) { throw 'Local API, license, or Device Worker readiness failed.' }
+        $completionExitCode = & $Complete
+        if ($completionExitCode -ne 0) { throw "Initialization completion exited with code $completionExitCode; retry credentials remain protected." }
+        return [pscustomobject]@{ Status = 'Ready'; Target = $target; WritesPerformed = $true; Health = 'verified'; Migration = 'authorized'; CustomerDataPreserved = $true }
+    }
+    catch {
+        try { $Operator.StopServices($target) } catch { }
+        throw
+    }
 }

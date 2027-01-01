@@ -48,6 +48,8 @@ public sealed record RecoveryResult(Guid Id,TimeSpan Elapsed,bool StagingChecksP
     public bool Restricted=>true;
     public bool RecoveryQualified=>false;
 }
+public sealed record RestoreVerificationEvidence(Guid MigrationOperationId,Guid BackupId,Owner Owner,
+    Guid IsolatedStageId,string ArchiveSha256,DateTimeOffset VerifiedAt,bool StagingChecksPassed);
 
 public sealed class RestoreEngine(LocalStore store,IRecoveryKeys keys,IRestoreAuthority authority)
 {

@@ -173,6 +173,15 @@ public sealed class ProtectedLocalDeploymentConfigurationTests
     }
 
     [Fact]
+    public async Task RecoveryStageCapacityRejectsUnrestrictedOrUnverifiedConnectionsBeforeConnecting()
+    {
+        await Assert.ThrowsAsync<InvalidDataException>(() => LocalInstallationRestoreStage.MeasureAvailableBytesAsync(
+            "Host=stage.example.test;Port=5432;Database=gym_stage_0123456789abcdef0123456789abcdef;Username=gym_recovery_stage;Password=synthetic;SSL Mode=VerifyFull"));
+        await Assert.ThrowsAsync<InvalidDataException>(() => LocalInstallationRestoreStage.MeasureAvailableBytesAsync(
+            "Host=127.0.0.1;Port=5432;Database=gym_stage_0123456789abcdef0123456789abcdef;Username=gym_local;Password=synthetic;SSL Mode=Prefer"));
+    }
+
+    [Fact]
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public void TemporaryBackupPassfileIsRestrictedToExistingServiceProfileAndDeletedOnDispose()
     {

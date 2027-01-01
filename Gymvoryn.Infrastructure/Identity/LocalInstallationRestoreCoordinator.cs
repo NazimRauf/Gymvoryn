@@ -6,6 +6,22 @@ using BackupOwner = Gymvoryn.Backup.Owner;
 
 namespace Gymvoryn.Infrastructure.Identity;
 
+/// <summary>Restricts local restore verification to the exact bound installation identity and
+/// a non-production isolated database. Operator authorization is supplied by the explicitly
+/// confirmed service-identity migration command.</summary>
+public sealed class BoundInstallationRestoreAuthority(BackupOwner installation) : IRestoreAuthority
+{
+    public Task Demand(Guid actor, BackupOwner owner, Guid backup, Guid target, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!FullDatabaseContract.IsValidOwner(installation) || installation.Boundary != Boundary.Installation ||
+            actor != installation.Installation || owner != installation || backup == Guid.Empty || target == Guid.Empty ||
+            target == installation.Installation)
+            throw new UnauthorizedAccessException("Restore verification is not authorized for this installation and isolated target.");
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>
 /// Uses a protected, pre-provisioned, isolated PostgreSQL stage target to restore and verify a
 /// local installation archive. It has no database cutover or production replacement operation.
@@ -17,10 +33,10 @@ public sealed class LocalInstallationRestoreCoordinator(
     LocalDeploymentConfiguration deployment,
     string serviceProfileDirectory)
 {
-    public async Task<RecoveryResult> VerifyRestorabilityAsync(Guid actor, Guid backupId,
-        long measuredStageFreeBytes, CancellationToken cancellationToken = default)
+    public async Task<RestoreVerificationEvidence> VerifyRestorabilityAsync(Guid actor, Guid migrationOperationId, Guid backupId,
+        CancellationToken cancellationToken = default)
     {
-        if (actor == Guid.Empty || backupId == Guid.Empty || measuredStageFreeBytes < 0 ||
+        if (actor == Guid.Empty || migrationOperationId == Guid.Empty || backupId == Guid.Empty ||
             deployment.RecoveryStageDatabase is null || deployment.BackupDatabase is null ||
             deployment.PostgresToolsDirectory is null || deployment.PostgresToolSha256 is null)
             throw new InvalidOperationException("Protected isolated recovery-stage configuration is required.");
@@ -33,14 +49,18 @@ public sealed class LocalInstallationRestoreCoordinator(
             !FullDatabaseContract.Covers(manifest.Request.Source) || manifest.Status != "Encrypted")
             throw new InvalidDataException("Only a verified complete installation safety backup can be restore-tested.");
 
+        var measuredStageFreeBytes = await LocalInstallationRestoreStage.MeasureAvailableBytesAsync(
+            deployment.RecoveryStageDatabase, cancellationToken).ConfigureAwait(false);
         var target = LocalInstallationRestoreStage.Create(deployment, serviceProfileDirectory, manifest,
             measuredStageFreeBytes, (archive, token) => LocalInstallationRestoreVerifier.VerifyAsync(
                 deployment.RecoveryStageDatabase, archive, token));
         using (target)
         {
             var engine = new RestoreEngine(store, keys, authority);
-            return await engine.StageAsync(actor, backupId, target, safety: null,
+            var result = await engine.StageAsync(actor, backupId, target, safety: null,
                 ct: cancellationToken).ConfigureAwait(false);
+            return new RestoreVerificationEvidence(migrationOperationId, backupId, expectedOwner,
+                target.Describe().Id, manifest.Sha256, DateTimeOffset.UtcNow, result.StagingChecksPassed);
         }
     }
 }
@@ -55,6 +75,47 @@ public sealed class LocalInstallationRestoreStage : IIsolatedTarget, IDisposable
     {
         _passFile = passFile;
         _stage = stage;
+    }
+
+    /// <summary>Measures free space on the PostgreSQL stage database's actual default-tablespace
+    /// volume. Non-default tablespaces or unreadable server paths fail closed.</summary>
+    public static async Task<long> MeasureAvailableBytesAsync(string protectedStageConnection,
+        CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var settings = new NpgsqlConnectionStringBuilder(protectedStageConnection);
+        if (settings.Username != "gym_recovery_stage" || settings.Host is not ("localhost" or "127.0.0.1" or "::1") ||
+            settings.SslMode != SslMode.VerifyFull || !Regex.IsMatch(settings.Database ?? string.Empty,
+                @"\Agym_stage_[a-f0-9]{32}\z") || settings.NoResetOnClose || settings.Multiplexing ||
+            settings.IncludeErrorDetail || settings.LogParameters)
+            throw new InvalidDataException("Stage capacity measurement requires the restricted verified local stage connection.");
+
+        await using var connection = new NpgsqlConnection(settings.ConnectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using (var tablespace = new NpgsqlCommand("""
+            SELECT d.dattablespace = t.oid
+              FROM pg_catalog.pg_database d CROSS JOIN pg_catalog.pg_tablespace t
+             WHERE d.datname=current_database() AND t.spcname='pg_default'
+            """, connection) { CommandTimeout = 10 })
+        {
+            if (await tablespace.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+                throw new InvalidDataException("Isolated restore staging requires PostgreSQL's default tablespace.");
+        }
+        await using var command = new NpgsqlCommand("SHOW data_directory", connection) { CommandTimeout = 10 };
+        var raw = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        if (string.IsNullOrWhiteSpace(raw) || !Path.IsPathFullyQualified(raw) || !Directory.Exists(raw))
+            throw new InvalidDataException("PostgreSQL did not report a measurable local data directory.");
+        var full = Path.GetFullPath(raw);
+        var root = Path.GetPathRoot(full);
+        if (string.IsNullOrWhiteSpace(root)) throw new InvalidDataException("PostgreSQL data volume is unavailable.");
+        for (var current = new DirectoryInfo(full); current is not null; current = current.Parent)
+        {
+            if ((current.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("PostgreSQL data directory traverses a reparse point; capacity cannot be trusted.");
+            if (StringComparer.OrdinalIgnoreCase.Equals(current.FullName.TrimEnd(Path.DirectorySeparatorChar),
+                    root.TrimEnd(Path.DirectorySeparatorChar))) break;
+        }
+        return new DriveInfo(root).AvailableFreeSpace;
     }
 
     public static LocalInstallationRestoreStage Create(LocalDeploymentConfiguration deployment,

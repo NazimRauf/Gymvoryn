@@ -41,10 +41,11 @@ class FakeBootstrapOperator {
     [int]$HealthCalls = 0
     [int]$StopCalls = 0
     [bool]$Healthy = $true
-    [void] ValidateDeployment([string]$Target) { $this.ValidateCalls++ }
-    [void] StartServices([string]$Target) { $this.StartCalls++ }
-    [bool] CheckHealth([string]$Target) { $this.HealthCalls++; return $this.Healthy }
-    [void] StopServices([string]$Target) { $this.StopCalls++ }
+    [System.Collections.Generic.List[string]]$Actions = [System.Collections.Generic.List[string]]::new()
+    [void] ValidateDeployment([string]$Target) { $this.ValidateCalls++; $this.Actions.Add('validate') }
+    [void] StartServices([string]$Target) { $this.StartCalls++; $this.Actions.Add('start') }
+    [bool] CheckHealth([string]$Target) { $this.HealthCalls++; $this.Actions.Add('health'); return $this.Healthy }
+    [void] StopServices([string]$Target) { $this.StopCalls++; $this.Actions.Add('stop') }
 }
 
 $root = Join-Path $env:TEMP ('gymvoryn-bootstrap-test-' + [guid]::NewGuid().ToString('N'))
@@ -106,10 +107,46 @@ try {
     } catch { if ($_.Exception.Message -notmatch 'existing target') { throw } }
 
     $realAdapter = [GymvorynDeploymentOperator]::new()
+    $realAdapterBlocked = $false
     try {
         Invoke-GymvorynBootstrap -PayloadPath $payload -TargetPath (Join-Path $root 'blocked-install') -Apply:$true -Confirmed:$true -Operator $realAdapter | Out-Null
-        throw 'Concrete operator unexpectedly claimed readiness.'
-    } catch { if ($_.Exception.Message -notmatch 'complete installation-scoped pre-migration backup') { throw } }
+    } catch { $realAdapterBlocked = $true }
+    if (-not $realAdapterBlocked -or (Test-Path -LiteralPath (Join-Path $root 'blocked-install'))) {
+        throw 'Concrete operator did not fail closed before touching the unavailable service installation.'
+    }
+
+    $initialization = [FakeBootstrapOperator]::new()
+    $completed = Invoke-GymvorynPostMsiInitialization -TargetPath (Join-Path $root 'full-init') -Operator $initialization `
+        -Migrate { $initialization.Actions.Add('migrate'); 0 } -Complete { $initialization.Actions.Add('complete'); 0 }
+    if ($completed.Status -ne 'Ready' -or
+        ($initialization.Actions -join ',') -ne 'validate,migrate,start,health,complete') {
+        throw 'Full post-MSI initialization did not validate, migrate, start, health-check, and complete in order.'
+    }
+
+    $migrationRejected = [FakeBootstrapOperator]::new()
+    try {
+        Invoke-GymvorynPostMsiInitialization -TargetPath (Join-Path $root 'failed-migration') -Operator $migrationRejected `
+            -Migrate { 23 } -Complete { throw 'Completion must not run after failed migration.' } | Out-Null
+        throw 'Failed migration unexpectedly advanced service startup.'
+    } catch { if ($_.Exception.Message -notmatch 'migration exited') { throw } }
+    if (($migrationRejected.Actions -join ',') -ne 'validate,stop') { throw 'Failed migration started services or skipped safe stop handling.' }
+
+    $readinessRejected = [FakeBootstrapOperator]::new()
+    $readinessRejected.Healthy = $false
+    try {
+        Invoke-GymvorynPostMsiInitialization -TargetPath (Join-Path $root 'failed-health') -Operator $readinessRejected `
+            -Migrate { 0 } -Complete { throw 'Completion must not run after readiness failure.' } | Out-Null
+        throw 'Unhealthy services unexpectedly completed initialization.'
+    } catch { if ($_.Exception.Message -notmatch 'readiness failed') { throw } }
+    if (($readinessRejected.Actions -join ',') -ne 'validate,start,health,stop') { throw 'Readiness failure did not stop the named services before preserving installation state.' }
+
+    $completionRejected = [FakeBootstrapOperator]::new()
+    try {
+        Invoke-GymvorynPostMsiInitialization -TargetPath (Join-Path $root 'failed-completion') -Operator $completionRejected `
+            -Migrate { 0 } -Complete { 29 } | Out-Null
+        throw 'Failed retry-secret cleanup unexpectedly reported initialization ready.'
+    } catch { if ($_.Exception.Message -notmatch 'completion exited') { throw } }
+    if (($completionRejected.Actions -join ',') -ne 'validate,start,health,stop') { throw 'Failed initialization completion did not stop services for recovery.' }
     Write-Output 'Bootstrap fake-adapter tests passed; no Windows services, ACLs, certificates, or databases were touched.'
 }
 finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }

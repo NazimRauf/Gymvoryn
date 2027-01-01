@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using System.Security;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Gymvoryn.Backup;
 using Microsoft.Win32;
@@ -228,8 +229,89 @@ public static class LocalServiceIdentityProvisioner
             finally { Marshal.ZeroFreeGlobalAllocUnicode(pointer); }
         }
         if (path is null) throw new InvalidOperationException("Protected configuration publication did not complete.");
-        if (pendingPassword is not null) DeletePendingPassword();
+        // Keep the machine-LSA-protected retry credential until first-run migration,
+        // activation and service readiness all succeed. Bootstrap explicitly clears it
+        // only after the running service proves those initialization gates.
         return new(normalized, path, GetServiceProfileKeyRingPath(normalized), true, true, true);
+    }
+
+    /// <summary>Runs one explicitly authorized post-MSI operation under the final local
+    /// service profile. The credential is read only from LSA private data and never returned.</summary>
+    [SupportedOSPlatform("windows")]
+    public static async Task RunAuthorizedUnderServiceIdentityAsync(Func<Task> operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var expected = NormalizeLocal(AccountName);
+        var api = ReadService(LocalApiServiceName);
+        var worker = ReadService(DeviceWorkerServiceName);
+        ValidateSharedLocalIdentity(api.Account, worker.Account, expected);
+        if (!api.StoppedAndDisabled || !worker.StoppedAndDisabled)
+            throw new InvalidOperationException("Offline migration requires both services stopped and disabled; no operation was started.");
+        ValidateLeastPrivilegeGroups(expected);
+        ValidateServiceLogonRights(expected);
+
+        if (IsCurrentIdentity(expected))
+        {
+            await operation().ConfigureAwait(false);
+            return;
+        }
+
+        EnsureWindowsAdministrator();
+        using var password = ReadPendingPassword();
+        if (password is null)
+            throw new InvalidOperationException("Protected service identity retry credential is unavailable. Run this command directly under the authorized GymvorynService identity; no credential was requested or reset.");
+        var pointer = Marshal.SecureStringToGlobalAllocUnicode(password);
+        try
+        {
+            if (!LogonUser(expected, Environment.MachineName, pointer, 5, 0, out var token))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not open the protected service identity for the authorized migration operation.");
+            using (token) await WindowsIdentity.RunImpersonated(token, operation).ConfigureAwait(false);
+        }
+        finally { Marshal.ZeroFreeGlobalAllocUnicode(pointer); }
+    }
+
+    /// <summary>Erases the LSA retry credential only after both configured services are
+    /// running under the dedicated identity and the Local API proves trusted HTTPS readiness
+    /// plus an initialized license state.</summary>
+    [SupportedOSPlatform("windows")]
+    public static async Task CompleteInitializationAndClearRetryCredentialAsync(int httpsPort,
+        CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        EnsureWindowsAdministrator();
+        if (httpsPort is < 1024 or > 65535) throw new ArgumentOutOfRangeException(nameof(httpsPort));
+        var expected = NormalizeLocal(AccountName);
+        var api = ReadService(LocalApiServiceName);
+        var worker = ReadService(DeviceWorkerServiceName);
+        ValidateSharedLocalIdentity(api.Account, worker.Account, expected);
+        if (api.StartType != 2 || worker.StartType != 2 || api.State != 4 || worker.State != 4)
+            throw new InvalidOperationException("Both Gymvoryn services must be configured automatic and running before retry-secret cleanup.");
+
+        using var handler = new System.Net.Http.HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            UseProxy = false,
+            CheckCertificateRevocationList = true
+        };
+        using var client = new System.Net.Http.HttpClient(handler)
+        {
+            BaseAddress = new Uri($"https://127.0.0.1:{httpsPort}/", UriKind.Absolute),
+            Timeout = TimeSpan.FromSeconds(4)
+        };
+        using (var ready = await client.GetAsync("health/ready", cancellationToken).ConfigureAwait(false))
+            if (!ready.IsSuccessStatusCode) throw new InvalidOperationException("Local API database readiness was not verified; retry credential was retained.");
+        using (var licenseResponse = await client.GetAsync("health/license", cancellationToken).ConfigureAwait(false))
+        {
+            if (!licenseResponse.IsSuccessStatusCode) throw new InvalidOperationException("Local API license readiness was not verified; retry credential was retained.");
+            var status = await licenseResponse.Content.ReadFromJsonAsync<LocalLicenseReadiness>(cancellationToken).ConfigureAwait(false);
+            if (status?.State is not ("Verified" or "Grace" or "Refresh pending"))
+                throw new InvalidOperationException("A valid installation license was not verified; retry credential was retained.");
+        }
+
+        using var pending = ReadPendingPassword();
+        if (pending is not null) DeletePendingPassword();
     }
 
     private static async Task VerifyDatabaseRoleAsync(string connectionString, string expectedRole)
@@ -543,6 +625,8 @@ public static class LocalServiceIdentityProvisioner
     {
         internal bool StoppedAndDisabled => StartType == 4 && State == 1;
     }
+
+    private sealed record LocalLicenseReadiness(string State, DateTimeOffset? Verified, DateTimeOffset? Expires);
 
     [SupportedOSPlatform("windows")]
     private static ServiceConfig ReadService(string serviceName)

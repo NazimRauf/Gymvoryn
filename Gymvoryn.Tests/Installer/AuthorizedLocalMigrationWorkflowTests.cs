@@ -35,12 +35,13 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
         var manifest = await AuthorizedLocalMigrationRunner.RunForInstallationAsync(MigrationConnection,
             true, true, new FixedInspector(new(true, false, false, false, false, false, true)), Installation,
             (_, _) => Task.FromResult<IBackupSource>(source), storage, new FakeKeys(), (_, _) => { migrationCalls++; return Task.CompletedTask; },
-            verifyRestorability: (verified, _) =>
+            verifyRestorability: (operationId, verified, _) =>
             {
                 Assert.Equal(Purpose.PreUpgrade, verified.Request.Purpose);
                 Assert.Equal("Encrypted", verified.Status);
                 restoreChecks++;
-                return Task.CompletedTask;
+                return Task.FromResult(new RestoreVerificationEvidence(operationId, verified.Request.Id,
+                    Installation, Guid.NewGuid(), verified.Sha256, DateTimeOffset.UtcNow, true));
             });
 
         Assert.NotNull(manifest);
@@ -67,7 +68,9 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
                 true, true, new FixedInspector(new(true, false, false, false, false, false, true)), Installation,
                 (_, _) => Task.FromResult<IBackupSource>(source), storage, keys,
                 (_, _) => { migrationCalls++; return Task.CompletedTask; },
-                verifyRestorability: (_, _) => Task.CompletedTask);
+                verifyRestorability: (operationId, verified, _) => Task.FromResult(new RestoreVerificationEvidence(
+                    operationId, verified.Request.Id, Installation, Guid.NewGuid(), verified.Sha256,
+                    DateTimeOffset.UtcNow, true)));
 
             var catalogJob = Assert.Single(storage.Read().Jobs);
             Assert.NotNull(manifest);
@@ -103,6 +106,26 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
         Assert.Contains("isolated restore verification", error.Message, StringComparison.Ordinal);
         Assert.Equal(1, storage.PublishCalls);
         Assert.Equal(1, storage.VerifyCalls);
+        Assert.Equal(0, migrationCalls);
+    }
+
+    [Fact]
+    public async Task ExistingDatabaseRejectsRestoreEvidenceForAnotherBackupOrInstallation()
+    {
+        var storage = new FakeStorage();
+        var source = new FakeSource(Installation, complete: true);
+        var migrationCalls = 0;
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            AuthorizedLocalMigrationRunner.RunForInstallationAsync(MigrationConnection,
+                true, true, new FixedInspector(new(true, false, false, false, false, false, true)), Installation,
+                (_, _) => Task.FromResult<IBackupSource>(source), storage, new FakeKeys(),
+                (_, _) => { migrationCalls++; return Task.CompletedTask; },
+                verifyRestorability: (operationId, verified, _) => Task.FromResult(new RestoreVerificationEvidence(
+                    operationId, Guid.NewGuid(), Installation, Guid.NewGuid(), verified.Sha256,
+                    DateTimeOffset.UtcNow, true))));
+
+        Assert.Contains("does not bind the exact backup", error.Message, StringComparison.Ordinal);
         Assert.Equal(0, migrationCalls);
     }
 

@@ -5,12 +5,55 @@ param(
     [switch]$Apply,
     [switch]$ConfirmGymvorynBootstrap,
     [switch]$ProvisionServiceIdentity,
-    [switch]$ProvisionLocalDeployment
+    [switch]$ProvisionLocalDeployment,
+    [switch]$InitializeServices,
+    [switch]$InitializeInstallation
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Bootstrap.Core.ps1')
+
+if ($InitializeInstallation) {
+    if ($ProvisionServiceIdentity -or $ProvisionLocalDeployment -or $InitializeServices -or $Apply) {
+        throw 'Full installation initialization is a separate explicit post-MSI operation.'
+    }
+    if (-not $ConfirmGymvorynBootstrap) { throw 'Full installation initialization requires -ConfirmGymvorynBootstrap.' }
+    if (-not $TargetPath -or -not [IO.Path]::IsPathFullyQualified($TargetPath)) {
+        throw 'Full installation initialization requires the absolute existing MSI installation directory.'
+    }
+    $target = (Resolve-Path -LiteralPath $TargetPath -ErrorAction Stop).Path
+    Assert-GymvorynNoReparseTraversal -Path $target -IncludeDescendants
+    $api = Join-Path $target 'Local API\Gymvoryn.Local.API.exe'
+    if (-not (Test-Path -LiteralPath $api -PathType Leaf)) { throw 'Installed Local API executable is unavailable.' }
+    $operator = [GymvorynDeploymentOperator]::new()
+    $result = Invoke-GymvorynPostMsiInitialization -TargetPath $target -Operator $operator `
+        -Migrate { $null = & $api --migrate-local-as-final-service-identity --authorize-local-migration --confirm-local-migration; $LASTEXITCODE } `
+        -Complete { $null = & $api --complete-local-initialization --authorize-local-initialization --confirm-local-initialization; $LASTEXITCODE }
+    $result | ConvertTo-Json -Depth 3
+    exit 0
+}
+
+if ($InitializeServices) {
+    if ($ProvisionServiceIdentity -or $ProvisionLocalDeployment -or $InitializeInstallation -or $Apply) {
+        throw 'Service initialization is a separate explicit post-configuration action.'
+    }
+    if (-not $ConfirmGymvorynBootstrap) { throw 'Service initialization requires -ConfirmGymvorynBootstrap.' }
+    if (-not $TargetPath -or -not [IO.Path]::IsPathFullyQualified($TargetPath)) {
+        throw 'Service initialization requires the absolute existing MSI installation directory.'
+    }
+    $target = (Resolve-Path -LiteralPath $TargetPath -ErrorAction Stop).Path
+    Assert-GymvorynNoReparseTraversal -Path $target -IncludeDescendants
+    $operator = [GymvorynDeploymentOperator]::new()
+    $operator.ValidateDeployment($target)
+    $operator.StartServices($target)
+    if (-not $operator.CheckHealth($target)) {
+        try { $operator.StopServices($target) } catch { }
+        throw 'Service initialization failed final health checks. Application files and database state were preserved; services were stopped.'
+    }
+    [pscustomobject]@{ Status = 'Ready'; Services = @('GymvorynLocalApi','GymvorynDeviceWorker'); Health = 'verified'; CustomerDataPreserved = $true } | ConvertTo-Json -Depth 3
+    exit 0
+}
 
 if ($ProvisionServiceIdentity -or $ProvisionLocalDeployment) {
     if (-not $ConfirmGymvorynBootstrap) { throw 'This privileged bootstrap operation requires -ConfirmGymvorynBootstrap.' }
