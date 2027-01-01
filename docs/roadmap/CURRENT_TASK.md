@@ -325,3 +325,27 @@ Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 ```
 
 Prompt 81 local source checkpoint: `e86373c` (`Add protected post-install bootstrap stages`). It includes the secure post-MSI config prompt, DPAPI atomic publication, TLS/database role checks, Local API service-profile/activation config integration, full-installation backup migration gate, and installer documentation. No live install or migration was executed.
+
+## Prompt 82 — installation backup and migration safety (current source)
+
+- `Gymvoryn.Backup` now has `FullInstallationDump` with an installation-bound `postgres-custom-full-v1` contract. Its pinned `pg_dump` invocation requests a complete custom archive (schema, data, sequences, and large objects) and fails if the process reports an error. The source checks actual PostgreSQL extensions against authenticated manifest metadata. A corresponding full archive restore path is restricted to pre-created isolated staging; production cutover remains prohibited.
+- Existing and fresh local databases are distinguished by a conservative catalog-only `gym_local_setup` preflight. Only a successful empty inventory is considered fresh. Any relation, custom schema, routine/type, large object, non-default extension, or EF history entry is existing or ambiguous. Inspection errors fail closed.
+- `AuthorizedLocalMigrationRunner.RunForInstallationAsync` composes preflight, encrypted installation-wide pre-upgrade publication, and immediate verification before migration for existing data. Incomplete archive contracts or publication/verification failures prevent migration. Only empty fresh installations take a no-data-backup path. Four isolated orchestration test cases cover fresh, existing, incomplete backup, and failed inventory behavior; they compile, but VSTest did not reach discovery/results in this sandbox.
+- The provider and orchestration are **not yet wired into the Local API migration command or production MSI/bootstrap operator**. That path still refuses migrations. No database backup, restore, migration, activation, service start, or machine change was executed. `gym_backup_reader`/pgpass configuration, pinned PostgreSQL tool inventory/hashes, installation owner binding, and durable recovery-key provisioning are not connected to protected deployment settings. Forced-RLS backup-role access is unqualified; pg_dump fails closed if it cannot read all authorized objects. External media and OS/CNG keys are outside the PostgreSQL archive.
+- `dotnet build Gymvoryn.Tests/Gymvoryn.Tests.csproj -c Release --no-restore`: passed, 0 warnings/errors. Focused VSTest: test assembly matched, then stalled for 30 seconds without discovery/results; interrupted; 0 results. Full solution `Gymvoryn.slnx` build: blocked with 2 NuGet source warnings and 3 JavaScript SDK resolution errors (`Microsoft.VisualStudio.JavaScript.Sdk/1.0.6165494` unavailable in the sandbox). C# projects, including Local API and tests, compiled before that failure.
+
+### Exact external verification
+
+From normal Visual Studio 2026 Developer PowerShell at the repository root, with the user NuGet cache:
+
+```powershell
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --filter 'FullyQualifiedName~LocalDatabasePreflightTests|FullyQualifiedName~FullInstallationBackupTests|FullyQualifiedName~AuthorizedLocalMigrationWorkflowTests' --logger 'console;verbosity=normal'
+$focusedExit = $LASTEXITCODE
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --logger 'console;verbosity=normal'
+$backendExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
+"Focused exit=$focusedExit; backend exit=$backendExit"
+```
+
+Do not count prior owner results or test-project compilation as current xUnit results. Reconcile owner counts only for the exact resulting source revision.

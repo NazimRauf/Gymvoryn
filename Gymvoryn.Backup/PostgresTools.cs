@@ -104,6 +104,29 @@ public sealed class PostgresTools(string directory,IReadOnlyDictionary<string,st
             ..LogicalDump.Tables.Select(t=>"--table=public."+t)],null,output,ct);
     }
 
+    // Installation safety backups are complete PostgreSQL custom archives, not a selected
+    // data-only export. pg_dump's non-zero exit (including RLS/permission failures) fails the
+    // whole source write; callers must not publish a partial archive.
+    internal async Task DumpFull(PgEndpoint endpoint,Stream output,CancellationToken ct)
+    {
+        if(endpoint.Isolated) throw new InvalidDataException();
+        await Probe(endpoint,"pg_dump",ct);
+        await Run("pg_dump",endpoint,[..Connection(endpoint),"--format=custom","--compress=none",
+            "--no-owner","--no-acl","--lock-wait-timeout=10s"],null,output,ct);
+    }
+
+    internal async Task<string[]> ReadExtensions(PgEndpoint endpoint,CancellationToken ct)
+    {
+        if(endpoint.Isolated) throw new InvalidDataException();
+        await Probe(endpoint,"pg_dump",ct);
+        using var result=new MemoryStream();
+        const string sql="SELECT coalesce(string_agg(extname,E'\\n' ORDER BY extname),'') FROM pg_catalog.pg_extension WHERE extname <> 'plpgsql'";
+        await Run("psql",endpoint,[..Connection(endpoint),"-X","-A","-t","--set=ON_ERROR_STOP=1","--command="+sql],null,result,ct);
+        var text=Encoding.UTF8.GetString(result.ToArray());
+        if(text.Length>8192 || text.Contains('\r') || text.Contains('\0')) throw new InvalidDataException();
+        return FullDatabaseContract.NormalizeExtensions(text.Split('\n',StringSplitOptions.RemoveEmptyEntries));
+    }
+
     // Restricted to internally created, isolated, pre-migrated staging targets. No public cutover API.
     internal async Task Restore(PgEndpoint target,Action<Stream,CancellationToken> trusted,CancellationToken ct)
     {
@@ -111,6 +134,16 @@ public sealed class PostgresTools(string directory,IReadOnlyDictionary<string,st
         await Probe(target,"pg_restore",ct);
         await Run("pg_restore",target,[..Connection(target),"--exit-on-error","--single-transaction","--no-owner",
             "--no-acl","--data-only","--no-comments","--no-security-labels"],trusted,null,ct);
+    }
+
+    // Full-archive restore is restricted to the pre-created, isolated empty staging database.
+    // There is deliberately no production cutover API here.
+    internal async Task RestoreFull(PgEndpoint target,Action<Stream,CancellationToken> trusted,CancellationToken ct)
+    {
+        if(!target.Isolated) throw new InvalidDataException();
+        await Probe(target,"pg_restore",ct);
+        await Run("pg_restore",target,[..Connection(target),"--exit-on-error","--single-transaction",
+            "--no-owner","--no-acl","--no-comments","--no-security-labels"],trusted,null,ct);
     }
 }
 
@@ -129,4 +162,85 @@ public sealed class LogicalDump : IBackupSource
         Description=new(owner,app,schema,17,"pg-custom-data-v1",[..Tables],[]);
     }
     public Task WriteTo(Stream destination,CancellationToken token)=>tools.Dump(endpoint,destination,token);
+}
+
+/// <summary>
+/// Full installation database archive used as the migration/upgrade recovery point. This
+/// intentionally includes schema, data, sequences, large objects, and database extension
+/// declarations. pg_dump cannot dump cluster roles, external media files, operating-system
+/// secrets, or non-exportable installation keys; those are explicitly outside this format.
+/// </summary>
+public sealed class FullInstallationDump : IBackupSource
+{
+    private readonly PostgresTools tools;
+    private readonly PgEndpoint endpoint;
+    public Snapshot Description { get; }
+
+    public FullInstallationDump(PostgresTools tools,PgEndpoint endpoint,Owner owner,string app,string schema,
+        IEnumerable<string>? extensions=null)
+    {
+        ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(endpoint);
+        if(!FullDatabaseContract.IsValidOwner(owner) || endpoint.Isolated ||
+            string.IsNullOrWhiteSpace(app) || app.Length>64 || string.IsNullOrWhiteSpace(schema) || schema.Length>128)
+            throw new InvalidDataException("A full installation archive requires a valid installation scope and database identity.");
+        var declared=FullDatabaseContract.NormalizeExtensions(extensions);
+        this.tools=tools;
+        this.endpoint=endpoint;
+        Description=new(owner,app,schema,17,FullDatabaseContract.Format,FullDatabaseContract.Categories,declared);
+    }
+
+    public Task WriteTo(Stream destination,CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        return WriteVerified(destination,token);
+    }
+
+    private async Task WriteVerified(Stream destination,CancellationToken token)
+    {
+        var actual=await tools.ReadExtensions(endpoint,token).ConfigureAwait(false);
+        if(!actual.SequenceEqual(Description.Extensions,StringComparer.Ordinal))
+            throw new InvalidDataException("Installed PostgreSQL extensions differ from the authenticated backup manifest metadata.");
+        await tools.DumpFull(endpoint,destination,token).ConfigureAwait(false);
+    }
+}
+
+/// <summary>Canonical completeness contract shared by full installation backup and restore.</summary>
+public static class FullDatabaseContract
+{
+    public const string Format="postgres-custom-full-v1";
+    private static readonly string[] Required=
+    [
+        "tenant_configuration","branches","members","membership_packages","membership_history",
+        "financial_accounts","invoices_payments_refunds_ledger","cash_registers","attendance",
+        "device_registrations_mappings","access_policies_schedules_permissions",
+        "sync_outbox_inbox_checkpoints","application_settings","audit_history","supported_media"
+    ];
+    public static string[] Categories => (string[])Required.Clone();
+
+    public static bool IsValidOwner(Owner owner)=>owner is {Valid:true,Boundary:Boundary.Installation};
+
+    public static bool Covers(Snapshot? snapshot)
+    {
+        if(snapshot is null || !IsValidOwner(snapshot.Owner) || snapshot.PgMajor!=17 ||
+            snapshot.Format!=Format || string.IsNullOrWhiteSpace(snapshot.App) ||
+            string.IsNullOrWhiteSpace(snapshot.Schema) || snapshot.Categories is not {Length:>0 and <=128} ||
+            snapshot.Extensions is null) return false;
+        var categories=new HashSet<string>(snapshot.Categories,StringComparer.Ordinal);
+        if(categories.Count!=snapshot.Categories.Length || !Required.All(categories.Contains)) return false;
+        try { _=NormalizeExtensions(snapshot.Extensions); }
+        catch(InvalidDataException) { return false; }
+        return true;
+    }
+
+    public static string[] NormalizeExtensions(IEnumerable<string>? extensions)
+    {
+        if(extensions is null) return [];
+        var items=extensions.ToArray();
+        if(items.Length>64 || items.Any(x=>string.IsNullOrWhiteSpace(x) || x.Length>128 ||
+            x.Any(c=>!(char.IsAsciiLetterOrDigit(c)||c is '_' or '-' or '.')))) throw new InvalidDataException();
+        var normalized=items.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        if(normalized.Length!=items.Length) throw new InvalidDataException();
+        return normalized;
+    }
 }

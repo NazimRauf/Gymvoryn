@@ -8,22 +8,59 @@ namespace Gymvoryn.Infrastructure.Identity;
 public static class AuthorizedLocalMigrationRunner
 {
     public const string FullDatabaseBackupFormat = "postgres-custom-full-v1";
-    private static readonly string[] RequiredFullDatabaseCategories =
-    [
-        "tenant_configuration", "branches", "members", "membership_packages", "membership_history",
-        "financial_accounts", "invoices_payments_refunds_ledger", "cash_registers", "attendance",
-        "device_registrations_mappings", "access_policies_schedules_permissions",
-        "sync_outbox_inbox_checkpoints", "application_settings", "audit_history", "supported_media"
-    ];
-
     internal static bool CoversCompleteLocalDatabase(Gymvoryn.Backup.Snapshot source)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        if (source.Owner.Boundary != Boundary.Installation || !source.Owner.Valid ||
-            source.Format != FullDatabaseBackupFormat || source.Categories is not { Length: > 0 and <= 128 })
-            return false;
-        var categories = new HashSet<string>(source.Categories, StringComparer.Ordinal);
-        return categories.Count == source.Categories.Length && RequiredFullDatabaseCategories.All(categories.Contains);
+        return Gymvoryn.Backup.FullDatabaseContract.Covers(source);
+    }
+
+    /// <summary>
+    /// Completes an authorized local migration. A database is allowed onto the no-backup
+    /// path only after a successful catalog inspection proves it is empty. Any existing or
+    /// ambiguous state first receives an encrypted installation-wide pre-upgrade backup;
+    /// that artifact is then reopened and verified by RunWithVerifiedBackupAsync immediately
+    /// before the migration delegate is invoked.
+    /// </summary>
+    public static async Task<Manifest?> RunForInstallationAsync(string? migrationConnection,
+        bool ownerAuthorized, bool explicitConfirmation, ILocalDatabaseInspector inspector,
+        Owner? owner, Func<IBackupSource> fullBackupSource, IBackupStorage storage,
+        IRecoveryKeys recoveryKeys, Func<string, CancellationToken, Task> migrate,
+        TimeProvider? clock = null, CancellationToken cancellationToken = default)
+    {
+        ValidateRequest(migrationConnection, ownerAuthorized, explicitConfirmation, migrate);
+        ArgumentNullException.ThrowIfNull(inspector);
+        ArgumentNullException.ThrowIfNull(fullBackupSource);
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(recoveryKeys);
+        if (owner is not null && (!owner.Valid || owner.Boundary != Boundary.Installation))
+            throw new InvalidOperationException("Migration must be bound to the authorized local installation.");
+
+        var classification = await LocalDatabasePreflight.ClassifyAsync(inspector, cancellationToken)
+            .ConfigureAwait(false);
+        if (classification == LocalDatabaseClassification.FreshEmpty)
+        {
+            await migrate(migrationConnection!, cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (owner is null)
+            throw new InvalidOperationException("An existing database requires a bound installation identity before backup or migration.");
+        var source = fullBackupSource() ?? throw new InvalidOperationException("Installation backup source is unavailable.");
+        if (source.Description.Owner != owner || !Gymvoryn.Backup.FullDatabaseContract.Covers(source.Description))
+            throw new InvalidOperationException("Existing customer data requires a complete installation-scoped backup; no migration was applied.");
+
+        var now = (clock ?? TimeProvider.System).GetUtcNow();
+        var request = new Request(Guid.NewGuid(), Purpose.PreUpgrade, source.Description, now);
+        var published = await storage.Publish(request, source, recoveryKeys, _ => { }, cancellationToken)
+            .ConfigureAwait(false);
+        if (published.Request.Id != request.Id || published.Status != "Encrypted" ||
+            published.Request.Source != source.Description)
+            throw new InvalidOperationException("Pre-migration backup publication was incomplete; no migration was applied.");
+
+        await RunWithVerifiedBackupAsync(migrationConnection, ownerAuthorized, explicitConfirmation,
+            storage, request.Id, owner, recoveryKeys, migrate, clock, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return published;
     }
 
     internal static async Task RunAsync(string? migrationConnection, bool ownerAuthorized, bool explicitConfirmation,

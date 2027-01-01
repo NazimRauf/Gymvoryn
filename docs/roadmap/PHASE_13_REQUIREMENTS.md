@@ -220,3 +220,16 @@ Prompt 80 checkpoint: `ca5a100` (`Provision dedicated local service identity`). 
 Prompt 81 source build: full Release solution succeeded with 0 warnings/errors. Focused xUnit did not reach discovery. Bootstrap script AST parsing passed; script execution was blocked by policy without changing it.
 
 Prompt 81 implementation checkpoint: `e86373c` (`Add protected post-install bootstrap stages`). The Release solution build passed; xUnit did not reach discovery, PowerShell bootstrap tests were blocked by current execution policy, and no live machine/database operations occurred.
+
+### Prompt 82 — installation backup safety source
+
+- [x] Add an installation-scoped PostgreSQL custom full archive source and isolated-only full restore routing in source.
+- [x] Add fail-closed catalog preflight to distinguish only truly empty fresh databases from existing or ambiguous local databases.
+- [x] Require encrypted, published, immediately re-verified full installation backup before migration of any existing/ambiguous database; retain no-backup path solely for proven empty fresh databases.
+- [x] Add synthetic unit-test source for backup contract and migration ordering. **Unit execution status: unverified** because VSTest stalled before test discovery in this sandbox.
+- [ ] Wire the workflow into protected Local API migration command and production MSI/bootstrap operator. Current entry still refuses migrations.
+- [ ] Provision and validate `gym_backup_reader`/PGPASSFILE, PostgreSQL tool hashes/version, installation owner identity, durable recovery key ring and backup directory through protected setup. Do not accept plaintext credentials in config/argv/logs.
+- [ ] Execute PostgreSQL 17 full backup and isolated restore; test forced-RLS coverage, migration role, customer data invariants, interrupted backup recovery, activation, service readiness and rollback.
+- [ ] Qualify external-media preservation (PostgreSQL archive includes DB-held data only), installation CNG identity binding, first-run activation, service startup, and MSI upgrade/repair/uninstall.
+
+Source build is not database or deployment qualification. Services stay disabled until all required gates pass.

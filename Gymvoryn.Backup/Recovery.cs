@@ -15,7 +15,8 @@ public sealed record RecoveryPlan(Manifest Archive,RecoveryTarget Target,long Re
         var actual=archive.Request.Source;
         var expected=target.Expected;
         if(!expected.Owner.Valid || actual.Owner!=expected.Owner) throw new UnauthorizedAccessException();
-        if(archive.Version!=1 || actual.Format!=expected.Format) problems.Add("format");
+        if(archive.Version!=1 || actual.Format!=expected.Format ||
+            actual.Format==FullDatabaseContract.Format && !FullDatabaseContract.Covers(actual)) problems.Add("format");
         if(actual.App!=expected.App || actual.Schema!=expected.Schema) problems.Add("migration_required");
         if(actual.PgMajor!=17 || actual.PgMajor!=expected.PgMajor) problems.Add("postgres_version");
         if(!actual.Extensions.Order().SequenceEqual(expected.Extensions.Order())) problems.Add("extensions");
@@ -112,7 +113,8 @@ public sealed class PostgresStage : IIsolatedTarget
     public PostgresStage(RecoveryTarget target,PgEndpoint endpoint,PostgresTools tools,
         Func<Manifest,CancellationToken,Task<bool>> verify)
     {
-        if(!target.Isolated || !target.Empty || !endpoint.Isolated || target.Expected.Format!="pg-custom-data-v1" ||
+        if(!target.Isolated || !target.Empty || !endpoint.Isolated ||
+            target.Expected.Format is not ("pg-custom-data-v1" or FullDatabaseContract.Format) ||
             target.Expected.Owner.Boundary==Boundary.Branch || endpoint.Database!="gym_stage_"+target.Id.ToString("N"))
             throw new UnauthorizedAccessException();
         this.target=target;
@@ -121,6 +123,9 @@ public sealed class PostgresStage : IIsolatedTarget
         this.verify=verify;
     }
     public RecoveryTarget Describe()=>target;
-    public Task Import(Action<Stream,CancellationToken> copy,CancellationToken ct)=>tools.Restore(endpoint,copy,ct);
+    public Task Import(Action<Stream,CancellationToken> copy,CancellationToken ct)=>
+        target.Expected.Format==FullDatabaseContract.Format
+            ? tools.RestoreFull(endpoint,copy,ct)
+            : tools.Restore(endpoint,copy,ct);
     public Task<bool> Verify(Manifest archive,CancellationToken ct)=>verify(archive,ct);
 }
