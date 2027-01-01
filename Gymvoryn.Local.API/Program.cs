@@ -13,6 +13,26 @@ namespace Gymvoryn.Local.API
     {
         public static async Task Main(string[] args)
         {
+            if (args.Any(arg => arg.StartsWith("--provision-local-service-identity", StringComparison.Ordinal)))
+            {
+                if (!args.SequenceEqual(new[] { "--provision-local-service-identity", "--authorize-service-identity",
+                        "--confirm-service-identity" }, StringComparer.Ordinal))
+                    throw new InvalidOperationException("Service identity provisioning requires the exact explicit authorization flags; no passwords are accepted as arguments.");
+                if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Service identity provisioning requires Windows.");
+                var provisioned = LocalServiceIdentityProvisioner.Provision();
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    status = "provisioned_disabled",
+                    account = provisioned.AccountName,
+                    apiService = provisioned.LocalApiAccount,
+                    deviceWorker = provisioned.DeviceWorkerAccount,
+                    servicesRemainStoppedAndDisabled = provisioned.BothStoppedAndDisabled,
+                    leastPrivilegeValidated = provisioned.LeastPrivilegeValidated,
+                    dpapiProfileInitialized = provisioned.ProfileProtectionReady,
+                    protectedKeyRingPath = provisioned.ProtectedKeyRingPath
+                }));
+                return;
+            }
             if (args.Contains("--migrate-local", StringComparer.Ordinal))
             {
                 if (!args.Contains("--authorize-local-migration", StringComparer.Ordinal) ||
@@ -30,6 +50,7 @@ namespace Gymvoryn.Local.API
             if (WindowsServiceHelpers.IsWindowsService())
             {
                 if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+                LocalServiceIdentityProvisioner.ValidateCurrentSharedServiceIdentity();
                 var protectedPath = builder.Configuration["Deployment:ProtectedConfigurationPath"];
                 var keyRingPath = builder.Configuration["Deployment:DataProtectionKeyRingPath"];
                 if (string.IsNullOrWhiteSpace(protectedPath) || !Path.IsPathFullyQualified(protectedPath) ||

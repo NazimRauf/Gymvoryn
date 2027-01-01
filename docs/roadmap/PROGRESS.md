@@ -379,3 +379,11 @@ Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment
 - No safe MSI integration can provision the requested dedicated account until the owner approves the account model and secret/key enrollment channel. The existing MSI remains disabled under LocalService; bootstrap real operator fails closed. No machine changes.
 
 Prompt 78 source checkpoint: `02a58c33c03710278535955d50f7be4c68244bf5` (`Make staged update recovery test deterministic`). Test source awaits persisted completion and feed-failure observation before assertions. Test execution remains unverified in the sandbox; the owner-run command is above.
+
+## Prompt 80 — service identity source increment
+
+Implemented source provisions/validates the shared local `GymvorynService` account for the two installed services, uses generated secret material only in protected memory and SCM/Windows APIs, stores a temporary retry credential in LSA private data, initializes a DPAPI-protected profile key ring, checks reparse paths/privileged groups/logon rights, and reverts changed SCM entries on failure. Local API and Device Worker reject a mismatched process/service identity. The explicit PowerShell entry requires confirmation and does not pass a password.
+
+Full Release solution build: succeeded, 0 warnings/errors. PowerShell AST parse: passed for Bootstrap.ps1, Bootstrap.Core.ps1, Test-Bootstrap.ps1 and Validate-InstallerSource.ps1. `git diff --check`: passed with line-ending normalization notices only. Focused xUnit testhost stalled after matching the test assembly and before discovery; interrupted at the bounded wait, no test cases executed/reported. Do not count these tests as passed until external Developer PowerShell verifies current source.
+
+External account/service validation is source-present but Windows LSA/SCM behavior was not executed. No actual service/account provisioning or CNG activation occurred. Protected DB/TLS setup, pre-migration backup, migrations, startup/readiness, rollback and data-preservation are still incomplete or unqualified. Services remain disabled.

@@ -195,3 +195,12 @@ Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment
 - **Owner decisions needed:** local named account versus domain gMSA; safe secret/protected-config provisioning and ACL custody; authorization to enroll the installation identity; backup/recovery policy for migration and failed install. No live operation was performed.
 
 Prompt 78 source checkpoint: `02a58c33c03710278535955d50f7be4c68244bf5` (`Make staged update recovery test deterministic`). Test source awaits persisted completion and feed-failure observation before assertions. Test execution remains unverified in the sandbox; the owner-run command is above.
+
+### Prompt 80 — service identity slice
+
+- [x] Add explicit, opt-in dedicated local service-account provisioning for the two existing stopped/disabled SCM entries. Passwords are generated in-process and are never command-line/config/log values. A short-lived LSA-protected retry value permits interrupted provisioning recovery; services roll back toward their initial LocalService configuration where possible.
+- [x] Initialize a service-user profile and DPAPI-protected Data Protection key ring; reject reparse traversal; validate group membership and required service-only logon rights. Add shared identity checks to Local API and Device Worker startup.
+- [x] Add pure identity and logon-right policy tests. Current source compiles; xUnit did not reach discovery in this sandbox.
+- [ ] Windows account/LSA/SCM/profile ACL behavior and externally provisioned-account path require isolated Windows execution. No privileged operation was performed.
+- [ ] Authorized installation-key enrollment still uses the existing non-exportable LocalActivation CNG flow under the final service identity; that setup path has not been exercised or qualified. Never export or copy a key.
+- [ ] Protected DB/TLS provisioning, verified pre-migration backup, separate authorized migration, health/readiness and full install rollback remain outstanding. Keep services disabled until those checks are satisfied.

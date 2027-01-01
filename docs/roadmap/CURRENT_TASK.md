@@ -273,3 +273,26 @@ Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 Installer source review found no safe concrete service-account/credential adapter to add without an owner-selected account model and provisioning channel. MSI still creates disabled LocalService services and the bootstrap's real operator refuses Apply. Required owner inputs are: approve local named account versus domain gMSA; authorize final-identity installation-key enrollment; define secret-safe protected config/TLS provisioning and ACL custody; and approve a pre-migration backup/recovery policy. MSI command lines and logs must not carry secrets. Until these are supplied and qualified, don't enable services or migrations.
 
 Prompt 78 source checkpoint: `02a58c33c03710278535955d50f7be4c68244bf5` (`Make staged update recovery test deterministic`). Test source awaits persisted completion and feed-failure observation before assertions. Test execution remains unverified in the sandbox; the owner-run command is above.
+
+## Prompt 80 — dedicated local service identity source slice
+
+Current continuation from baseline `18ff292` adds `LocalServiceIdentityProvisioner` and explicit bootstrap integration. Source can provision the fixed local account `GymvorynService` from an elevated, explicitly confirmed command, generate its password internally, pass it only through protected memory to Windows account/SCM APIs, and keep a short-lived retry credential in LSA private data. It never accepts a password in arguments, writes credentials to logs/repository, or exports/copies an installation key. It refuses non-stopped/non-disabled service registrations and only changes the two expected service entries. On failure it attempts to return changed services to the original LocalService configuration, retaining the protected retry state rather than resetting the account password.
+
+Provisioning creates/loads the service profile, initializes a DPAPI-protected Data Protection key ring, rejects profile reparse traversal, checks privileged local group membership, and adds then verifies service-logon plus interactive/remote-interactive deny rights. An externally provisioned account can be validated without password handling; validation requires both services already assigned to that local account and stopped/disabled. Windows service startup in Local API and Device Worker validates shared identity. Output reports non-secret readiness and the protected key-ring path.
+
+Verification on this source: full solution Release build passed with 0 warnings and 0 errors. Bootstrap PowerShell scripts parsed successfully with the PowerShell AST parser; `git diff --check` passed (Git reported only existing/configured LF-to-CRLF notices). Focused xUnit matched one test assembly but VSTest stalled before test discovery; the invocation was interrupted after a bounded wait. **No xUnit cases are counted for this source.** Added tests compile but are not execution-verified.
+
+No Windows user, service, LSA secret, CNG key, certificate, ACL, database or machine setting was changed. The authorized CNG enrollment remains the existing `LocalActivation` path, which creates a non-exportable current-user CNG key when activation executes under the final service identity. A deployment/activation workflow that reaches that path under the final identity and live key access have not been qualified. Protected database/TLS credential provisioning, a verified pre-migration backup, authorized migration execution, service start/readiness and complete rollback/customer-data preservation remain separate source/deployment gates. Services remain disabled.
+
+Normal Developer PowerShell verification command for the current committed source:
+
+```powershell
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --filter 'FullyQualifiedName~LocalServiceIdentityProvisionerTests' --logger 'console;verbosity=normal'
+$focusedExit = $LASTEXITCODE
+"Focused xUnit exit: $focusedExit"
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --logger 'console;verbosity=normal'
+$fullExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
+"Full backend xUnit exit: $fullExit"
+```
