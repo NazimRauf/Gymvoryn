@@ -119,3 +119,11 @@ Keep all Phase 12 reporting, PostgreSQL/RLS, backup/restore, accounting, worker 
 - [ ] Account-authenticated appearance preference synchronization has no safe protocol. Existing offline sync carries tenant/installation scope, not the authenticated account. Do not reuse it or enable offline staff authentication.
 - [ ] Runtime benchmarks for startup, dashboard, search, payments, attendance, reports and memory remain unavailable. No benchmark result is inferred from build/test times.
 - [x] Consolidated owner qualification procedure prepared at `docs/operations/PHASE13_QUALIFICATION.md`; it describes execution prerequisites and does not close any gate.
+
+## Prompt 73 status (`c116786`)
+
+- [x] Added a synthetic `AttendanceTimeAnalyticsBuilder` microbenchmark (24k facts, warmup, nine samples, median elapsed/allocation output, correctness checks outside the timed region). It compiled, but xUnit did not return a result; benchmark timing remains unavailable.
+- [ ] Operational installer bootstrap remains missing in source: protected DB configuration, TLS provisioning, service profile and CNG key access, explicit migration command/configuration, first-start checks and recovery. MSI compile/install/repair/upgrade/uninstall remain unqualified.
+- [ ] Updater lifecycle remains missing in source after staging: authenticated discovery, signer/trust source, verified installer handoff, backup gate, service coordination, health and rollback.
+- [ ] No safe authenticated account-preference sync contract exists between cloud account and installation-local identity; browser account cache is not a cross-system sync channel.
+- [ ] Startup, dashboard, search, payment, attendance, report API, and memory benchmarks are not available. Synthetic builder timing is a narrow harness only and has no measured result.

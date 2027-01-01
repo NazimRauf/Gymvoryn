@@ -246,3 +246,11 @@ See `docs/roadmap/PHASE_13_REQUIREMENTS.md` and `docs/PHASE_13_IMPLEMENTATION_RE
 - Account-aware offline appearance preference sync is not implemented. Current local synchronization identity is tenant/installation and has no authenticated account binding; repurposing it is unsafe.
 - No runtime performance benchmarks exist for startup, dashboard, search, payment, attendance, report APIs or memory. Approved synthetic database and browser runtime are needed for representative measurement.
 - See `docs/operations/PHASE13_QUALIFICATION.md` for one owner-run qualification sequence. It does not remove any database, RLS, backup/recovery, installer, update, hardware, accounting, offline authentication, or security blocker.
+
+## Prompt 73 source status
+
+- A pure in-memory attendance report microbenchmark is implemented but not xUnit-executed; its measured values are therefore unavailable. It does not represent API, dashboard, startup, database or memory behavior.
+- Installer bootstrap source remains incomplete: no protected runtime DB/TLS configuration path, service identity/profile + installation CNG key compatibility, separated authorized migrator initialization, or service-start health/rollback lifecycle.
+- Updater source remains staging-only: authenticated discovery, installer handoff, pre-upgrade recovery check, service control, post-upgrade health checks, and rollback are not implemented.
+- Offline account appearance sync remains unimplemented because no current protocol binds account identity to local installation state without crossing the offline staff-auth boundary.
+- All established test, PostgreSQL/RLS, production signing, backup/recovery, hardware, accounting, offline and security qualification blockers remain open.

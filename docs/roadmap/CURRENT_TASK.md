@@ -1,6 +1,6 @@
 # Current task - Phase 13 appearance, UX, installer and update workstreams
 
-**Resume checkpoint:** `f2f45907f02136cf59c4a6a202394c00d2b00ffa` (`f2f4590`), branch main. Phase 13 remains active. Prompt 70 appearance page, search debounce, and signed update staging source are committed here; see the Prompt 70 section below for verification and gates. Preserve unrelated and private files as stated below.
+**Resume checkpoint:** `c11678605b5af151cce1c63ab817208577d42a4e` (`c116786`), branch main. Phase 13 remains active. Prompt 70 appearance page, search debounce, and signed update staging source are committed here; see the Prompt 70 section below for verification and gates. Preserve unrelated and private files as stated below.
 
 ## Implemented in this source batch
 
@@ -149,3 +149,11 @@ The previous 371/327/1/43 owner run must not be applied to this source. Preserve
 - Consolidated qualification steps in `docs/operations/PHASE13_QUALIFICATION.md` for backend/PostgreSQL/RLS, frontend and browser workflows, backup restore, installer VM testing, updates, performance and physical devices. External resources and required approval are explicit.
 - Actual remaining source gaps: installer database/TLS/migration/service-profile initialization; authenticated update discovery, MSI handoff, service coordination, backup/health/rollback; account-authenticated offline appearance preference sync; runtime performance harness/results. The existing installation sync identifies tenant/installation rather than account, so it cannot safely carry account preferences. Missing product behavior is not marked as an external test pass.
 - WiX owner approval remains required before package restore/build: review and accept v7 EULA `wix7`; determine fee coverage/exemption; provide approved product RTF and loopback origin. WiX v7 fee applies to revenue-generating binary use at annual gross revenue of at least US$10,000; verify the current official terms linked in installer/README.md.
+
+
+## Prompt 73 implementation checkpoint (`c116786`)
+
+- Added a deterministic, non-threshold xUnit microbenchmark for `AttendanceTimeAnalyticsBuilder`: 24,000 synthetic facts, three warmups, nine measured samples, median elapsed time and current-thread allocation output. Correctness assertions run outside each timed region. It covers only the pure in-memory builder, not app startup, APIs, PostgreSQL or browser performance.
+- Full Release solution build on this source passed: 0 warnings/errors. Test-project Release build passed: 0 warnings/errors. The focused xUnit benchmark invocation matched the test assembly but stalled before returning a result; no xUnit result or benchmark measurement is available. Run in normal Developer PowerShell: `dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~AttendanceAnalyticsMicrobenchmarkTests --logger 'console;verbosity=detailed'`.
+- Installer and updater work is not complete source behavior. Current WiX package has no protected DB/TLS/service-account bootstrap or authorized migration setup. The update stager has no authenticated discovery, installer execution, pre-upgrade backup check, service coordination, health gate or rollback. Account-aware offline appearance sync also lacks a valid authenticated protocol. Do not relabel these missing features as test-only blockers.
+- The owner qualification guide covers available system-level verification. Preserve all prior database/RLS, backup, hardware, accounting, offline authentication, update-signing, and security gates.

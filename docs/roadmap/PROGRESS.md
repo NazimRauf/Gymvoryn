@@ -319,3 +319,9 @@ Source checkpoint: `ab81a1664446e351e5778ce6c5ce2462d89cd8c2` (`Add Phase 13 app
 - Corrected MSI version validation to the Windows Installer 8/8/16-bit limits. PowerShell AST parsing and direct boundary checks passed: `1.2.3` and `255.255.65535` accepted; major/minor/build overflow, malformed input and large integer overflow rejected. No WiX invocation occurred.
 - Added one consolidated owner-run qualification procedure at `docs/operations/PHASE13_QUALIFICATION.md` covering DB/RLS, backend xUnit, frontends/browser, backup recovery, MSI, signed updates, performance and hardware.
 - Source integrations still absent for protected installer configuration/migrations, authenticated update lifecycle and account-aware offline appearance sync. Runtime performance remains unmeasured. All inherited blockers stay open.
+
+## Prompt 73 checkpoint — `c116786`
+
+- Added a deterministic synthetic in-memory attendance report benchmark, compiled into the test assembly. It reports median aggregation time and per-call allocations through xUnit detailed output. No result was measured because focused VSTest stalled before completion.
+- Release solution build and test-project build passed with 0 warnings/errors. Do not count these builds as xUnit execution.
+- Source review confirms missing installer bootstrap/update lifecycle/account-aware offline preference sync. Existing signing, owner and account boundaries remain unchanged; no service, database, TLS trust or installer was altered.
