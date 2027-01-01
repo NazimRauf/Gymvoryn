@@ -170,3 +170,5 @@ Operational limitations remain: MSI service account still LocalService and servi
 Current Release build: passed, 0 warnings/0 errors. Current focused and full backend test attempts each matched the test DLL and stalled before discovery/results, then were interrupted (0 cases executed/reported in either run). Therefore the owner's 394/343/8/43 run at `9b78051` remains the last actual xUnit result and does not verify these changes. The PowerShell files received parser-only validation. No machine or database operation was performed.
 
 The eight baseline failures have source/fixture corrections, including an additional future-backup rejection regression and attendance zero-grid coverage. They remain unconfirmed until the owner runs the exact committed source in normal Developer PowerShell.
+
+Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment bootstrap and fix regressions`). This commit contains the current-source Prompt 77 test-fixture corrections, protected config/migration source, and validation record. It does not establish xUnit results or live deployment qualification.

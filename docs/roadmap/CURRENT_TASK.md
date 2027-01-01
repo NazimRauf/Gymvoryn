@@ -248,3 +248,5 @@ Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 ```
 
 Expected confirmation is a newly reported test run for the exact committed source; do not infer the eight are fixed from compilation. Bootstrap Apply remains disabled: MSI still installs disabled LocalService services, and there is no supported protected-config provisioning workflow or dedicated service identity/key reenrollment. The Local API migration command is source-present but not a replacement for operator-owned service, credential, TLS, backup, and database qualification.
+
+Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment bootstrap and fix regressions`). This commit contains the current-source Prompt 77 test-fixture corrections, protected config/migration source, and validation record. It does not establish xUnit results or live deployment qualification.
