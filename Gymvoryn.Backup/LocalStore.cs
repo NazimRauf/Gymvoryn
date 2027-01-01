@@ -10,6 +10,7 @@ public sealed class LocalStore : IBackupStorage,IBackupCatalog
     private readonly string prefix;
     private readonly long reserve;
     public Destination Kind {get;}
+    public Owner OwnerScope => owner;
     public LocalStore(string approvedDirectory,Owner owner,Destination kind=Destination.Local,long reserveBytes=64*1024*1024)
     {
         if(!owner.Valid || reserveBytes<0 || kind is not (Destination.Local or Destination.Removable) ||

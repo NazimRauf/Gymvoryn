@@ -46,6 +46,7 @@ namespace Gymvoryn.Local.API
                 using var runtimeInput = ReadHiddenSecret("Runtime database connection string (gym_local): ");
                 using var migrationInput = ReadHiddenSecret("Migration database connection string (gym_local_setup): ");
                 using var backupInput = ReadHiddenSecret("Installation backup database connection string (gym_backup_reader, local PostgreSQL, SSL Mode=VerifyFull): ");
+                using var recoveryStageInput = ReadHiddenSecret("Optional isolated recovery-stage connection string (gym_recovery_stage, separate gym_stage_<32 hex> database, loopback TLS VerifyFull; press Enter to leave disabled): ", allowEmpty: true);
                 using var activationCodeInput = ReadHiddenSecret("Authorized one-time Local API activation operator code (64 hex characters): ");
                 Console.Write("Authorized Gymvoryn cloud HTTPS origin (for example https://api.example.test/): ");
                 var activationCloudOrigin = Console.ReadLine()?.Trim() ?? string.Empty;
@@ -64,6 +65,7 @@ namespace Gymvoryn.Local.API
                 var runtime = RevealSecretForImmediateProtection(runtimeInput);
                 var migration = RevealSecretForImmediateProtection(migrationInput);
                 var backup = RevealSecretForImmediateProtection(backupInput);
+                var recoveryStage = RevealSecretForImmediateProtection(recoveryStageInput);
                 var activationCode = RevealSecretForImmediateProtection(activationCodeInput);
                 try
                 {
@@ -75,7 +77,7 @@ namespace Gymvoryn.Local.API
                                 ["pg_dump"] = pgDumpSha256,
                                 ["pg_restore"] = pgRestoreSha256,
                                 ["psql"] = psqlSha256
-                            }));
+                            }, string.IsNullOrWhiteSpace(recoveryStage) ? null : recoveryStage));
                     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
                     {
                         status = "protected_configuration_verified",
@@ -101,6 +103,15 @@ namespace Gymvoryn.Local.API
                     throw new InvalidOperationException("Local migration requires --migrate-local, --authorize-local-migration and --confirm-local-migration; no API host will start.");
                 if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Authorized local migration requires the protected Windows service profile.");
                 await RunAuthorizedLocalMigration();
+                return;
+            }
+            if (args.Any(arg => arg.StartsWith("--activate-local", StringComparison.Ordinal)))
+            {
+                if (!args.SequenceEqual(new[] { "--activate-local", "--authorize-local-activation",
+                        "--confirm-local-activation" }, StringComparer.Ordinal))
+                    throw new InvalidOperationException("First-run activation requires --activate-local, --authorize-local-activation and --confirm-local-activation; no activation data is accepted as arguments.");
+                if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("First-run activation requires the protected Windows service profile.");
+                await RunAuthorizedLocalActivation();
                 return;
             }
             var builder = WebApplication.CreateBuilder(args);
@@ -150,6 +161,9 @@ namespace Gymvoryn.Local.API
                 builder.Configuration["ConnectionStrings:LocalSetup"] = deployment.LocalSetup;
                 builder.Configuration["Activation:OperatorCode"] = deployment.ActivationOperatorCode;
                 builder.Configuration["Activation:CloudOrigin"] = deployment.ActivationCloudOrigin;
+                // The installed local service must refresh installation licenses and sync after
+                // activation. Before local_binding exists the worker performs no cloud request.
+                builder.Configuration["Sync:Enabled"] = "true";
                 builder.Services.AddDataProtection().SetApplicationName("Gymvoryn.Local")
                     .PersistKeysToFileSystem(new DirectoryInfo(keyRingPath)).ProtectKeysWithDpapi();
             }
@@ -282,7 +296,144 @@ namespace Gymvoryn.Local.API
                 : "Existing installation database migrations completed after encrypted backup publication and verification. Service readiness remains a separate required step.");
         }
 
-        private static SecureString ReadHiddenSecret(string prompt)
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        private static async Task RunAuthorizedLocalActivation()
+        {
+            if (!OperatingSystem.IsWindows() || Console.IsInputRedirected || Console.IsOutputRedirected)
+                throw new InvalidOperationException("Authorized first-run activation requires an interactive Windows operator console.");
+
+            // This command runs as the authorized local operator, not as the service account
+            // (which is intentionally denied interactive logon). Key creation and database
+            // binding remain inside the already-running Local API under its final service identity.
+            var serviceConfiguration = new ConfigurationBuilder()
+                .SetBasePath(AppContext.BaseDirectory)
+                .AddJsonFile("appsettings.json", optional: true)
+                .AddEnvironmentVariables()
+                .Build();
+            ValidatePinnedLicenseKeys(serviceConfiguration.GetSection("Licensing:PublicKeys").GetChildren()
+                .Select(value => value.Value).Where(value => value is not null).Cast<string>());
+
+            var port = ProtectedLocalDeploymentConfigurationProvider.ValidateInstalledEndpointProfile(
+                hasConfiguredEndpoints: false, urls: null, port: serviceConfiguration["Deployment:HttpsPort"]);
+
+            using var handler = new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                UseProxy = false,
+                CheckCertificateRevocationList = true
+            };
+            using var client = new HttpClient(handler)
+            {
+                BaseAddress = new Uri($"https://127.0.0.1:{port}/", UriKind.Absolute),
+                Timeout = TimeSpan.FromSeconds(20)
+            };
+            using var cancellation = new CancellationTokenSource();
+            ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
+            {
+                eventArgs.Cancel = true;
+                cancellation.Cancel();
+            };
+            Console.CancelKeyPress += cancelHandler;
+            try
+            {
+                using (var ready = await client.GetAsync("health/ready", cancellation.Token).ConfigureAwait(false))
+                {
+                    if (!ready.IsSuccessStatusCode)
+                        throw new InvalidOperationException("Local database schema is not ready; activation was not attempted.");
+                }
+
+                using var operatorInput = ReadHiddenSecret("One-time Local API activation operator code: ");
+                using var invitationInput = ReadHiddenSecret("One-time installation invitation: ");
+                var operatorCode = RevealSecretForImmediateProtection(operatorInput);
+                var invitation = RevealSecretForImmediateProtection(invitationInput);
+                if (operatorCode.Length != 64 || !operatorCode.All(Uri.IsHexDigit) || invitation.Length != 130)
+                    throw new InvalidOperationException("Activation input format is invalid; no request was sent.");
+
+                var preview = await PostActivation(client, operatorCode, invitation, confirmBranch: null,
+                    cancellation.Token).ConfigureAwait(false);
+                var branchId = preview.GetProperty("branchId").GetGuid();
+                var branchName = preview.GetProperty("branch").GetString() ?? "(unnamed branch)";
+                branchName = new string(branchName.Where(character => !char.IsControl(character)).Take(100).ToArray());
+                if (branchId == Guid.Empty) throw new InvalidOperationException("Cloud activation returned an invalid branch identity.");
+                Console.WriteLine($"Cloud-verified gym branch: {branchName} ({branchId:D}).");
+                Console.Write("To bind this installation, enter the exact branch GUID shown above: ");
+                var confirmation = Console.ReadLine();
+                if (!Guid.TryParse(confirmation, out var confirmedBranch) || confirmedBranch != branchId)
+                    throw new OperationCanceledException("Branch confirmation did not match; installation binding was not requested.");
+
+                var bound = await PostActivation(client, operatorCode, invitation, branchId,
+                    cancellation.Token).ConfigureAwait(false);
+                if (!bound.TryGetProperty("bound", out var isBound) || isBound.ValueKind != System.Text.Json.JsonValueKind.True ||
+                    bound.GetProperty("branchId").GetGuid() != branchId)
+                    throw new InvalidOperationException("Cloud activation did not confirm the expected installation binding.");
+
+                // The Local API creates the non-exportable CNG key and binds it to the
+                // verified cloud snapshot while running under the shared service identity.
+                // A valid license refresh proves that the worker can subsequently use it.
+
+                // License issuance is asynchronous through the already configured SyncWorker and
+                // pinned Licensing:PublicKeys. Do not mark install complete without a valid lease.
+                var deadline = DateTimeOffset.UtcNow.AddSeconds(120);
+                while (DateTimeOffset.UtcNow < deadline)
+                {
+                    using var status = await client.GetAsync("health/license", cancellation.Token).ConfigureAwait(false);
+                    if (status.IsSuccessStatusCode)
+                    {
+                        var json = await status.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(cancellation.Token)
+                            .ConfigureAwait(false);
+                        if (json.TryGetProperty("state", out var state) && state.GetString() is
+                            "Verified" or "Grace" or "Refresh pending")
+                        {
+                            Console.WriteLine("Installation binding and license initialization verified.");
+                            return;
+                        }
+                    }
+                    await Task.Delay(TimeSpan.FromSeconds(2), cancellation.Token).ConfigureAwait(false);
+                }
+                throw new InvalidOperationException("Installation was bound, but no valid license lease was initialized. Keep the service restricted and check the authorized cloud endpoint, sync state, and pinned licensing public keys before retrying.");
+            }
+            finally { Console.CancelKeyPress -= cancelHandler; }
+        }
+
+        private static async Task<System.Text.Json.JsonElement> PostActivation(HttpClient client,
+            string operatorCode, string invitation, Guid? confirmBranch, CancellationToken cancellationToken)
+        {
+            using var response = await client.PostAsJsonAsync("api/v1/setup/activation",
+                new { OperatorCode = operatorCode, Invitation = invitation, ConfirmBranch = confirmBranch },
+                cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException("Local activation was rejected; no response contents or credentials were logged.");
+            return await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        private static void ValidatePinnedLicenseKeys(IEnumerable<string> values)
+        {
+            var keys = values.ToArray();
+            if (keys.Length == 0) throw new InvalidOperationException("Installation activation requires operator-provisioned Licensing:PublicKeys before consuming the one-time invitation.");
+            if (keys.Length > 16) throw new InvalidOperationException("At most sixteen license-signing public keys may be configured.");
+            foreach (var value in keys)
+            {
+                byte[] bytes;
+                try { bytes = Convert.FromBase64String(value); }
+                catch (FormatException error) { throw new InvalidOperationException("A configured license public key is invalid.", error); }
+                using var key = System.Security.Cryptography.ECDsa.Create();
+                try
+                {
+                    key.ImportSubjectPublicKeyInfo(bytes, out var read);
+                    if (read != bytes.Length || key.KeySize != 256)
+                        throw new InvalidOperationException("A configured license public key is not a complete P-256 SPKI value.");
+                }
+                catch (System.Security.Cryptography.CryptographicException error)
+                {
+                    throw new InvalidOperationException("A configured license public key is invalid.", error);
+                }
+                finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes); }
+            }
+        }
+
+        private static SecureString ReadHiddenSecret(string prompt, bool allowEmpty = false)
         {
             var secret = new SecureString();
             Console.Write(prompt);
@@ -303,7 +454,7 @@ namespace Gymvoryn.Local.API
                     if (++count > 4096) throw new InvalidOperationException("Database connection entry exceeded the supported size.");
                     secret.AppendChar(key.KeyChar);
                 }
-                if (secret.Length == 0) throw new InvalidOperationException("Database connection entry is required.");
+                if (secret.Length == 0 && !allowEmpty) throw new InvalidOperationException("Database connection entry is required.");
                 secret.MakeReadOnly();
                 return secret;
             }

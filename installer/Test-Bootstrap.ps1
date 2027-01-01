@@ -76,7 +76,29 @@ try {
         Invoke-GymvorynBootstrap -PayloadPath $payload -TargetPath $failedTarget -Apply:$true -Confirmed:$true -Operator $unhealthy | Out-Null
         throw 'Unhealthy apply unexpectedly succeeded.'
     } catch { if ($_.Exception.Message -notmatch 'health check failed') { throw } }
-    if ((Test-Path -LiteralPath $failedTarget) -or $unhealthy.StopCalls -ne 1) { throw 'Failed apply did not invoke rollback and remove staged target.' }
+    if (-not (Test-Path -LiteralPath (Join-Path $failedTarget 'Gymvoryn.Local.API.exe')) -or $unhealthy.StopCalls -ne 1) {
+        throw 'Failed apply did not stop services while preserving the published installation for repair.'
+    }
+    $failedJournal = Read-GymvorynBootstrapJournal -TargetPath $failedTarget
+    if ($failedJournal.State -ne 'RecoveryRequired') { throw 'Failed apply did not persist an explicit recovery-required state.' }
+    $recoveryOperator = [FakeBootstrapOperator]::new()
+    try {
+        Invoke-GymvorynBootstrap -PayloadPath $payload -TargetPath $failedTarget -Apply:$true -Confirmed:$true -Operator $recoveryOperator | Out-Null
+        throw 'A recovery-required installation unexpectedly entered another install operation.'
+    } catch { if ($_.Exception.Message -notmatch 'explicit repair') { throw } }
+    if (-not (Test-Path -LiteralPath (Join-Path $failedTarget 'Gymvoryn.Local.API.exe'))) { throw 'Recovery discarded published files.' }
+
+    $interruptedTarget = Join-Path $root 'interrupted-install'
+    $interruptedStage = Join-Path $root ('.gymvoryn-stage-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $interruptedStage | Out-Null
+    Set-Content -LiteralPath (Join-Path $interruptedStage 'partial-customer-state.bin') -Value 'preserve' -Encoding ascii
+    Write-GymvorynBootstrapJournal -TargetPath $interruptedTarget -State 'Staging' -StagePath $interruptedStage
+    $recovered = Invoke-GymvorynBootstrap -PayloadPath $payload -TargetPath $interruptedTarget -Apply:$true -Confirmed:$true -Operator ([FakeBootstrapOperator]::new())
+    $quarantine = $interruptedStage -replace '\.gymvoryn-stage-', '.gymvoryn-interrupted-'
+    if ($recovered.Status -ne 'Ready' -or
+        -not (Test-Path -LiteralPath (Join-Path $quarantine 'partial-customer-state.bin'))) {
+        throw 'Interrupted staging recovery did not quarantine and preserve the prior stage before retry.'
+    }
 
     try {
         Invoke-GymvorynBootstrap -PayloadPath $payload -TargetPath $target -Apply:$true -Confirmed:$true -Operator $fake | Out-Null

@@ -41,3 +41,6 @@ Retain the test runner's discovered, passed, failed and skipped counts. `LocalBa
 ## Current evidence boundary
 
 The implementation has compiled as source. No `pg_dump`/`pg_restore` run, PostgreSQL migration, forced-RLS integration run, actual encrypted database backup, actual restore, service start, activation, MSI install or customer-data recovery was performed in this source batch. A checksum/authenticated envelope verification is not proof that PostgreSQL can restore the archive. Data files outside PostgreSQL and non-exportable Windows/CNG keys are not contained in the database archive.
+## Prompt 84 source delta
+
+Protected deployment configuration now has an optional recovery-stage connection and the provisioning flow verifies it as `gym_recovery_stage`. Source provides `LocalInstallationRestoreCoordinator` over the existing encrypted store and `PostgresStage`; it validates a pre-provisioned empty `gym_stage_<32hex>` database and keeps restore staging separate from any cutover. This source was compiled but not executed against PostgreSQL. The current migration command does not invoke this coordinator, so this does not satisfy the pre-migration restorability gate for existing databases. The documented external qualification steps remain required.

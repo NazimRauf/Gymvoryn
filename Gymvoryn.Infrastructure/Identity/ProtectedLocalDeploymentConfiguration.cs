@@ -11,7 +11,7 @@ namespace Gymvoryn.Infrastructure.Identity;
 public sealed record LocalDeploymentConfiguration(int FormatVersion, string LocalDatabase,
     string LocalSetup, string TlsCertificateSha256, string ActivationOperatorCode, string ActivationCloudOrigin,
     string? BackupDatabase = null, string? BackupDirectory = null, string? PostgresToolsDirectory = null,
-    Dictionary<string, string>? PostgresToolSha256 = null);
+    Dictionary<string, string>? PostgresToolSha256 = null, string? RecoveryStageDatabase = null);
 
 /// <summary>Loads an authenticated-encrypted local deployment payload. Plain connection strings
 /// are never read from appsettings, command arguments, or logs. The protector is provided by the
@@ -198,8 +198,8 @@ public static class ProtectedLocalDeploymentConfigurationProvider
         var backupFields = new[] { value.BackupDatabase, value.BackupDirectory, value.PostgresToolsDirectory };
         if (backupFields.All(string.IsNullOrWhiteSpace))
         {
-            if (value.PostgresToolSha256 is { Count: > 0 })
-                throw new CryptographicException("PostgreSQL tool hashes require the complete backup configuration.");
+            if (value.PostgresToolSha256 is { Count: > 0 } || !string.IsNullOrWhiteSpace(value.RecoveryStageDatabase))
+                throw new CryptographicException("PostgreSQL tool hashes and isolated recovery credentials require the complete backup configuration.");
             return;
         }
         if (backupFields.Any(string.IsNullOrWhiteSpace) || value.BackupDatabase!.Length > 4096 ||
@@ -230,6 +230,18 @@ public static class ProtectedLocalDeploymentConfigurationProvider
             throw new CryptographicException("Backup storage and PostgreSQL tools must use existing local directories.");
         EnsureSafeParents(Path.Combine(backupDirectory, "probe"));
         EnsureSafeParents(Path.Combine(toolsDirectory, "probe"));
+
+        if (!string.IsNullOrWhiteSpace(value.RecoveryStageDatabase))
+        {
+            var recovery = new Npgsql.NpgsqlConnectionStringBuilder(value.RecoveryStageDatabase);
+            if (recovery.Username != "gym_recovery_stage" || string.IsNullOrWhiteSpace(recovery.Password) ||
+                recovery.Host is not ("localhost" or "127.0.0.1" or "::1") || recovery.SslMode != Npgsql.SslMode.VerifyFull ||
+                recovery.NoResetOnClose || recovery.Multiplexing || recovery.IncludeErrorDetail || recovery.LogParameters ||
+                recovery.Port != backup.Port || string.Equals(recovery.Database, backup.Database, StringComparison.Ordinal) ||
+                string.Equals(recovery.Database, setup.Database, StringComparison.Ordinal) ||
+                !Regex.IsMatch(recovery.Database ?? string.Empty, @"\Agym_stage_[a-f0-9]{32}\z", RegexOptions.CultureInvariant))
+                throw new CryptographicException("Recovery credentials must target one separate, pre-provisioned isolated gym_stage database with verified TLS.");
+        }
     }
 
     private static bool HasTraversal(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
@@ -286,6 +298,59 @@ public static class ProtectedLocalDeploymentConfigurationProvider
                     new AggregateException(createError, cleanupError));
             }
             throw new InvalidOperationException("Could not create a protected temporary backup credential file.", createError);
+        }
+    }
+
+    /// <summary>Creates a one-operation passfile for a pre-provisioned isolated recovery-stage
+    /// database. It cannot target the application database or a variable database name.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static TemporaryPostgresPassFile CreateTemporaryRecoveryStagePassFile(
+        LocalDeploymentConfiguration value, string serviceProfileDirectory)
+    {
+        Validate(value);
+        if (value.RecoveryStageDatabase is null)
+            throw new InvalidOperationException("Protected isolated recovery-stage credentials are unavailable.");
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Recovery credentials are supported only in the Windows service profile.");
+        if (string.IsNullOrWhiteSpace(serviceProfileDirectory) || !Path.IsPathFullyQualified(serviceProfileDirectory) ||
+            !Directory.Exists(serviceProfileDirectory))
+            throw new InvalidOperationException("The existing service profile directory is unavailable.");
+        EnsureSafeParents(Path.Combine(serviceProfileDirectory, "recovery-passfile-probe"));
+        var serviceSid = WindowsIdentity.GetCurrent().User ?? throw new UnauthorizedAccessException("Service profile identity is unavailable.");
+        if (!HasRestrictedCredentialAcl(new DirectoryInfo(serviceProfileDirectory).GetAccessControl(), serviceSid))
+            throw new UnauthorizedAccessException("The service profile directory ACL is not restricted to the service identity, LocalSystem and local administrators.");
+        CleanupStalePassFiles(serviceProfileDirectory, serviceSid);
+
+        var settings = new Npgsql.NpgsqlConnectionStringBuilder(value.RecoveryStageDatabase);
+        var password = settings.Password ?? string.Empty;
+        if (password.Any(ch => ch is '\r' or '\n' or '\0'))
+            throw new CryptographicException("Recovery-stage password contains unsupported credential-file characters.");
+        var escaped = password.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace(":", "\\:", StringComparison.Ordinal);
+        var path = Path.Combine(serviceProfileDirectory, $".gymvoryn-pgpass-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                       4096, FileOptions.WriteThrough))
+            {
+                var line = $"127.0.0.1:{settings.Port}:{settings.Database}:gym_recovery_stage:{escaped}\n";
+                var bytes = System.Text.Encoding.UTF8.GetBytes(line);
+                try { file.Write(bytes); file.Flush(flushToDisk: true); }
+                finally { CryptographicOperations.ZeroMemory(bytes); }
+            }
+            var info = new FileInfo(path);
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0 || !HasRestrictedCredentialAcl(info.GetAccessControl(), serviceSid))
+                throw new UnauthorizedAccessException("Recovery passfile did not inherit the restricted service-profile ACL.");
+            return new TemporaryPostgresPassFile(path, new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
+        }
+        catch (Exception createError)
+        {
+            try { if (File.Exists(path)) File.Delete(path); }
+            catch (Exception cleanupError)
+            {
+                throw new InvalidOperationException("Recovery passfile creation failed and cleanup also failed; operator cleanup is required.",
+                    new AggregateException(createError, cleanupError));
+            }
+            throw new InvalidOperationException("Could not create a protected recovery-stage credential file.", createError);
         }
     }
 

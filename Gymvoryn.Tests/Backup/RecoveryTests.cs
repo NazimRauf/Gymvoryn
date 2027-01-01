@@ -14,11 +14,15 @@ public class RecoveryTests
     {
         public byte[]? Received;
         public RecoveryTarget Describe()=>target;
+        public int ArchiveCopyPasses=>target.Expected.Format==FullDatabaseContract.Format?3:1;
         public Task Import(Action<Stream,CancellationToken> copy,CancellationToken ct)
         {
-            using var output=new MemoryStream();
-            copy(output,ct);
-            Received=output.ToArray();
+            for(var pass=0;pass<ArchiveCopyPasses;pass++)
+            {
+                using var output=new MemoryStream();
+                copy(output,ct);
+                Received=output.ToArray();
+            }
             return Task.CompletedTask;
         }
         public Task<bool> Verify(Manifest archive,CancellationToken ct)=>

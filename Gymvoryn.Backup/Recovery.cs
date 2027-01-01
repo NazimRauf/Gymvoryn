@@ -38,6 +38,8 @@ public interface IRestoreAuthority
 public interface IIsolatedTarget
 {
     RecoveryTarget Describe();
+    /// <summary>Number of verified archive replay passes required by this target's restore format.</summary>
+    int ArchiveCopyPasses => 1;
     Task Import(Action<Stream,CancellationToken> copy,CancellationToken ct);
     Task<bool> Verify(Manifest archive,CancellationToken ct);
 }
@@ -92,11 +94,16 @@ public sealed class RestoreEngine(LocalStore store,IRecoveryKeys keys,IRestoreAu
             if(!RecoveryPlan.Evaluate(archive,target,point.HasValue).CanStage) throw new InvalidDataException();
             await authority.Demand(actor,target.Expected.Owner,id,target.Id,ct);
             int copies=0;
+            int expectedCopies=isolated.ArchiveCopyPasses;
+            if(expectedCopies is <1 or >3 ||
+                (archive.Request.Source.Format==FullDatabaseContract.Format && expectedCopies!=3) ||
+                (archive.Request.Source.Format!=FullDatabaseContract.Format && expectedCopies!=1))
+                throw new InvalidDataException("Isolated target archive replay count does not match the verified format.");
             await isolated.Import((destination,token)=>{
-                if(Interlocked.Increment(ref copies)!=1) throw new InvalidOperationException();
+                if(Interlocked.Increment(ref copies)>expectedCopies) throw new InvalidOperationException();
                 Envelope.CopyVerified(handle,archive,keys,destination,token);
             },ct);
-            if(copies!=1 || !await isolated.Verify(archive,ct)) throw new InvalidDataException();
+            if(copies!=expectedCopies || !await isolated.Verify(archive,ct)) throw new InvalidDataException();
             Record("staging_checks_passed");
             return new(id,timer.Elapsed,true);
         }
@@ -123,9 +130,14 @@ public sealed class PostgresStage : IIsolatedTarget
         this.verify=verify;
     }
     public RecoveryTarget Describe()=>target;
-    public Task Import(Action<Stream,CancellationToken> copy,CancellationToken ct)=>
-        target.Expected.Format==FullDatabaseContract.Format
-            ? tools.RestoreFull(endpoint,copy,ct)
-            : tools.Restore(endpoint,copy,ct);
+    public int ArchiveCopyPasses=>target.Expected.Format==FullDatabaseContract.Format?3:1;
+    public async Task Import(Action<Stream,CancellationToken> copy,CancellationToken ct)
+    {
+        await tools.VerifyEmptyRecoveryStage(endpoint,ct).ConfigureAwait(false);
+        if(target.Expected.Format==FullDatabaseContract.Format)
+            await tools.RestoreFull(endpoint,copy,ct).ConfigureAwait(false);
+        else
+            await tools.Restore(endpoint,copy,ct).ConfigureAwait(false);
+    }
     public Task<bool> Verify(Manifest archive,CancellationToken ct)=>verify(archive,ct);
 }

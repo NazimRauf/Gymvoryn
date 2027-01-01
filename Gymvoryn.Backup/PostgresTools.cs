@@ -90,9 +90,36 @@ public sealed class PostgresTools(string directory,IReadOnlyDictionary<string,st
                 throw new InvalidDataException();
         }
         using var version=new MemoryStream();
-        const string check="SELECT current_setting('server_version_num')::int / 10000 FROM pg_roles WHERE rolname=current_user AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=pg_roles.oid)";
+        const string check="SELECT current_setting('server_version_num')::int / 10000 FROM pg_roles WHERE rolname=current_user AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=pg_roles.oid OR roleid=pg_roles.oid)";
         await Run("psql",endpoint,[..connection,"-X","-A","-t","--set=ON_ERROR_STOP=1","--command="+check],null,version,ct);
         if(Encoding.ASCII.GetString(version.ToArray()).Trim()!="17") throw new InvalidDataException();
+    }
+
+    /// <summary>Confirms an isolated recovery database is genuinely empty before any archive
+    /// content is imported. The caller-provided RecoveryTarget.Empty flag is not trusted.</summary>
+    internal async Task VerifyEmptyRecoveryStage(PgEndpoint endpoint,CancellationToken ct)
+    {
+        if(!endpoint.Isolated || !Regex.IsMatch(endpoint.Database, @"\Agym_stage_[a-f0-9]{32}\z"))
+            throw new InvalidDataException();
+        await Probe(endpoint,"psql",ct);
+        const string sql="""
+            SELECT current_database() || E'\n' ||
+              NOT EXISTS (SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                WHERE c.relkind IN ('r','p','v','m','S','f') AND n.nspname <> 'information_schema'
+                  AND n.nspname !~ '^pg_(catalog|toast(_temp_[0-9]+)?|temp_[0-9]+)$') || E'\n' ||
+              NOT EXISTS (SELECT FROM pg_catalog.pg_namespace WHERE nspname <> 'public' AND nspname <> 'information_schema'
+                  AND nspname !~ '^pg_') || E'\n' ||
+              NOT EXISTS (SELECT FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+                  WHERE n.nspname='public') || E'\n' ||
+              NOT EXISTS (SELECT FROM pg_catalog.pg_largeobject_metadata) || E'\n' ||
+              NOT EXISTS (SELECT FROM pg_catalog.pg_extension WHERE extname <> 'plpgsql')
+            """;
+        using var result=new MemoryStream();
+        await Run("psql",endpoint,[..Connection(endpoint),"-X","-A","-t","--set=ON_ERROR_STOP=1","--command="+sql],null,result,ct);
+        var lines=Encoding.ASCII.GetString(result.ToArray()).Trim().Split('\n');
+        if(lines.Length!=6 || !StringComparer.Ordinal.Equals(lines[0],endpoint.Database) ||
+            lines.Skip(1).Any(value=>!StringComparer.Ordinal.Equals(value.Trim(),"t")))
+            throw new InvalidDataException("Recovery stage is not an empty PostgreSQL 17 database.");
     }
 
     internal async Task Dump(PgEndpoint endpoint,Stream output,CancellationToken ct)
@@ -142,8 +169,45 @@ public sealed class PostgresTools(string directory,IReadOnlyDictionary<string,st
     {
         if(!target.Isolated) throw new InvalidDataException();
         await Probe(target,"pg_restore",ct);
-        await Run("pg_restore",target,[..Connection(target),"--exit-on-error","--single-transaction",
+        await Run("pg_restore",target,[..Connection(target),"--exit-on-error","--single-transaction","--section=pre-data",
             "--no-owner","--no-acl","--no-comments","--no-security-labels"],trusted,null,ct);
+        await InstallTemporaryRestorePolicies(target,ct).ConfigureAwait(false);
+        await Run("pg_restore",target,[..Connection(target),"--exit-on-error","--single-transaction","--section=data",
+            "--no-owner","--no-acl","--no-comments","--no-security-labels"],trusted,null,ct);
+        await Run("pg_restore",target,[..Connection(target),"--exit-on-error","--single-transaction","--section=post-data",
+            "--no-owner","--no-acl","--no-comments","--no-security-labels"],trusted,null,ct);
+    }
+
+    private async Task InstallTemporaryRestorePolicies(PgEndpoint target,CancellationToken ct)
+    {
+        if(!target.Isolated || target.Database.Length!=43) throw new InvalidDataException();
+        var suffix=target.Database["gym_stage_".Length..];
+        if(!Regex.IsMatch(suffix,@"\A[a-f0-9]{32}\z")) throw new InvalidDataException();
+        var policy="gymv_restore_"+suffix;
+        var sql=$"""
+            DO $gymvoryn_restore_access$
+            DECLARE item record; policy_name text := '{policy}';
+            BEGIN
+                IF current_user <> 'gym_recovery_stage' OR current_database() <> '{target.Database}' THEN
+                    RAISE EXCEPTION 'isolated recovery identity required';
+                END IF;
+                FOR item IN
+                    SELECT c.oid,c.relname,c.relrowsecurity,c.relforcerowsecurity
+                      FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                     WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relrowsecurity
+                LOOP
+                    IF NOT item.relforcerowsecurity OR EXISTS (
+                        SELECT FROM pg_catalog.pg_policy p WHERE p.polrelid=item.oid AND p.polname=policy_name
+                    ) THEN
+                        RAISE EXCEPTION 'unsafe or conflicting staging RLS policy';
+                    END IF;
+                    EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO gym_recovery_stage USING (true) WITH CHECK (true)',
+                        policy_name,item.relname);
+                END LOOP;
+            END
+            $gymvoryn_restore_access$;
+            """;
+        await Run("psql",target,[..Connection(target),"-X","--set=ON_ERROR_STOP=1","--command="+sql],null,null,ct);
     }
 }
 

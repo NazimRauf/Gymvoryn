@@ -117,6 +117,7 @@ public sealed class ProtectedLocalDeploymentConfigurationTests
             BackupDatabase = "Host=127.0.0.1;Port=5432;Database=gymvoryn_local;Username=gym_backup_reader;Password=backup-secret;SSL Mode=VerifyFull",
             BackupDirectory = backupDirectory,
             PostgresToolsDirectory = toolsDirectory,
+            RecoveryStageDatabase = "Host=127.0.0.1;Port=5432;Database=gym_stage_0123456789abcdef0123456789abcdef;Username=gym_recovery_stage;Password=recovery-secret;SSL Mode=VerifyFull",
             PostgresToolSha256 = new Dictionary<string, string>
             {
                 ["pg_dump"] = new string('A', 64),
@@ -131,8 +132,10 @@ public sealed class ProtectedLocalDeploymentConfigurationTests
 
         var ciphertext = File.ReadAllText(protectedFile);
         Assert.DoesNotContain("backup-secret", ciphertext, StringComparison.Ordinal);
+        Assert.DoesNotContain("recovery-secret", ciphertext, StringComparison.Ordinal);
         var recovered = ProtectedLocalDeploymentConfigurationProvider.Load(protectedFile, protector);
         Assert.Equal(configured.BackupDatabase, recovered.BackupDatabase);
+        Assert.Equal(configured.RecoveryStageDatabase, recovered.RecoveryStageDatabase);
         Assert.Equal(configured.PostgresToolSha256, recovered.PostgresToolSha256);
         Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
             configured with { BackupDatabase = configured.BackupDatabase.Replace("gym_backup_reader", "gym_local", StringComparison.Ordinal) }, protector));
@@ -142,6 +145,12 @@ public sealed class ProtectedLocalDeploymentConfigurationTests
             configured with { BackupDatabase = configured.BackupDatabase.Replace("127.0.0.1", "backup.example.test", StringComparison.Ordinal) }, protector));
         Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
             configured with { BackupDatabase = configured.BackupDatabase.Replace("gymvoryn_local", "another_database", StringComparison.Ordinal) }, protector));
+        Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
+            configured with { RecoveryStageDatabase = configured.RecoveryStageDatabase.Replace("gym_recovery_stage", "gym_local", StringComparison.Ordinal) }, protector));
+        Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
+            configured with { RecoveryStageDatabase = configured.RecoveryStageDatabase.Replace("127.0.0.1", "stage.example.test", StringComparison.Ordinal) }, protector));
+        Assert.Throws<CryptographicException>(() => ProtectedLocalDeploymentConfigurationProvider.Protect(
+            configured with { RecoveryStageDatabase = configured.RecoveryStageDatabase.Replace("gym_stage_0123456789abcdef0123456789abcdef", "gymvoryn_local", StringComparison.Ordinal) }, protector));
     }
 
     [Fact]

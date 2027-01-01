@@ -209,6 +209,8 @@ public static class LocalServiceIdentityProvisioner
             await VerifyDatabaseRoleAsync(configuration.LocalSetup, "gym_local_setup").ConfigureAwait(false);
             if (configuration.BackupDatabase is not null)
                 await VerifyDatabaseRoleAsync(configuration.BackupDatabase, "gym_backup_reader").ConfigureAwait(false);
+            if (configuration.RecoveryStageDatabase is not null)
+                await VerifyDatabaseRoleAsync(configuration.RecoveryStageDatabase, "gym_recovery_stage").ConfigureAwait(false);
             path = Path.Combine(root, "deployment.gvc");
             ProtectedLocalDeploymentConfigurationProvider.ProvisionTrustedAndSave(path, configuration, protector);
         }

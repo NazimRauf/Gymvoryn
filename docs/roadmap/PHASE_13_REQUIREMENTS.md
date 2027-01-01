@@ -264,3 +264,15 @@ Final source builds: `Gymvoryn.Tests.csproj` Release succeeded with 0 warnings/e
 
 No production database, credentials, service or machine settings were used. Database-only archive coverage excludes external media and non-exportable OS/CNG keys. An encrypted archive integrity check is not restore qualification.
 Prompt 83 local source checkpoint: `efbaac0` (`Connect installation backups to local migrations`). The checkpoint is local only. It contains the restricted backup reader/RLS integration and its source/tests; qualification boundaries above remain unchanged.
+## Prompt 84 installation workflow status
+
+- [x] Add source-only isolated restore coordinator using existing encrypted backup and restore contracts; reject unsafe stage configuration and verify empty-stage/forced-RLS invariants in source.
+- [x] Add optional protected `gym_recovery_stage` connection provisioning and role validation; add configuration secrecy/isolation regression cases (compiled, not executed by xUnit in this sandbox).
+- [x] Add explicit first-run activation operator CLI with hidden one-time inputs, readiness check, exact branch confirmation and license initialization polling.
+- [x] Add bootstrap installation journal and interrupted/published-install recovery that preserves customer files; PowerShell AST parsed successfully.
+- [ ] Require isolated restore verification before existing-database migration. Current migration flow still only verifies the backup archive; coordinator is not wired in.
+- [ ] Implement concrete production bootstrap service start/readiness/recovery adapter and connect MSI to migration/activation.
+- [ ] Integrate restore/service providers with secure updater lifecycle.
+- [ ] Execute PostgreSQL 17 backup/restore, Windows service-profile and activation, MSI, updater, and recovery tests in an approved isolated environment.
+
+Full Release build of current source: passed, 0 warnings and 0 errors. Focused xUnit produced no discovery or test results. No live operations were performed; this checklist is source status, not deployment qualification.
