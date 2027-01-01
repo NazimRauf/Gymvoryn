@@ -389,3 +389,11 @@ Full Release solution build: succeeded, 0 warnings/errors. PowerShell AST parse:
 External account/service validation is source-present but Windows LSA/SCM behavior was not executed. No actual service/account provisioning or CNG activation occurred. Protected DB/TLS setup, pre-migration backup, migrations, startup/readiness, rollback and data-preservation are still incomplete or unqualified. Services remain disabled.
 
 Prompt 80 local checkpoint: `ca5a100` (`Provision dedicated local service identity`). Staged files were reviewed explicitly; unrelated launch/report edits and all private untracked files were excluded.
+
+## Prompt 81 configuration/migration integration
+
+The confirmed post-MSI bootstrap now provisions protected local deployment settings under the final service identity. Runtime and `gym_local_setup` connection strings and a 64-hex-character activation operator code are hidden console inputs; the authorized cloud HTTPS origin and certificate SHA-256 fingerprint are explicit operator inputs. Both database logins are checked before publication; role checks reject superuser, bypass-RLS, create-role/database and role memberships. TLS validation checks current cert/private key access, server-auth EKU, localhost + IPv4 loopback SANs, Windows trust and online revocation at provisioning. Publication verifies staged ciphertext before atomic replacement. The LSA-protected retry credential survives account provisioning and is cleared only after configuration publication.
+
+Local API service mode uses service-profile config defaults and exposes the existing activation path under the shared service identity. It does not export keys. Migration is fail-closed: the new gate requires a fresh verified installation-scoped full backup with declared complete coverage; the real branch and six-table backup exporters do not qualify. Program's migration command refuses to apply schemas until a full provider is wired. Neither service is started by these stages.
+
+Current verification: full solution Release build passed (0 warnings, 0 errors). Protected config/TLS and backup gate tests compile but xUnit host stalls before discovery (0 executed/reported). Bootstrap PowerShell AST parse passed; `Test-Bootstrap.ps1` execution was denied by script execution policy and policy was left unchanged. No TLS/DB/SCM/migration operation was performed.

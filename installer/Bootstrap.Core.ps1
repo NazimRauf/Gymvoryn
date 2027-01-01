@@ -72,8 +72,8 @@ function Get-GymvorynBootstrapPreflight {
         [Parameter(Mandatory)][string]$DeviceWorkerServiceIdentity
     )
     # This provider only inspects already provisioned inputs. It never creates accounts,
-    # certificates, secrets, ACLs, services, or databases. Apply remains blocked until the
-    # supported protected-config and migration executors are supplied by an approved deployment.
+    # certificates, secrets, ACLs, services, or databases. Apply remains blocked until a
+    # complete installation-scoped backup, authorized migration and service recovery workflow exist.
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'Windows deployment preflight is supported only on Windows.' }
     if (-not [System.IO.Path]::IsPathFullyQualified($ConfigurationPath) -or
         -not (Test-Path -LiteralPath $ConfigurationPath -PathType Leaf)) { throw 'Protected configuration file is unavailable.' }
@@ -125,7 +125,7 @@ function Invoke-GymvorynBootstrap {
         if (-not (Test-Path -LiteralPath (Join-Path $payload $name) -PathType Leaf)) { throw "Required payload is missing: $name" }
     }
     if (-not $Apply) {
-        return [pscustomobject]@{ Status = 'Validated'; Target = $target; WritesPerformed = $false; Blockers = @('Protected configuration, service identity, TLS private-key access and authorized migration execution are not provisioned by this source.') }
+        return [pscustomobject]@{ Status = 'Validated'; Target = $target; WritesPerformed = $false; Blockers = @('Run the confirmed service identity and protected configuration bootstrap stages; complete installation backup and authorized migration providers remain unavailable.') }
     }
     if (-not $Confirmed) { throw 'Apply mode requires explicit owner confirmation.' }
     if (-not $Operator -or -not $Operator.PSObject.Methods['ValidateDeployment'] -or
@@ -158,7 +158,7 @@ function Invoke-GymvorynBootstrap {
 }
 
 class GymvorynDeploymentOperator {
-    [void] ValidateDeployment([string]$Target) { throw 'No qualified protected database configuration, TLS certificate, or migration-authorization provider is configured. Bootstrap refused.' }
+    [void] ValidateDeployment([string]$Target) { throw 'No complete installation-scoped pre-migration backup source or qualified migration/service recovery workflow is configured. Bootstrap refused.' }
     [void] StartServices([string]$Target) { throw 'Service start is not configured.' }
     [bool] CheckHealth([string]$Target) { return $false }
     [void] StopServices([string]$Target) { }

@@ -206,3 +206,15 @@ Prompt 78 source checkpoint: `02a58c33c03710278535955d50f7be4c68244bf5` (`Make s
 - [ ] Protected DB/TLS provisioning, verified pre-migration backup, separate authorized migration, health/readiness and full install rollback remain outstanding. Keep services disabled until those checks are satisfied.
 
 Prompt 80 checkpoint: `ca5a100` (`Provision dedicated local service identity`). Source build and PowerShell parsing passed; focused xUnit did not reach discovery, and Windows provisioning was not run.
+
+### Prompt 81 — protected configuration and migration safety
+
+- [x] Add an authorized post-MSI protected config workflow with hidden runtime/setup DB credential and activation-code entry; explicit HTTPS cloud origin and cert fingerprint; final-identity DPAPI protection; staged verification and atomic publish.
+- [x] Validate both DB identities, disallow superuser/BYPASSRLS/role or database creation and role memberships; validate trusted loopback server TLS plus online revocation at configuration time. Runtime startup validates chain trust, certificate identity/SAN/usage/date/private-key access without online revocation dependency.
+- [x] Add installation-scoped full backup contract and migration gate with ownership/integrity/purpose/freshness/category checks. Current migration command refuses to proceed because no complete backup provider is present.
+- [x] Integrate the bootstrap with explicit identity/configuration switches and Local API's service profile defaults/authorized activation settings. Services remain disabled.
+- [ ] Complete full database backup source/keys/storage and execute the actual pre-migration verify path. Current limited exports do not qualify.
+- [ ] Wire authorized migration to the real complete backup provider; run isolated schema/migration/RLS tests; implement service recovery and customer-data preservation checks.
+- [ ] Execute Windows profile, certificate private-key ACL, CNG enrollment, MSI install/upgrade/repair/uninstall and service health workflows in an approved isolated Windows environment.
+
+Prompt 81 source build: full Release solution succeeded with 0 warnings/errors. Focused xUnit did not reach discovery. Bootstrap script AST parsing passed; script execution was blocked by policy without changing it.

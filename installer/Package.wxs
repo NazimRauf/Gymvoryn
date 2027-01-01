@@ -45,8 +45,8 @@
     </ComponentGroup>
 
     <ComponentGroup Id="ServiceDefinitions">
-      <!-- Services are deliberately installed disabled. The current product has
-           no qualified protected connection-secret provisioning workflow. -->
+      <!-- Services remain disabled until the confirmed bootstrap provisions the
+           dedicated identity and protected config and all backup/migration/readiness gates pass. -->
       <Component Id="LocalApiService" Guid="E8B41462-AF4A-43E4-B547-430D8B50BCA9" Directory="LOCALAPIFOLDER">
         <File Id="LocalApiExecutable" Source="$(var.LocalApiPublishRoot)\Gymvoryn.Local.API.exe" KeyPath="yes" />
         <ServiceInstall Id="LocalApiWindowsService"

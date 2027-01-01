@@ -4,15 +4,16 @@ param(
     [string]$TargetPath,
     [switch]$Apply,
     [switch]$ConfirmGymvorynBootstrap,
-    [switch]$ProvisionServiceIdentity
+    [switch]$ProvisionServiceIdentity,
+    [switch]$ProvisionLocalDeployment
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Bootstrap.Core.ps1')
 
-if ($ProvisionServiceIdentity) {
-    if (-not $ConfirmGymvorynBootstrap) { throw 'Service identity provisioning requires -ConfirmGymvorynBootstrap.' }
+if ($ProvisionServiceIdentity -or $ProvisionLocalDeployment) {
+    if (-not $ConfirmGymvorynBootstrap) { throw 'This privileged bootstrap operation requires -ConfirmGymvorynBootstrap.' }
     if (-not $TargetPath -or -not [IO.Path]::IsPathFullyQualified($TargetPath)) {
         throw 'Service identity provisioning requires the absolute existing MSI installation directory.'
     }
@@ -20,10 +21,20 @@ if ($ProvisionServiceIdentity) {
     Assert-GymvorynNoReparseTraversal -Path $target
     $api = Join-Path $target 'Local API\Gymvoryn.Local.API.exe'
     if (-not (Test-Path -LiteralPath $api -PathType Leaf)) { throw 'Installed Local API executable is unavailable.' }
-    # No password or credential is sent to the child process. It generates the service
-    # password in protected memory and configures only the two disabled installed services.
-    & $api --provision-local-service-identity --authorize-service-identity --confirm-service-identity
-    if ($LASTEXITCODE -ne 0) { throw "Local service identity provisioning failed with exit code $LASTEXITCODE." }
+    if ($ProvisionServiceIdentity -and $ProvisionLocalDeployment) {
+        throw 'Run service identity provisioning first, then provide protected local deployment configuration as a separate confirmed step.'
+    }
+    if ($ProvisionServiceIdentity) {
+        # No password or credential is sent to the child process. It generates the service
+        # password in protected memory and configures only the two disabled installed services.
+        & $api --provision-local-service-identity --authorize-service-identity --confirm-service-identity
+    }
+    else {
+        # Database connection strings are entered through the child process's hidden console
+        # prompt. Only non-secret paths/status are emitted and the services remain disabled.
+        & $api --provision-local-deployment --authorize-local-deployment --confirm-local-deployment
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Gymvoryn protected deployment bootstrap failed with exit code $LASTEXITCODE." }
     exit 0
 }
 

@@ -298,3 +298,28 @@ Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 ```
 
 Checkpoint: `ca5a100` (`Provision dedicated local service identity`). This local commit contains the service-account provisioner, Local API/Device Worker identity guards, confirmed bootstrap entry point, pure policy tests, and the Prompt 80 source/verification record. It does not include `Gymvoryn.slnLaunch`, the Phase 10F report edit, or private untracked files.
+
+## Prompt 81 — protected configuration and installation gates
+
+Starting from `277866d`, the post-MSI setup path now has two separate confirmed stages: provision the shared local service identity, then provision its protected deployment configuration. The second stage collects runtime and `gym_local_setup` connection strings through non-echoing console input, the activation operator code through non-echoing input, and the TLS fingerprint/cloud HTTPS origin separately. No entered credential is passed in argv or emitted. Under the final service identity, the source validates both database logins and rejects superuser, BYPASSRLS, role/database creation privileges and role memberships; it validates a current machine certificate, private-key access, server-auth EKU, `localhost` and IPv4 loopback SANs, Windows trust and online revocation. It writes and verifies an authenticated Data Protection payload in the service profile before atomic replacement. The service account's LSA-protected retry credential is cleared only after protected configuration succeeds.
+
+Local API service mode reads the new profile defaults and loads the protected activation code/cloud origin, connecting authorized `LocalActivation` to the final identity's existing non-exportable current-user CNG path. No key is copied or exported. The activation endpoint is wired, but an authorized full installation flow after schema readiness has not been executed or qualified.
+
+A new `RunWithVerifiedBackupAsync` migration gate checks fresh encrypted artifact integrity, installation ownership, safety/pre-upgrade purpose, format, timestamp and declared full database category coverage. Tests include successful contract behavior and rejection of the existing limited branch export. Actual backup sources do not currently provide complete full-database coverage. The Local API migration entry refuses to run until that provider exists, so no migration can bypass the backup gate. Service starts remain disabled. `/health/live` and `/health/ready` remain available for an eventual permitted startup.
+
+Verification: full Release solution build succeeded with 0 warnings/errors after source integration. Synthetic config/backup-gate test source compiles, but focused xUnit again matched the test assembly and stalled before discovery; no xUnit cases are counted. `installer/Test-Bootstrap.ps1` execution was blocked by the current Windows script execution policy; the policy was not changed. PowerShell AST validation and whitespace check are the available script evidence. No account, service, database, migration, certificate, ACL, or machine setting was operated.
+
+Still not operational/qualified: complete installation-wide backup provider and actual restore test; migration runner wiring against such a provider; approved schema creation/upgrade migration; authorized CNG activation after migration; service start/readiness/stop recovery workflow; dedicated identity profile/private-key ACL execution; MSI build/installation/upgrade/repair/uninstall; and customer data-preservation verification. The source bootstrap does not make the product commercially ready.
+
+Exact owner-run verification from normal Developer PowerShell:
+
+```powershell
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --filter 'FullyQualifiedName~ProtectedLocalDeploymentConfigurationTests' --logger 'console;verbosity=normal'
+$focusedExit = $LASTEXITCODE
+"Focused xUnit exit: $focusedExit"
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --logger 'console;verbosity=normal'
+$fullExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
+"Full backend xUnit exit: $fullExit"
+```

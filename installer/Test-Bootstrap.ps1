@@ -87,7 +87,7 @@ try {
     try {
         Invoke-GymvorynBootstrap -PayloadPath $payload -TargetPath (Join-Path $root 'blocked-install') -Apply:$true -Confirmed:$true -Operator $realAdapter | Out-Null
         throw 'Concrete operator unexpectedly claimed readiness.'
-    } catch { if ($_.Exception.Message -notmatch 'protected database configuration') { throw } }
+    } catch { if ($_.Exception.Message -notmatch 'complete installation-scoped pre-migration backup') { throw } }
     Write-Output 'Bootstrap fake-adapter tests passed; no Windows services, ACLs, certificates, or databases were touched.'
 }
 finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }

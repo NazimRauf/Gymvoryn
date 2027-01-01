@@ -13,6 +13,10 @@ namespace Gymvoryn.Infrastructure.Identity;
 public sealed record WindowsServiceAccountState(string AccountName, bool AccountExists,
     string? LocalApiAccount, string? DeviceWorkerAccount, bool BothStoppedAndDisabled,
     bool LeastPrivilegeValidated, bool ProfileProtectionReady, string? ProtectedKeyRingPath);
+public sealed record WindowsServiceConfigurationState(string AccountName, string ConfigurationPath,
+    string ProtectedKeyRingPath, bool ProtectedConfigurationVerified, bool TrustedTlsVerified,
+    bool DatabaseRolesConnected);
+public sealed record WindowsServiceProfilePaths(string ProtectedConfigurationPath, string DataProtectionKeyRingPath);
 
 /// <summary>Creates the dedicated local identity and binds the two preinstalled, stopped services to it.
 /// A generated password is retained only in protected memory and passed directly to Windows APIs.</summary>
@@ -103,7 +107,6 @@ public static class LocalServiceIdentityProvisioner
             if (pendingPassword is not null)
             {
                 EnsureServiceProfileInitialized(normalized, pendingPassword);
-                DeletePendingPassword();
                 profileReady = true;
             }
             return new(normalized, true, api.Account, worker.Account, true, true, profileReady,
@@ -150,7 +153,6 @@ public static class LocalServiceIdentityProvisioner
             ValidateSharedLocalIdentity(finalApi.Account, finalWorker.Account, normalized);
             if (!finalApi.StoppedAndDisabled || !finalWorker.StoppedAndDisabled)
                 throw new InvalidOperationException("Provisioned services must remain stopped and disabled until protected deployment readiness is complete.");
-            DeletePendingPassword();
             return new(normalized, true, finalApi.Account, finalWorker.Account, true, true, true,
                 GetServiceProfileKeyRingPath(normalized));
         }
@@ -165,6 +167,79 @@ public static class LocalServiceIdentityProvisioner
         }
     }
 
+    /// <summary>Protects DB roles and trusted TLS metadata under the final account's DPAPI
+    /// profile. When invoked by the elevated post-MSI bootstrap, it uses only the short-lived
+    /// LSA-protected provisioning credential; no password is returned or logged.</summary>
+    [SupportedOSPlatform("windows")]
+    public static async Task<WindowsServiceConfigurationState> ProvisionProtectedConfigurationAsync(
+        LocalDeploymentConfiguration configuration)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        ArgumentNullException.ThrowIfNull(configuration);
+        var normalized = NormalizeLocal(AccountName);
+        var api = ReadService(LocalApiServiceName);
+        var worker = ReadService(DeviceWorkerServiceName);
+        ValidateSharedLocalIdentity(api.Account, worker.Account, normalized);
+        if (!api.StoppedAndDisabled || !worker.StoppedAndDisabled)
+            throw new InvalidOperationException("Protected configuration can only be provisioned while both services are stopped and disabled.");
+        EnsureLocalUserExists(normalized);
+        ValidateLeastPrivilegeGroups(normalized);
+        ValidateServiceLogonRights(normalized);
+
+        string? path = null;
+        using var pendingPassword = IsCurrentIdentity(normalized) ? null : ReadPendingPassword();
+        if (!IsCurrentIdentity(normalized) && pendingPassword is null)
+            throw new InvalidOperationException("Protected configuration must be provisioned under the final service identity or during the authorized post-MSI provisioning session.");
+
+        async Task SaveUnderServiceIdentity()
+        {
+            var keyRingPath = GetServiceProfileKeyRingPath(normalized);
+            if (!Directory.Exists(keyRingPath)) throw new InvalidOperationException("Service profile key ring is not initialized.");
+            EnsureNoReparseTraversal(keyRingPath);
+            var root = Directory.GetParent(keyRingPath)?.FullName ?? throw new InvalidOperationException("Service profile path is invalid.");
+            var provider = DataProtectionProvider.Create(new DirectoryInfo(keyRingPath), options => options.ProtectKeysWithDpapi());
+            var protector = provider.CreateProtector(DataProtectionPurpose);
+            var validated = ProtectedLocalDeploymentConfigurationProvider.Protect(configuration, protector);
+            CryptographicOperations.ZeroMemory(validated);
+            await VerifyDatabaseRoleAsync(configuration.LocalDatabase, "gym_local").ConfigureAwait(false);
+            await VerifyDatabaseRoleAsync(configuration.LocalSetup, "gym_local_setup").ConfigureAwait(false);
+            path = Path.Combine(root, "deployment.gvc");
+            ProtectedLocalDeploymentConfigurationProvider.ProvisionTrustedAndSave(path, configuration, protector);
+        }
+
+        if (pendingPassword is null) await SaveUnderServiceIdentity().ConfigureAwait(false);
+        else
+        {
+            var pointer = Marshal.SecureStringToGlobalAllocUnicode(pendingPassword);
+            try
+            {
+                if (!LogonUser(normalized, Environment.MachineName, pointer, 5, 0, out var token))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not open the dedicated service profile for configuration provisioning.");
+                using (token) await WindowsIdentity.RunImpersonated(token, SaveUnderServiceIdentity).ConfigureAwait(false);
+            }
+            finally { Marshal.ZeroFreeGlobalAllocUnicode(pointer); }
+        }
+        if (path is null) throw new InvalidOperationException("Protected configuration publication did not complete.");
+        if (pendingPassword is not null) DeletePendingPassword();
+        return new(normalized, path, GetServiceProfileKeyRingPath(normalized), true, true, true);
+    }
+
+    private static async Task VerifyDatabaseRoleAsync(string connectionString, string expectedRole)
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(connectionString);
+        await connection.OpenAsync().ConfigureAwait(false);
+        await using var command = new Npgsql.NpgsqlCommand("""
+            SELECT current_user, r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolbypassrls
+                AND NOT r.rolcreaterole AND NOT r.rolcreatedb
+                AND NOT EXISTS(SELECT FROM pg_auth_members m WHERE m.member=r.oid)
+            FROM pg_roles r WHERE r.rolname=current_user
+            """, connection) { CommandTimeout = 10 };
+        await using var reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
+        if (!await reader.ReadAsync().ConfigureAwait(false) ||
+            !StringComparer.Ordinal.Equals(reader.GetString(0), expectedRole) || !reader.GetBoolean(1))
+            throw new InvalidOperationException("Database credentials did not authenticate as the expected restricted Gymvoryn role.");
+    }
+
     [SupportedOSPlatform("windows")]
     public static void ValidateCurrentSharedServiceIdentity(string expectedAccount = AccountName)
     {
@@ -176,6 +251,19 @@ public static class LocalServiceIdentityProvisioner
         ValidateSharedLocalIdentity(api.Account, worker.Account, expected);
         if (current != expected)
             throw new InvalidOperationException("The running service process is not using the configured dedicated local service identity.");
+    }
+
+    [SupportedOSPlatform("windows")]
+    public static WindowsServiceProfilePaths GetCurrentServiceProfilePaths(string expectedAccount = AccountName)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var expected = NormalizeLocal(expectedAccount);
+        if (!IsCurrentIdentity(expected))
+            throw new UnauthorizedAccessException("Deployment profile paths are available only under the final service identity.");
+        var keyRing = GetCurrentProfileKeyRingPath();
+        EnsureNoReparseTraversal(keyRing);
+        var root = Directory.GetParent(keyRing)?.FullName ?? throw new InvalidOperationException("Service profile path is invalid.");
+        return new(Path.Combine(root, "deployment.gvc"), keyRing);
     }
 
     public static string NormalizeLocal(string value)
@@ -523,7 +611,11 @@ public static class LocalServiceIdentityProvisioner
             {
                 var profile = new ProfileInfo { Size = Marshal.SizeOf<ProfileInfo>(), Flags = 0x00000001, UserName = accountName };
                 if (!LoadUserProfile(token, ref profile)) throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not initialize the service identity profile.");
-                try { WindowsIdentity.RunImpersonated(token, InitializeCurrentProfile); }
+                try
+                {
+                    var keyRingPath = GetServiceProfileKeyRingPath(accountName);
+                    WindowsIdentity.RunImpersonated(token, () => InitializeProfile(keyRingPath));
+                }
                 finally { _ = UnloadUserProfile(token, profile.Profile); }
             }
         }
@@ -533,7 +625,12 @@ public static class LocalServiceIdentityProvisioner
     [SupportedOSPlatform("windows")]
     private static void InitializeCurrentProfile()
     {
-        var keyRing = GetCurrentProfileKeyRingPath();
+        InitializeProfile(GetCurrentProfileKeyRingPath());
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void InitializeProfile(string keyRing)
+    {
         EnsureNoReparseTraversal(keyRing);
         Directory.CreateDirectory(keyRing);
         EnsureNoReparseTraversal(keyRing);

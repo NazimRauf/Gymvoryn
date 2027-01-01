@@ -4,9 +4,9 @@ This directory contains WiX authoring for a per-machine x64 MSI and a reproducib
 
 ## Current deployment boundary
 
-The Local API uses `ConnectionStrings:LocalDatabase`, and activation needs a temporary, separate `ConnectionStrings:LocalSetup`. Existing installation docs require Local API to run in the Windows profile that owns its bound installation private key, and require HTTPS on loopback with an appropriately trusted certificate. The product has no qualified protected production configuration provider, no customer-facing database/credential wizard, and no installer migration identity. Therefore MSI services remain disabled and this package is an unsigned test package, not a production-ready installer. The build script accepts only a loopback HTTPS origin for shortcuts. It does not create or trust a certificate. Migration identity remains separate and must not be supplied to the runtime services.
+The Local API uses `ConnectionStrings:LocalDatabase`, and activation needs a temporary, separate `ConnectionStrings:LocalSetup`. Existing installation docs require Local API to run in the Windows profile that owns its bound installation private key, and require HTTPS on loopback with an appropriately trusted certificate. A confirmed post-MSI bootstrap now provisions encrypted configuration using hidden console prompts, checks both separate database roles, validates a selected preinstalled TLS certificate, and stores an operator activation code plus the explicitly supplied cloud origin under the service identity's DPAPI profile. It does not provision database roles, create or trust certificates, run migrations, or start either service. Therefore MSI services remain disabled and this package is an unsigned test package, not a production-ready installer.
 
-The package uses built-in `NT AUTHORITY\LocalService` accounts for both service definitions. This is a low-privilege account choice, but its compatibility with installation-key custody and customer device permissions has not been deployment-qualified. A deployment that needs another service identity requires an approved service-account/profile contract and a protected credential provisioning path; do not put service passwords on the command line, in an MSI property, in a package, or in logs.
+The MSI initially registers both services under built-in `NT AUTHORITY\LocalService`; a separate confirmed bootstrap can convert the stopped/disabled entries to the dedicated `GymvorynService` local identity. Conversion, profile ACLs and installation-key access have not been exercised on an installed system. Do not put service passwords on the command line, in an MSI property, in a package, or in logs.
 
 ## WiX 7 owner-controlled gate
 
@@ -39,9 +39,25 @@ For a covered organization use `-WiXFeeStatus Covered -WiXCoverageEvidence <owne
 
 ## Remaining release gates
 
-- Protected machine-bound runtime configuration for LocalDatabase; temporary LocalSetup migration credential lifecycle; no secrets in MSI, registry, process arguments, logs or plaintext production files.
-- Explicit service identity/profile and private-key custody decision; current LocalService package selection is not qualified.
-- Trusted loopback TLS certificate provisioning and Kestrel endpoint contract. The URL shortcut does not provision either.
+- Protected configuration source exists, but database role provisioning and runtime/migration credential rotation/revocation workflows remain unimplemented and unqualified; no secrets in MSI, process arguments, logs or plaintext production files.
+- Dedicated service identity/profile provisioning source exists; Windows execution, profile ACLs and authorized installation-key enrollment remain unqualified.
+- Trusted loopback TLS certificate must be provisioned by an authorized operator; source validates the selected certificate and configures the HTTPS host but does not issue/trust certificates.
 - Separate migration operator identity, approved schema backup, reviewed cloud/local migration execution, and readiness checks. MSI never runs migrations.
 - Build/test the WiX source against accepted WiX 7.0.1 after the owner-controlled EULA/fee gate; run MSI install/upgrade/repair/uninstall in an isolated Windows VM and verify external user data preservation and rollback.
 - Production MSI signing, update-signing trust, service recovery/ACL review, and real installed service start/stop/health qualification.
+
+## Confirmed post-install bootstrap stages
+
+The MSI continues to install both services disabled. After the owner reviews/accepts the applicable WiX terms and installs the MSI, an elevated local administrator can run these separate source bootstrap steps:
+
+```powershell
+$target = Join-Path $env:ProgramFiles 'Gymvoryn'
+.\installer\Bootstrap.ps1 -TargetPath $target -ProvisionServiceIdentity -ConfirmGymvorynBootstrap
+.\installer\Bootstrap.ps1 -TargetPath $target -ProvisionLocalDeployment -ConfirmGymvorynBootstrap
+```
+
+The first stage provisions the dedicated `GymvorynService` account and assigns the two stopped/disabled service registrations. The second stage uses hidden console input for separate `gym_local` and `gym_local_setup` connection strings. It verifies both database roles are non-superuser, non-bypass, non-role/database-creating and have no role memberships; it verifies a current LocalMachine TLS certificate with private-key access, server-auth EKU, `localhost`/`127.0.0.1` SANs, trusted chain and online revocation status; then it atomically writes the authenticated Data Protection payload under the service profile. Credentials are not passed on argv or printed. The machine TLS certificate and database/roles must already be provisioned by an authorized operator; these stages do not create or trust them.
+
+The generated service-account provisioning credential remains only as a machine LSA-protected retry secret until protected configuration successfully publishes, then the setup path removes it. The protected settings default to `%LOCALAPPDATA%\Gymvoryn\deployment.gvc` for the service identity, with its key ring under `%LOCALAPPDATA%\Gymvoryn\DataProtection`. Local API service mode reads those defaults and keeps `/health/live` and `/health/ready` available after a permitted start.
+
+**These commands do not run migrations or start either service.** The migration command now refuses to proceed because neither existing backup exporter proves complete installation-wide coverage. The current branch JSONL export and six-table logical dump do not satisfy the pre-migration gate. Authorized CNG enrollment remains the existing non-exportable LocalActivation flow under the service identity and still needs a supported post-migration activation workflow. No live provisioning is performed by source validation or tests.

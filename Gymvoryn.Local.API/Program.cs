@@ -4,8 +4,8 @@ using Gymvoryn.Infrastructure.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using System.Net;
-using Microsoft.EntityFrameworkCore;
-using Gymvoryn.Application.Security;
+using System.Security;
+using System.Runtime.InteropServices;
 
 namespace Gymvoryn.Local.API
 {
@@ -33,6 +33,44 @@ namespace Gymvoryn.Local.API
                 }));
                 return;
             }
+            if (args.Any(arg => arg.StartsWith("--provision-local-deployment", StringComparison.Ordinal)))
+            {
+                if (!args.SequenceEqual(new[] { "--provision-local-deployment", "--authorize-local-deployment",
+                        "--confirm-local-deployment" }, StringComparer.Ordinal))
+                    throw new InvalidOperationException("Local deployment provisioning requires the exact authorization flags; database credentials are read only through hidden console input.");
+                if (!OperatingSystem.IsWindows() || Console.IsInputRedirected || Console.IsOutputRedirected)
+                    throw new InvalidOperationException("Protected local deployment provisioning requires an interactive Windows console.");
+                using var runtimeInput = ReadHiddenSecret("Runtime database connection string (gym_local): ");
+                using var migrationInput = ReadHiddenSecret("Migration database connection string (gym_local_setup): ");
+                using var activationCodeInput = ReadHiddenSecret("Authorized one-time Local API activation operator code (64 hex characters): ");
+                Console.Write("Authorized Gymvoryn cloud HTTPS origin (for example https://api.example.test/): ");
+                var activationCloudOrigin = Console.ReadLine()?.Trim() ?? string.Empty;
+                Console.Write("TLS certificate SHA-256 fingerprint: ");
+                var fingerprint = Console.ReadLine()?.Trim() ?? string.Empty;
+                var runtime = RevealSecretForImmediateProtection(runtimeInput);
+                var migration = RevealSecretForImmediateProtection(migrationInput);
+                var activationCode = RevealSecretForImmediateProtection(activationCodeInput);
+                try
+                {
+                    var provisioned = await LocalServiceIdentityProvisioner.ProvisionProtectedConfigurationAsync(
+                        new LocalDeploymentConfiguration(1, runtime, migration, fingerprint, activationCode, activationCloudOrigin));
+                    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        status = "protected_configuration_verified",
+                        account = provisioned.AccountName,
+                        configurationPath = provisioned.ConfigurationPath,
+                        keyRingPath = provisioned.ProtectedKeyRingPath,
+                        tlsVerified = provisioned.TrustedTlsVerified,
+                        databaseRolesConnected = provisioned.DatabaseRolesConnected
+                    }));
+                }
+                catch
+                {
+                    Console.Error.WriteLine("Protected deployment configuration was not published. Check the separate database roles, connection options, current trusted TLS certificate, revocation status and service-profile readiness.");
+                    Environment.ExitCode = 1;
+                }
+                return;
+            }
             if (args.Contains("--migrate-local", StringComparer.Ordinal))
             {
                 if (!args.Contains("--authorize-local-migration", StringComparer.Ordinal) ||
@@ -51,8 +89,9 @@ namespace Gymvoryn.Local.API
             {
                 if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
                 LocalServiceIdentityProvisioner.ValidateCurrentSharedServiceIdentity();
-                var protectedPath = builder.Configuration["Deployment:ProtectedConfigurationPath"];
-                var keyRingPath = builder.Configuration["Deployment:DataProtectionKeyRingPath"];
+                var profilePaths = LocalServiceIdentityProvisioner.GetCurrentServiceProfilePaths();
+                var protectedPath = builder.Configuration["Deployment:ProtectedConfigurationPath"] ?? profilePaths.ProtectedConfigurationPath;
+                var keyRingPath = builder.Configuration["Deployment:DataProtectionKeyRingPath"] ?? profilePaths.DataProtectionKeyRingPath;
                 if (string.IsNullOrWhiteSpace(protectedPath) || !Path.IsPathFullyQualified(protectedPath) ||
                     string.IsNullOrWhiteSpace(keyRingPath) || !Path.IsPathFullyQualified(keyRingPath) || !Directory.Exists(keyRingPath))
                     throw new InvalidOperationException("Installed service requires pre-provisioned protected deployment configuration and Data Protection key-ring paths.");
@@ -80,6 +119,8 @@ namespace Gymvoryn.Local.API
                 localDatabase = deployment.LocalDatabase;
                 builder.Configuration["ConnectionStrings:LocalDatabase"] = deployment.LocalDatabase;
                 builder.Configuration["ConnectionStrings:LocalSetup"] = deployment.LocalSetup;
+                builder.Configuration["Activation:OperatorCode"] = deployment.ActivationOperatorCode;
+                builder.Configuration["Activation:CloudOrigin"] = deployment.ActivationCloudOrigin;
                 builder.Services.AddDataProtection().SetApplicationName("Gymvoryn.Local")
                     .PersistKeysToFileSystem(new DirectoryInfo(keyRingPath)).ProtectKeysWithDpapi();
             }
@@ -132,31 +173,45 @@ namespace Gymvoryn.Local.API
             await app.RunAsync();
         }
 
-        private static async Task RunAuthorizedLocalMigration()
+        private static Task RunAuthorizedLocalMigration()
         {
-            var builder = WebApplication.CreateBuilder(Array.Empty<string>());
-            var protectedPath = builder.Configuration["Deployment:ProtectedConfigurationPath"];
-            var keyRingPath = builder.Configuration["Deployment:DataProtectionKeyRingPath"];
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-            if (string.IsNullOrWhiteSpace(protectedPath) ||
-                !Path.IsPathFullyQualified(protectedPath) || string.IsNullOrWhiteSpace(keyRingPath) ||
-                !Path.IsPathFullyQualified(keyRingPath) || !Directory.Exists(keyRingPath))
-                throw new InvalidOperationException("Authorized migration requires pre-provisioned Windows DPAPI key-ring and protected configuration paths.");
-            var provider = DataProtectionProvider.Create(new DirectoryInfo(keyRingPath), options =>
+            throw new InvalidOperationException("Local migrations are blocked: no complete installation-scoped pre-migration backup provider is currently configured. Branch exports and limited logical dumps do not qualify; no migration was applied.");
+        }
+
+        private static SecureString ReadHiddenSecret(string prompt)
+        {
+            var secret = new SecureString();
+            Console.Write(prompt);
+            try
             {
-                if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-                options.ProtectKeysWithDpapi();
-            });
-            var config = ProtectedLocalDeploymentConfigurationProvider.Load(protectedPath,
-                provider.CreateProtector("Gymvoryn.LocalDeploymentConfiguration.v1"));
-            await AuthorizedLocalMigrationRunner.RunAsync(config.LocalSetup, ownerAuthorized: true,
-                explicitConfirmation: true, async (connection, cancellationToken) =>
+                var count = 0;
+                while (true)
                 {
-                    var options = new DbContextOptionsBuilder<LocalDbContext>();
-                    StoreOptions.Configure(options, connection, local: true);
-                    await using var db = new LocalDbContext(options.Options, new TenantGuard());
-                    await db.Database.MigrateAsync(cancellationToken);
-                });
+                    var key = Console.ReadKey(intercept: true);
+                    if (key.Key == ConsoleKey.Enter) break;
+                    if (key.Key == ConsoleKey.Escape) throw new OperationCanceledException("Local configuration entry cancelled.");
+                    if (key.Key == ConsoleKey.Backspace)
+                    {
+                        if (count > 0) { secret.RemoveAt(secret.Length - 1); count--; }
+                        continue;
+                    }
+                    if (char.IsControl(key.KeyChar)) continue;
+                    if (++count > 4096) throw new InvalidOperationException("Database connection entry exceeded the supported size.");
+                    secret.AppendChar(key.KeyChar);
+                }
+                if (secret.Length == 0) throw new InvalidOperationException("Database connection entry is required.");
+                secret.MakeReadOnly();
+                return secret;
+            }
+            catch { secret.Dispose(); throw; }
+            finally { Console.WriteLine(); }
+        }
+
+        private static string RevealSecretForImmediateProtection(SecureString secret)
+        {
+            var pointer = Marshal.SecureStringToGlobalAllocUnicode(secret);
+            try { return Marshal.PtrToStringUni(pointer, secret.Length) ?? string.Empty; }
+            finally { Marshal.ZeroFreeGlobalAllocUnicode(pointer); }
         }
     }
 }
