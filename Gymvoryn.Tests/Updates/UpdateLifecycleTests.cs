@@ -40,7 +40,7 @@ public sealed class UpdateLifecycleTests
     public async Task RejectsPackageMismatchBeforeBackupOrInstaller()
     {
         var f = new Fixture();
-        f.Stager.Sha256 = new string('A', 64);
+        f.Stager.Sha256 = new string('B', 64);
         var result = await f.Lifecycle().DiscoverAndApplyAsync(f.Operation, "1.2.0", "worker-a", f.Discovery);
 
         Assert.False(result.Accepted);
@@ -60,6 +60,20 @@ public sealed class UpdateLifecycleTests
 
         Assert.False(result.Accepted);
         Assert.Equal("update_dependency_failed", result.Code);
+        Assert.Equal(0, f.Services.StopCalls);
+        Assert.Equal(0, f.Installer.InstallCalls);
+    }
+
+    [Fact]
+    public async Task FutureBackupVerificationTimestampFailsClosed()
+    {
+        var f = new Fixture();
+        f.Backup.VerifiedAtUtc = Now.AddTicks(1);
+
+        var result = await f.Lifecycle().DiscoverAndApplyAsync(f.Operation, "1.2.0", "worker-a", f.Discovery);
+
+        Assert.False(result.Accepted);
+        Assert.Equal("backup_not_verified", result.Code);
         Assert.Equal(0, f.Services.StopCalls);
         Assert.Equal(0, f.Installer.InstallCalls);
     }
@@ -197,11 +211,17 @@ public sealed class UpdateLifecycleTests
             Installer.Previous = new("1.2.0", new string('B', 64), "C:\\protected\\previous.msi", "schema-v1");
         }
 
-        internal UpdateLifecycle Lifecycle() => new(Store, Stager, Backup, Services, Installer, Health, Rollback, TimeProvider.System);
+        internal UpdateLifecycle Lifecycle() => new(Store, Stager, Backup, Services, Installer, Health, Rollback,
+            new FixedTimeProvider(Now));
 
         internal UpdateLifecycleRecord CreateRecord() => new(Operation, Offer.OfferId, Offer.Manifest, Offer.PackageUri,
             "1.2.0", Offer.Manifest.Version, null, null, null, null, null, null, null, null,
             UpdateLifecycleStatus.Discovered, Now, 0, null, null);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class FakeDiscovery(AuthenticatedUpdateOffer offer) : IAuthenticatedUpdateDiscovery
@@ -300,11 +320,12 @@ public sealed class UpdateLifecycleTests
     {
         internal int Calls;
         internal bool Throw;
+        internal DateTimeOffset VerifiedAtUtc = Now;
         public Task<VerifiedUpdateBackup> CreateAndVerifyAsync(Guid operationId, CancellationToken cancellationToken)
         {
             Calls++;
             if (Throw) throw new IOException("synthetic backup fault");
-            return Task.FromResult(new VerifiedUpdateBackup("backup-ok", Now));
+            return Task.FromResult(new VerifiedUpdateBackup("backup-ok", VerifiedAtUtc));
         }
     }
 

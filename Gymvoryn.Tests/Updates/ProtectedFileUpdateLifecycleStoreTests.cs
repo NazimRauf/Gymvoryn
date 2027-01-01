@@ -105,19 +105,22 @@ public sealed class ProtectedFileUpdateLifecycleStoreTests
         await Assert.ThrowsAsync<System.Security.Cryptography.CryptographicException>(() => store.GetResumableAsync(10, default));
     }
 
-    [Fact]
+    [WindowsJunctionFact]
     public void RejectsReparsePointJournalDirectory()
     {
         using var target = new TemporaryDirectory();
         using var parent = new TemporaryDirectory();
         var junction = System.IO.Path.Combine(parent.Path, "journal-link");
-        try { Directory.CreateSymbolicLink(junction, target.Path); }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
+        Assert.True(WindowsJunction.TryCreate(junction, target.Path, out var reason), reason);
+        try
         {
-            throw Xunit.Sdk.SkipException.ForSkip("Reparse-point creation is unavailable to this Windows test identity.");
+            var protector = new EphemeralDataProtectionProvider().CreateProtector("synthetic-test.update-journal.v1");
+            Assert.Throws<InvalidOperationException>(() => new ProtectedFileUpdateLifecycleStore(new(junction), protector));
         }
-        var protector = new EphemeralDataProtectionProvider().CreateProtector("synthetic-test.update-journal.v1");
-        Assert.Throws<InvalidOperationException>(() => new ProtectedFileUpdateLifecycleStore(new(junction), protector));
+        finally
+        {
+            if (Directory.Exists(junction)) Directory.Delete(junction);
+        }
     }
 
     private static UpdateLifecycleRecord Record()

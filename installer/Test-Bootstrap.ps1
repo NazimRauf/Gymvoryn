@@ -5,6 +5,36 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Bootstrap.Core.ps1')
 
+$localIdentity = '.\GymvorynService'
+$qualifiedIdentity = $env:COMPUTERNAME + '\GymvorynService'
+$normalizedIdentity = Assert-GymvorynSharedServiceIdentity -Expected $localIdentity `
+    -LocalApi $localIdentity -DeviceWorker $qualifiedIdentity
+if ($normalizedIdentity -ne $qualifiedIdentity.ToUpperInvariant()) { throw 'Equivalent local identity names did not normalize consistently.' }
+
+try {
+    Assert-GymvorynSharedServiceIdentity -Expected '.\GymvorynService' `
+        -LocalApi '.\GymvorynService' -DeviceWorker '.\GymvorynOtherService'
+    throw 'Different service identities unexpectedly passed preflight.'
+} catch { if ($_.Exception.Message -notmatch 'same explicitly provisioned') { throw } }
+
+try {
+    Assert-GymvorynSharedServiceIdentity -Expected 'EXAMPLE\GymvorynSvc$' `
+        -LocalApi 'EXAMPLE\GymvorynSvc$' -DeviceWorker 'EXAMPLE\OtherSvc$'
+    throw 'Different gMSAs unexpectedly passed preflight.'
+} catch { if ($_.Exception.Message -notmatch 'same explicitly provisioned') { throw } }
+
+try {
+    ConvertTo-GymvorynServiceIdentity 'NT SERVICE\GymvorynShared' | Out-Null
+    throw 'Shared virtual service identity unexpectedly passed validation.'
+} catch { if ($_.Exception.Message -notmatch 'dedicated account') { throw } }
+
+try {
+    Get-GymvorynBootstrapPreflight -ConfigurationPath (Join-Path $env:TEMP 'gymvoryn-missing-protected-config.json') `
+        -TlsCertificateThumbprint ('A' * 64) -ExpectedRuntimeRole 'gym_local' -ExpectedMigrationRole 'gym_local_setup' `
+        -ExpectedServiceIdentity $localIdentity -LocalApiServiceIdentity $localIdentity -DeviceWorkerServiceIdentity $localIdentity | Out-Null
+    throw 'Missing protected configuration unexpectedly passed preflight.'
+} catch { if ($_.Exception.Message -notmatch 'configuration file is unavailable') { throw } }
+
 class FakeBootstrapOperator {
     [int]$ValidateCalls = 0
     [int]$StartCalls = 0

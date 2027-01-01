@@ -354,3 +354,17 @@ Current focused updater VSTest still matched one test assembly but returned no t
 - Added synthetic tests for disabled-by-default and staged-operation recovery, and a managed benchmark diagnostic wrapper.
 - Corrected test project metadata (`IsTestProject=true`) after MSBuild showed earlier `dotnet test` had been a successful no-op. Current full Release solution build is 0 warnings/0 errors; backend xUnit still stalls before discovery/results (0 executed). The changed test sources compile.
 - Live update remains disabled because qualified backup, service coordinator, MSI handoff, health and rollback providers are absent. Bootstrap still has no protected provisioned DB/TLS/service/key/migration providers. Existing LocalService shared CNG profile is not a dedicated Gymvoryn account.
+
+## Prompt 77
+
+- Recorded owner external baseline on `9b78051`: 394 discovered, 343 passed, 8 failed, 43 skipped.
+- Corrected updater test time/hash fixtures, stable reporting axes, and ordinary-user junction test. Added future-backup rejection and grid-shape regressions.
+- Added protected local deployment payload handling, role separation, current-user DPAPI key ring use, TLS certificate reference checks, loopback HTTPS Kestrel profile, and shared account preflight. No privileged machine changes.
+- Current Release solution build passed with 0 warnings/errors. PowerShell AST parse and git diff whitespace checks passed. Current xUnit attempt stalled after assembly match, before discovery/results; 0 cases executed/reported. Corrected source still needs owner-run xUnit result.
+- Installer still lacks account provisioning/key re-enrollment, a credential provisioning tool, authorized migrations and install rollback. Update runner still lacks concrete qualified providers. All service/database/cert/install/update operations remain unqualified.
+
+## Prompt 77 current-source update
+
+- The local configuration and migration source is now present in `Gymvoryn.Infrastructure/Identity/ProtectedLocalDeploymentConfiguration.cs`, `Gymvoryn.Infrastructure/Identity/AuthorizedLocalMigrationRunner.cs`, and `Gymvoryn.Local.API/Program.cs`. The operator must pre-provision encrypted configuration and the current-user DPAPI key ring; no credentials, TLS keys, accounts, ACLs, databases or services are created by this source. Local migration command is explicit and remains unexecuted.
+- All eight owner-reported failure causes have corresponding source/fixture changes, but this worktree has **no current xUnit results**: focused and full backend VSTest each matched the assembly and stalled before discovery/results; both were bounded and interrupted. Owner baseline 394/343/8/43 remains historical only.
+- Current full solution Release build passed with 0 warnings and 0 errors. This verifies compilation only. No SQL migrations, RLS, Windows services, or installer/updater activity ran.

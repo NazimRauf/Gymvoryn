@@ -89,6 +89,9 @@ public sealed class AttendanceAnalyticsMicrobenchmarkTests(ITestOutputHelper out
         Assert.Equal(confirmed.Length, result.ByWeekday.Sum(x => x.RecordedEntries));
         Assert.Equal(timed.Length, result.ByWeekdayHour.Sum(x => x.RecordedEntries));
         Assert.Equal(24, result.ByHour.Length);
+        Assert.Equal(7, result.ByWeekday.Length);
+        Assert.Equal(168, result.ByWeekdayHour.Length);
+        Assert.Equal(6, result.ByHour.Count(x => x.RecordedEntries == 0));
 
         var expectedPeakHour = result.ByHour
             .OrderByDescending(x => x.RecordedEntries)

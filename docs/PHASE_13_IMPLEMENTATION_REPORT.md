@@ -152,3 +152,21 @@ The previous foundation gaps now have a connected hosted update execution path: 
 The test project now declares `IsTestProject=true`. Before this correction, `dotnet test` could exit zero while MSBuild explicitly skipped tests. With the correction, the project and tests build, but VSTest again stalls after matching the test assembly and before discovery/results in the sandbox. Do not count those xUnit cases. The full solution Release build passed with 0 warnings and 0 errors. No test, installer, service or updater execution is claimed.
 
 A managed benchmark exception wrapper was added and existing synthetic attendance aggregation benchmark now emits structured diagnostics. No `Bench.exe` source or matching crash evidence was found and no `Bench.exe` was launched; its prior exception remains unexplained. No new performance measurements are claimed.
+
+## Prompt 77 owner baseline and current-source correction
+
+Owner reported on checkpoint `9b78051`: 394 discovered, 343 passed, 8 failed, 43 skipped. The 43 skipped are separate from passes. Six updater lifecycle tests failed because their synthetic backup timestamp was a fixed noon while `TimeProvider.System` was earlier; production correctly rejects future backup verification. The fixture now uses a fixed test clock and a separate regression preserves future-backup rejection. The mismatch fixture now uses a different hash. The attendance benchmark had only 18 observed hour groups because its confirmed flag excluded `i % 24` hours divisible by 4. The aggregation contract now emits stable 24/7/168 axes including zeros. Journal reparse validation uses the ordinary-user junction helper and an explicit conditional skip attribute.
+
+Bootstrap source now reads protected, versioned runtime/setup credentials in Windows-service mode, uses current-user DPAPI for the pre-provisioned Data Protection key ring, validates certificate fingerprint/private-key availability, and configures loopback-only HTTPS. It refuses absent/tampered configuration and does not run migrations or mutate services/accounts/certificates/ACLs.
+
+Current-source full Release build: succeeded, 0 warnings and 0 errors. PowerShell AST parsing and `git diff --check` passed. Focused VSTest matched the test assembly then stalled before discovery/results; interrupted after 20 seconds. No current xUnit results are claimed. Changes compile but are not test-verified. The owner must rerun the corrected source in normal Developer PowerShell.
+
+Operational limitations remain: MSI service account still LocalService and services disabled; no protected-config provisioning UI/CLI, dedicated-account/key reenrollment, migration runner, concrete update backup/service/MSI/health/rollback providers, live service readiness, installer recovery or isolated install/update qualification. No machine operations were run. No commercial-readiness claim is made.
+
+### Prompt 77 current-source addendum
+
+`ProtectedLocalDeploymentConfigurationProvider` now reads and writes bounded authenticated Data Protection payloads with separate runtime and setup database roles. Local API service mode requires pre-provisioned protected config and a DPAPI key ring, validates an installed TLS certificate fingerprint/private-key access, rejects configured non-TLS listeners, and binds HTTPS to loopback. `AuthorizedLocalMigrationRunner` and the three-flag Local API command use the protected setup role and do not start the web host. The migration path is explicit source, not executed or installer-integrated; it does not establish backup safety or database qualification.
+
+Current Release build: passed, 0 warnings/0 errors. Current focused and full backend test attempts each matched the test DLL and stalled before discovery/results, then were interrupted (0 cases executed/reported in either run). Therefore the owner's 394/343/8/43 run at `9b78051` remains the last actual xUnit result and does not verify these changes. The PowerShell files received parser-only validation. No machine or database operation was performed.
+
+The eight baseline failures have source/fixture corrections, including an additional future-backup rejection regression and attendance zero-grid coverage. They remain unconfirmed until the owner runs the exact committed source in normal Developer PowerShell.

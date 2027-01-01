@@ -30,6 +30,83 @@ function Assert-GymvorynNoReparseTraversal {
     }
 }
 
+function ConvertTo-GymvorynServiceIdentity {
+    param([Parameter(Mandatory)][string]$Identity)
+    $value = $Identity.Trim()
+    if ($value -match '^\.\\([A-Za-z][A-Za-z0-9_.-]{0,19})$') {
+        return ($env:COMPUTERNAME + '\' + $Matches[1]).ToUpperInvariant()
+    }
+    if ($value -match '^[A-Za-z0-9.-]{1,63}\\([A-Za-z][A-Za-z0-9_.-]{0,19})$') {
+        return $value.ToUpperInvariant()
+    }
+    if ($value -match '^[A-Za-z0-9.-]{1,63}\\([A-Za-z][A-Za-z0-9_.-]{0,59}\$$)') {
+        return $value.ToUpperInvariant()
+    }
+    throw 'Service identity must be an explicitly provisioned local named account or a domain gMSA.'
+}
+
+function Assert-GymvorynSharedServiceIdentity {
+    param(
+        [Parameter(Mandatory)][string]$Expected,
+        [Parameter(Mandatory)][string]$LocalApi,
+        [Parameter(Mandatory)][string]$DeviceWorker
+    )
+    $normalizedExpected = ConvertTo-GymvorynServiceIdentity $Expected
+    $normalizedApi = ConvertTo-GymvorynServiceIdentity $LocalApi
+    $normalizedWorker = ConvertTo-GymvorynServiceIdentity $DeviceWorker
+    if ($normalizedExpected -ne $normalizedApi -or $normalizedExpected -ne $normalizedWorker) {
+        throw 'Both services must use the same explicitly provisioned dedicated account.'
+    }
+    return $normalizedExpected
+}
+
+function Get-GymvorynBootstrapPreflight {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ConfigurationPath,
+        [Parameter(Mandatory)][string]$TlsCertificateThumbprint,
+        [Parameter(Mandatory)][string]$ExpectedRuntimeRole,
+        [Parameter(Mandatory)][string]$ExpectedMigrationRole,
+        [Parameter(Mandatory)][string]$ExpectedServiceIdentity,
+        [Parameter(Mandatory)][string]$LocalApiServiceIdentity,
+        [Parameter(Mandatory)][string]$DeviceWorkerServiceIdentity
+    )
+    # This provider only inspects already provisioned inputs. It never creates accounts,
+    # certificates, secrets, ACLs, services, or databases. Apply remains blocked until the
+    # supported protected-config and migration executors are supplied by an approved deployment.
+    if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'Windows deployment preflight is supported only on Windows.' }
+    if (-not [System.IO.Path]::IsPathFullyQualified($ConfigurationPath) -or
+        -not (Test-Path -LiteralPath $ConfigurationPath -PathType Leaf)) { throw 'Protected configuration file is unavailable.' }
+    Assert-GymvorynNoReparseTraversal -Path $ConfigurationPath
+    if ($TlsCertificateThumbprint -notmatch '^(?i)[0-9a-f]{64}$') { throw 'TLS certificate identifier must be a SHA-256 certificate fingerprint.' }
+    if ($ExpectedRuntimeRole -notmatch '^gym_(local|cloud)$' -or $ExpectedMigrationRole -notmatch '^gym_(local|cloud)_setup$') {
+        throw 'Database role names are not an approved runtime/setup pair.'
+    }
+    $serviceIdentity = Assert-GymvorynSharedServiceIdentity -Expected $ExpectedServiceIdentity `
+        -LocalApi $LocalApiServiceIdentity -DeviceWorker $DeviceWorkerServiceIdentity
+    $certificate = Get-ChildItem Cert:\LocalMachine\My | Where-Object {
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        try { $fingerprint = [BitConverter]::ToString($sha256.ComputeHash($_.RawData)).Replace('-', '') }
+        finally { $sha256.Dispose() }
+        $fingerprint -ieq $TlsCertificateThumbprint -and $_.HasPrivateKey -and
+        $_.NotBefore -le [DateTime]::Now -and $_.NotAfter -gt [DateTime]::Now
+    } | Select-Object -First 1
+    if (-not $certificate) { throw 'A current machine TLS certificate with an accessible private key is required.' }
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    if ((ConvertTo-GymvorynServiceIdentity $identity) -ne $serviceIdentity) {
+        throw 'Bootstrap must run under the intended service identity to validate current-user protected configuration and installation-key enrollment.'
+    }
+    return [pscustomobject]@{
+        Status = 'InputsPresentButNotAuthorizedForApply'
+        RuntimeRole = $ExpectedRuntimeRole
+        MigrationRole = $ExpectedMigrationRole
+        ServiceIdentity = $serviceIdentity
+        CertificateThumbprint = $certificate.Thumbprint
+        CanApply = $false
+        Blocker = 'No reviewed protected-config decoder or restricted migration executor is wired; input inspection does not authorize migration or service changes.'
+    }
+}
+
 function Invoke-GymvorynBootstrap {
     [CmdletBinding()]
     param(
@@ -48,7 +125,7 @@ function Invoke-GymvorynBootstrap {
         if (-not (Test-Path -LiteralPath (Join-Path $payload $name) -PathType Leaf)) { throw "Required payload is missing: $name" }
     }
     if (-not $Apply) {
-        return [pscustomobject]@{ Status = 'Validated'; Target = $target; WritesPerformed = $false; Blockers = @('Service/database/TLS readiness must be checked by an approved deployment operator.') }
+        return [pscustomobject]@{ Status = 'Validated'; Target = $target; WritesPerformed = $false; Blockers = @('Protected configuration, service identity, TLS private-key access and authorized migration execution are not provisioned by this source.') }
     }
     if (-not $Confirmed) { throw 'Apply mode requires explicit owner confirmation.' }
     if (-not $Operator -or -not $Operator.PSObject.Methods['ValidateDeployment'] -or

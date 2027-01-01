@@ -257,9 +257,31 @@ public sealed class BusinessAnalyticsTests
         Assert.Equal(2,report.UniqueMembers);
         Assert.Equal(18,report.PeakHour);
         Assert.Equal(new AttendanceHour(18,2,1),Assert.Single(report.ByHour,x=>x.Hour==18));
+        Assert.Equal(24,report.ByHour.Length);
+        Assert.Equal(7,report.ByWeekday.Length);
+        Assert.Equal(168,report.ByWeekdayHour.Length);
         Assert.Contains(new AttendanceWeekday(4,2,1),report.ByWeekday);
         Assert.Contains(new AttendanceWeekday(7,1,1),report.ByWeekday);
         Assert.Equal(new AttendanceHeatCell(4,18,2,1),Assert.Single(report.ByWeekdayHour,x=>x.IsoDay==4&&x.Hour==18));
+        Assert.Equal(new AttendanceHour(0,0,0),Assert.Single(report.ByHour,x=>x.Hour==0));
+        Assert.Equal(new AttendanceWeekday(1,0,0),Assert.Single(report.ByWeekday,x=>x.IsoDay==1));
+        Assert.Equal(new AttendanceHeatCell(1,0,0,0),Assert.Single(report.ByWeekdayHour,x=>x.IsoDay==1&&x.Hour==0));
+    }
+
+    [Fact]
+    public void EmptyAttendanceStillReturnsStableLocalTimeAxesAndNoPeak()
+    {
+        var range=new AnalyticsRange(new(2026,12,28),new(2027,1,3));
+        var report=AttendanceTimeAnalyticsBuilder.Build(range,[]);
+
+        Assert.Equal(0,report.RecordedEntries);
+        Assert.Equal(0,report.UniqueMembers);
+        Assert.Null(report.PeakHour);
+        Assert.Equal(Enumerable.Range(0,24),report.ByHour.Select(x=>x.Hour));
+        Assert.All(report.ByHour,x=>Assert.Equal(new AttendanceHour(x.Hour,0,0),x));
+        Assert.Equal(Enumerable.Range(1,7),report.ByWeekday.Select(x=>x.IsoDay));
+        Assert.Equal(168,report.ByWeekdayHour.Length);
+        Assert.All(report.ByWeekdayHour,x=>Assert.Equal(0,x.RecordedEntries));
     }
 
     [Fact]

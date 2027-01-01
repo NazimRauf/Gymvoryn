@@ -278,3 +278,18 @@ See `docs/roadmap/PHASE_13_REQUIREMENTS.md` and `docs/PHASE_13_IMPLEMENTATION_RE
 - MSI continues to install both services disabled under shared `NT AUTHORITY\LocalService`. That profile is low privilege but is not the requested dedicated Gymvoryn service identity. Owner/operator must provision and approve the shared least-privilege service profile, validate profile/key ACLs, and perform authorized installation-key re-enrollment under the final identity; do not export/copy the old key.
 - Protected runtime DB credential, separate migration credential, trusted TLS configuration, migration authorization, service readiness/failure recovery and customer-data preservation remain unimplemented for production. No machine changes were made.
 - Test project metadata was corrected; current xUnit did not execute because sandbox VSTest stalled before discovery. Full Release build is source evidence only. The managed benchmark harness is unit-test source, not a measured benchmark result.
+
+## Prompt 77 corrections and gates
+
+- Owner baseline at `9b78051`: 394 discovered, 343 passed, 8 failed, 43 skipped. Six lifecycle tests used system time against a fixed future fake backup and one mismatch fixture used the same manifest hash. Fixtures and regressions are corrected; stable attendance axes and the junction conditional skip are corrected. Current source has not produced a VSTest result in the sandbox.
+- Windows service mode now fail-closes on absent/invalid authenticated protected config and uses loopback HTTPS with a certificate fingerprint. This is source only. The MSI still specifies shared `LocalService`; dedicated shared account provisioning, SCM account configuration, installation CNG key re-enrollment, key/profile ACLs and service readiness/recovery remain missing.
+- No supported deployment-config provisioning CLI/UI, authorized migration operator/execution, migration/runtime credential lifecycle, full TLS chain/SAN validation, isolated Windows installer testing, or customer-data-preservation qualification exists. Bootstrap Apply must remain disabled.
+- Updater remains disabled until concrete, qualified pre-upgrade backup, SCM service coordinator, verified MSI handoff, health and application-only rollback providers are registered. Signing/feed trust and recovery qualification remain open.
+- No machine changes, migrations, certificates or services were performed. Do not interpret a clean build as test, database, or deployment qualification.
+
+### Prompt 77 current-source qualification addendum
+
+- The owner baseline at `9b78051` has 8 failures. Current source includes fixes, but no current xUnit cases ran: focused and full backend invocations stalled after assembly matching and were interrupted. The owner must execute the exact normal Developer PowerShell command recorded in `docs/roadmap/CURRENT_TASK.md` against the rebuilt commit.
+- A local EF migration entry point now requires three explicit flags and protected `gym_local_setup` credentials. It has not been run, is not wired to MSI, and does not verify a pre-migration backup. Database execution, cloud/local migration boundaries, forced RLS and restricted grants remain release blockers.
+- The Local API now requires pre-provisioned protected configuration and a DPAPI key-ring under its process identity in Windows-service mode, and configures loopback HTTPS by certificate fingerprint. Provisioning, trust-chain/SAN validation, ACLs, final service identity and startup/recovery remain unqualified.
+- A zero-warning/zero-error Release build is current source compilation evidence only. No live installation, update, migration, database, certificate, service or recovery operation was performed.

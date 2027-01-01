@@ -205,15 +205,23 @@ public static class AttendanceTimeAnalyticsBuilder
             rows.Select(x=>x.Operation).Distinct().Count()!=rows.Length)
             throw new InvalidDataException("Duplicate or invalid attendance time fact.");
         var timed=rows.Where(x=>x.LocalHour.HasValue).ToArray();
-        var byHour=timed.GroupBy(x=>x.LocalHour!.Value).Select(g=>new AttendanceHour(g.Key,g.Count(),g.Select(x=>x.Member).Distinct().Count()))
-            .OrderBy(x=>x.Hour).ToArray();
-        var byWeekday=rows.GroupBy(x=>((int)x.Day.DayOfWeek+6)%7+1)
-            .Select(g=>new AttendanceWeekday(g.Key,g.Count(),g.Select(x=>x.Member).Distinct().Count()))
-            .OrderBy(x=>x.IsoDay).ToArray();
-        var heat=timed.GroupBy(x=>(IsoDay:((int)x.Day.DayOfWeek+6)%7+1,Hour:x.LocalHour!.Value))
-            .Select(g=>new AttendanceHeatCell(g.Key.IsoDay,g.Key.Hour,g.Count(),g.Select(x=>x.Member).Distinct().Count()))
-            .OrderBy(x=>x.IsoDay).ThenBy(x=>x.Hour).ToArray();
-        int? peak=byHour.Length==0?null:byHour.OrderByDescending(x=>x.RecordedEntries).ThenBy(x=>x.Hour).First().Hour;
+        var observedHours=timed.GroupBy(x=>x.LocalHour!.Value)
+            .ToDictionary(g=>g.Key,g=>new AttendanceHour(g.Key,g.Count(),g.Select(x=>x.Member).Distinct().Count()));
+        var observedWeekdays=rows.GroupBy(x=>((int)x.Day.DayOfWeek+6)%7+1)
+            .ToDictionary(g=>g.Key,g=>new AttendanceWeekday(g.Key,g.Count(),g.Select(x=>x.Member).Distinct().Count()));
+        var observedHeat=timed.GroupBy(x=>(IsoDay:((int)x.Day.DayOfWeek+6)%7+1,Hour:x.LocalHour!.Value))
+            .ToDictionary(g=>g.Key,g=>new AttendanceHeatCell(g.Key.IsoDay,g.Key.Hour,g.Count(),g.Select(x=>x.Member).Distinct().Count()));
+
+        // Reporting axes stay stable even when a period has no observation in some
+        // hour/day. Charts and exports therefore keep a consistent shape.
+        var byHour=Enumerable.Range(0,24).Select(hour=>observedHours.GetValueOrDefault(hour)
+            ??new AttendanceHour(hour,0,0)).ToArray();
+        var byWeekday=Enumerable.Range(1,7).Select(day=>observedWeekdays.GetValueOrDefault(day)
+            ??new AttendanceWeekday(day,0,0)).ToArray();
+        var heat=(from day in Enumerable.Range(1,7)
+                  from hour in Enumerable.Range(0,24)
+                  select observedHeat.GetValueOrDefault((day,hour))??new AttendanceHeatCell(day,hour,0,0)).ToArray();
+        int? peak=timed.Length==0?null:byHour.OrderByDescending(x=>x.RecordedEntries).ThenBy(x=>x.Hour).First().Hour;
         return new(rows.Length,rows.Select(x=>x.Member).Distinct().Count(),peak,byHour,byWeekday,heat);
     }
 }

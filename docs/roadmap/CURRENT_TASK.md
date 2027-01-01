@@ -204,3 +204,47 @@ $testExit = $LASTEXITCODE
 ```
 
 For the focused tests first, add `--filter 'FullyQualifiedName~UpdateLifecycleTests.HostedWorkerRecoversStagedOperationWhenFeedIsUnavailable|FullyQualifiedName~UpdateLifecycleTests.DisabledHostedWorkerDoesNotDiscoverOrResumeOperations|FullyQualifiedName~ProtectedFileUpdateLifecycleStoreTests.ResumableScanReturnsOldestNonterminalRecordsAndRejectsTampering|FullyQualifiedName~ManagedBenchmarkRunnerTests'`. The checked-in test-project flag makes this an actual xUnit run rather than an MSBuild no-op. Record the actual assembly revision and counts.
+
+## Prompt 77 continuation from `9b78051`
+
+- Owner's separate external baseline: 394 discovered, 343 passed, 8 failed, 43 skipped. Six lifecycle failures were due to system clock versus a fixed future fake-backup timestamp; package-mismatch fixture used the manifest's same hash. Corrected fixtures preserve future-backup rejection and use a truly mismatched package hash.
+- Attendance API emitted sparse groups (18 observed hours) because the fixture excluded six hours. Backend now emits stable 24 hours/7 ISO weekdays/168 heat cells including zero values. Reparse-point test uses shared normal-user junction fixture and explicit xUnit skip attribute.
+- Windows service mode now requires protected deployment config and DPAPI key ring, separate runtime/setup database roles, a configured local-machine TLS cert reference and loopback HTTPS. Bootstrap preflight checks one shared named-account/gMSA identity. No privileged setup occurs.
+- Current full Release build passed (0 warnings, 0 errors); PowerShell AST parse and whitespace check passed. Current focused xUnit attempt stalled after assembly match before discovery/results (0 executed; no result summary). Do not claim zero failures from source compilation.
+- Next: run focused and complete backend xUnit in normal Visual Studio 2026 Developer PowerShell using the command below. Confirm all eight owner-reported failures are resolved on the current source. Separately validate installer provisioning/migrations and updater adapters; these remain incomplete and fail closed.
+
+Current-source external PowerShell commands (run from repository root in normal VS 2026 Developer PowerShell):
+
+```powershell
+$env:NUGET_PACKAGES = 'C:\Users\Techno One IT\.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --filter 'FullyQualifiedName~Gymvoryn.Tests.Updates.UpdateLifecycleTests|FullyQualifiedName~Gymvoryn.Tests.Updates.ProtectedFileUpdateLifecycleStoreTests|FullyQualifiedName~Gymvoryn.Tests.Reporting.AttendanceAnalyticsMicrobenchmarkTests|FullyQualifiedName~Gymvoryn.Tests.Reporting.BusinessAnalyticsTests.AggregatesAttendanceByLocalHourAndIsoWeekdayWithoutCountingUniqueMemberTwice|FullyQualifiedName~Gymvoryn.Tests.Reporting.BusinessAnalyticsTests.EmptyAttendanceStillReturnsStableLocalTimeAxesAndNoPeak|FullyQualifiedName~Gymvoryn.Tests.Installer.ProtectedLocalDeploymentConfigurationTests' --logger 'console;verbosity=normal'
+$focusedExit = $LASTEXITCODE
+"Focused xUnit exit: $focusedExit"
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --logger 'console;verbosity=normal'
+$fullExit = $LASTEXITCODE
+"Full backend xUnit exit: $fullExit"
+```
+
+Capture full discovered/passed/failed/skipped output for this current HEAD. Do not include skipped cases as passes.
+
+### Prompt 77 current-source closeout addendum
+
+- Owner's source-baseline xUnit run at `9b78051` remains **394 discovered, 343 passed, 8 failed, 43 skipped**. It is not a result for this worktree.
+- Fixes in the current worktree address all eight reported failures: six updater lifecycle fixture failures (fixed clock for the synthetic verified backup; deliberately mismatched package digest; future backup timestamp remains a fail-closed regression), one attendance grid fixture/contract mismatch (the public aggregate now emits the complete 24-hour/7-weekday/168-cell axes with zero buckets and preserves null peak for no timed rows), and the reparse-point test's privilege-dependent symbolic link (junction-based fixture with an explicit xUnit skip reason if junction creation is unavailable).
+- Added protected local deployment configuration source: bounded authenticated Data Protection payload, distinct `gym_local` and `gym_local_setup` credentials, unsafe connection-option rejection, VerifyFull for non-loopback database connections, SHA-256 TLS certificate lookup, and loopback HTTPS-only installed Kestrel profile. Windows service mode requires pre-provisioned config and DPAPI-protected key-ring paths and fails closed if these are absent or invalid.
+- Added an explicit `--migrate-local --authorize-local-migration --confirm-local-migration` Local API path. It loads the protected setup role under the current Windows identity and runs the local EF migrations without starting the API host. Migration was **not** executed; this path has no automatic backup qualification and must only be used by an authorized operator against an approved isolated target after recovery protection is established.
+- Current worktree Release solution build: **passed, 0 warnings, 0 errors** (`dotnet build .\Gymvoryn.slnx -c Release --no-restore`, process-scoped `NUGET_PACKAGES` set to the existing user cache).
+- Focused test invocation matched the backend test assembly, then produced no discovery/case results; it was interrupted after a bounded wait (exit 1, **0 tests executed/reported**). A separate full backend invocation behaved the same and was interrupted after 25 seconds (**0 tests executed/reported**). These are runner stalls, not pass/fail test results. Owner must run the current rebuilt assembly in normal Visual Studio Developer PowerShell using the command below.
+- PowerShell bootstrap tests were not executed. The two changed PowerShell files were parser-checked only. No services, certificates, ACLs, accounts, databases, or installer operations were performed.
+
+Exact current-source owner verification command (normal Visual Studio 2026 Developer PowerShell, repository root):
+
+```powershell
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --no-restore --logger 'console;verbosity=normal'
+$testExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
+"Backend xUnit exit: $testExit"
+```
+
+Expected confirmation is a newly reported test run for the exact committed source; do not infer the eight are fixed from compilation. Bootstrap Apply remains disabled: MSI still installs disabled LocalService services, and there is no supported protected-config provisioning workflow or dedicated service identity/key reenrollment. The Local API migration command is source-present but not a replacement for operator-owned service, credential, TLS, backup, and database qualification.
