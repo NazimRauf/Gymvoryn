@@ -271,3 +271,5 @@ Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 ```
 
 Installer source review found no safe concrete service-account/credential adapter to add without an owner-selected account model and provisioning channel. MSI still creates disabled LocalService services and the bootstrap's real operator refuses Apply. Required owner inputs are: approve local named account versus domain gMSA; authorize final-identity installation-key enrollment; define secret-safe protected config/TLS provisioning and ACL custody; and approve a pre-migration backup/recovery policy. MSI command lines and logs must not carry secrets. Until these are supplied and qualified, don't enable services or migrations.
+
+Prompt 78 source checkpoint: `02a58c33c03710278535955d50f7be4c68244bf5` (`Make staged update recovery test deterministic`). Test source awaits persisted completion and feed-failure observation before assertions. Test execution remains unverified in the sandbox; the owner-run command is above.
