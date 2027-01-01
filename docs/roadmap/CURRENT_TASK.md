@@ -250,3 +250,24 @@ Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 Expected confirmation is a newly reported test run for the exact committed source; do not infer the eight are fixed from compilation. Bootstrap Apply remains disabled: MSI still installs disabled LocalService services, and there is no supported protected-config provisioning workflow or dedicated service identity/key reenrollment. The Local API migration command is source-present but not a replacement for operator-owned service, credential, TLS, backup, and database qualification.
 
 Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment bootstrap and fix regressions`). This commit contains the current-source Prompt 77 test-fixture corrections, protected config/migration source, and validation record. It does not establish xUnit results or live deployment qualification.
+
+## Prompt 78 continuation from `881af49`
+
+Owner's external xUnit result at source checkpoint `881af49`: **401 discovered, 357 passed, 1 failed, 43 PostgreSQL-dependent skipped**. The single failure reported at `UpdateLifecycleTests.cs:165` expected one install and observed zero in `HostedWorkerRecoversStagedOperationWhenFeedIsUnavailable`.
+
+Root cause is test synchronization: `BackgroundService.StartAsync` does not promise that its asynchronous initial tick has finished when it returns. The staged record is already eligible for recovery without a fresh offer; the worker resumes it first, then attempts feed discovery and catches the synthetic `IOException`. The test now waits, with a five-second bound, for the persisted `Completed` state and observed feed failure before checking one backup, one install, and one discovery call. Production security, signature checks, and backup verification were unchanged.
+
+Current source verification: test-project Release build passed (0 warnings/errors); full solution Release build passed (0 warnings/errors). Focused xUnit and full backend xUnit each matched the test DLL and stalled before discovery/results, then were interrupted after bounded waits. **0 tests executed/reported in this environment.** Owner must rerun current source in normal Developer PowerShell:
+
+```powershell
+$env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --filter 'FullyQualifiedName~UpdateLifecycleTests.HostedWorkerRecoversStagedOperationWhenFeedIsUnavailable' --logger 'console;verbosity=normal'
+$focusedExit = $LASTEXITCODE
+"Focused xUnit exit: $focusedExit"
+dotnet test .\Gymvoryn.Tests\Gymvoryn.Tests.csproj -c Release --logger 'console;verbosity=normal'
+$fullExit = $LASTEXITCODE
+Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
+"Full backend xUnit exit: $fullExit"
+```
+
+Installer source review found no safe concrete service-account/credential adapter to add without an owner-selected account model and provisioning channel. MSI still creates disabled LocalService services and the bootstrap's real operator refuses Apply. Required owner inputs are: approve local named account versus domain gMSA; authorize final-identity installation-key enrollment; define secret-safe protected config/TLS provisioning and ACL custody; and approve a pre-migration backup/recovery policy. MSI command lines and logs must not carry secrets. Until these are supplied and qualified, don't enable services or migrations.

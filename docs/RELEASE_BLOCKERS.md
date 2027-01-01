@@ -293,3 +293,9 @@ See `docs/roadmap/PHASE_13_REQUIREMENTS.md` and `docs/PHASE_13_IMPLEMENTATION_RE
 - A local EF migration entry point now requires three explicit flags and protected `gym_local_setup` credentials. It has not been run, is not wired to MSI, and does not verify a pre-migration backup. Database execution, cloud/local migration boundaries, forced RLS and restricted grants remain release blockers.
 - The Local API now requires pre-provisioned protected configuration and a DPAPI key-ring under its process identity in Windows-service mode, and configures loopback HTTPS by certificate fingerprint. Provisioning, trust-chain/SAN validation, ACLs, final service identity and startup/recovery remain unqualified.
 - A zero-warning/zero-error Release build is current source compilation evidence only. No live installation, update, migration, database, certificate, service or recovery operation was performed.
+
+## Prompt 78 updated blockers
+
+- The owner-reported failure is attributed to the test asserting before `BackgroundService` completed its asynchronous initial poll. The revised test waits for persisted completion and feed failure. Current test execution remains unverified because sandbox VSTest stalls before discovery/results; don't mark the failure resolved until the owner reruns current source.
+- Dedicated service account selection/provisioning, installation-key enrollment under final identity, secret-safe protected DB/TLS configuration, verified pre-migration backup, migrations, SCM start/readiness, customer-data preservation and installer recovery remain unimplemented or unqualified. Existing MSI services stay disabled and the concrete bootstrap operator refuses Apply.
+- Owner must choose local named account vs gMSA and approve the protected provisioning/key enrollment/backup policy. No machine operation, database migration or security setting change was made.

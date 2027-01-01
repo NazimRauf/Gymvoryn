@@ -172,3 +172,11 @@ Current Release build: passed, 0 warnings/0 errors. Current focused and full bac
 The eight baseline failures have source/fixture corrections, including an additional future-backup rejection regression and attendance zero-grid coverage. They remain unconfirmed until the owner runs the exact committed source in normal Developer PowerShell.
 
 Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment bootstrap and fix regressions`). This commit contains the current-source Prompt 77 test-fixture corrections, protected config/migration source, and validation record. It does not establish xUnit results or live deployment qualification.
+
+## Prompt 78 — hosted recovery race and installer boundary
+
+Owner xUnit result at `881af49`: 401 discovered, 357 passed, 1 failed, 43 PostgreSQL-dependent skipped. The one failure at `UpdateLifecycleTests.cs:165` was a test race: it asserted immediately after `BackgroundService.StartAsync`, which does not await completion of the async worker's first poll. A persisted Staged operation is eligible for recovery with no fresh feed offer. `UpdateLifecycleWorker` resumes and validates that record before attempting discovery; a discovery `IOException` is caught after recovery. The test now awaits a completion signal plus the observed discovery failure with a five-second bound and asserts one verified-backup call and one installer handoff.
+
+The updated test project and full Release solution both built with 0 warnings and 0 errors. Focused and full backend xUnit attempts matched the test assembly but stalled before discovery/results and were interrupted; current executed/pass/fail/skip counts are unavailable, and 0 current cases were counted.
+
+Installer review found no safe service-account integration contract already present. MSI source and validator require disabled LocalService services; the bootstrap's real deployment operator refuses Apply. Enabling an arbitrary local account or gMSA requires owner-selected identity semantics, safe credential provisioning, authorized installation-key enrollment under that identity, and tested ACL/key access. A verified backup/recovery gate, authorized schema migration, service readiness and install rollback also remain open. No machine or database actions occurred.

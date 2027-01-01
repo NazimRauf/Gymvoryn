@@ -186,3 +186,10 @@ Remaining installer gates: MSI still installs both disabled services as `LocalSe
 - **Externally unverified:** current test results, PowerShell bootstrap script execution, database migration/RLS, Windows service/installer operation, certificate private-key ACLs, recovery, updater adapters and package signing. Preserve all prior release gates.
 
 Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment bootstrap and fix regressions`). This commit contains the current-source Prompt 77 test-fixture corrections, protected config/migration source, and validation record. It does not establish xUnit results or live deployment qualification.
+
+## Prompt 78 regression and installer integration status
+
+- **Implemented, build-verified:** hosted recovery regression waits for asynchronously persisted completion and separately observes temporary feed failure. It asserts the eligible staged operation still passes backup validation and installs once. No production update security behavior was changed.
+- **xUnit unverified:** owner baseline had 401 discovered / 357 passed / 1 failed / 43 skipped at `881af49`. Focused and full current-source test runs stall after assembly matching with zero test results in this sandbox. Owner needs to verify the revised test against the committed source.
+- **Installer source remains incomplete:** protected local config and explicit migration path exist, but MSI registers disabled LocalService services and bootstrap's concrete operator refuses Apply. A dedicated identity, provisioning channel, authorized installation-key enrollment under final identity, verified pre-migration recovery, service readiness and rollback are not integrated.
+- **Owner decisions needed:** local named account versus domain gMSA; safe secret/protected-config provisioning and ACL custody; authorization to enroll the installation identity; backup/recovery policy for migration and failed install. No live operation was performed.

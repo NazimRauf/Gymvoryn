@@ -370,3 +370,10 @@ Current focused updater VSTest still matched one test assembly but returned no t
 - Current full solution Release build passed with 0 warnings and 0 errors. This verifies compilation only. No SQL migrations, RLS, Windows services, or installer/updater activity ran.
 
 Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment bootstrap and fix regressions`). This commit contains the current-source Prompt 77 test-fixture corrections, protected config/migration source, and validation record. It does not establish xUnit results or live deployment qualification.
+
+## Prompt 78
+
+- Owner external result at `881af49`: 401 discovered, 357 passed, 1 failed, 43 skipped. This is historical evidence for that checkpoint only.
+- Root cause was a race in `HostedWorkerRecoversStagedOperationWhenFeedIsUnavailable`: the test asserted immediately after `BackgroundService.StartAsync`, before the async initial tick completed. A staged row is resumed before feed discovery and doesn't require a new offer. Test now waits on persisted completion and feed-failure observation (5-second bound), retaining backup/install/feed-call assertions.
+- Test project and full Release solution builds passed with 0 warnings/0 errors. Focused and consolidated xUnit calls still stalled before discovery/results in this sandbox; no current test cases were counted.
+- No safe MSI integration can provision the requested dedicated account until the owner approves the account model and secret/key enrollment channel. The existing MSI remains disabled under LocalService; bootstrap real operator fails closed. No machine changes.

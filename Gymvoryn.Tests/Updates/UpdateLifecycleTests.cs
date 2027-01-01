@@ -156,14 +156,18 @@ public sealed class UpdateLifecycleTests
         };
         Assert.True(await f.Store.TryCreateAsync(staged, default));
 
-        var worker = new UpdateLifecycleWorker(f.Lifecycle(), f.Store, new UnavailableDiscovery(),
+        var discovery = new UnavailableDiscovery();
+        var worker = new UpdateLifecycleWorker(f.Lifecycle(), f.Store, discovery,
             TimeProvider.System, NullLogger<UpdateLifecycleWorker>.Instance, "worker-a", "1.2.0", true,
             TimeSpan.FromSeconds(15));
         await worker.StartAsync(default);
         try
         {
+            await Task.WhenAll(f.Store.Completed.Task, discovery.FailureObserved.Task)
+                .WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(1, f.Installer.InstallCalls);
             Assert.Equal(1, f.Backup.Calls);
+            Assert.Equal(1, discovery.Calls);
             Assert.Equal(UpdateLifecycleStatus.Completed, (await f.Store.GetAsync(f.Operation, default))!.Status);
         }
         finally { await worker.StopAsync(new CancellationTokenSource(TimeSpan.FromSeconds(2)).Token); }
@@ -241,13 +245,23 @@ public sealed class UpdateLifecycleTests
 
     private sealed class UnavailableDiscovery : IAuthenticatedUpdateDiscovery
     {
+        internal int Calls;
+        internal TaskCompletionSource<bool> FailureObserved { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task<AuthenticatedUpdateOffer?> DiscoverAsync(CancellationToken cancellationToken) =>
-            Task.FromException<AuthenticatedUpdateOffer?>(new IOException("synthetic feed unavailable"));
+            DiscoverUnavailableAsync();
+
+        private Task<AuthenticatedUpdateOffer?> DiscoverUnavailableAsync()
+        {
+            Calls++;
+            FailureObserved.TrySetResult(true);
+            return Task.FromException<AuthenticatedUpdateOffer?>(new IOException("synthetic feed unavailable"));
+        }
     }
 
     private sealed class FakeStore : IUpdateLifecycleStore
     {
         private readonly Dictionary<Guid, UpdateLifecycleRecord> rows = [];
+        internal TaskCompletionSource<bool> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task<UpdateLifecycleRecord?> GetAsync(Guid operationId, CancellationToken cancellationToken) =>
             Task.FromResult(rows.GetValueOrDefault(operationId));
@@ -286,6 +300,7 @@ public sealed class UpdateLifecycleTests
                 current.LeaseOwner != workerId || record.Revision != expectedRevision + 1)
                 return Task.FromResult(false);
             rows[record.OperationId] = record;
+            if (record.Status == UpdateLifecycleStatus.Completed) Completed.TrySetResult(true);
             return Task.FromResult(true);
         }
 
