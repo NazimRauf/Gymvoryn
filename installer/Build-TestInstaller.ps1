@@ -1,6 +1,18 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^\d{1,3}\.\d{1,3}\.\d{1,3}$')][string]$Version,
+    [Parameter(Mandatory)]
+    [ValidateScript({
+        if ($_ -notmatch '^\d+\.\d+\.\d+$') { return $false }
+        $parts = $_.Split('.')
+        [long]$major = 0
+        [long]$minor = 0
+        [long]$build = 0
+        return [long]::TryParse($parts[0], [ref]$major) -and
+            [long]::TryParse($parts[1], [ref]$minor) -and
+            [long]::TryParse($parts[2], [ref]$build) -and
+            $major -le 255 -and $minor -le 255 -and $build -le 65535
+    })]
+    [string]$Version,
     [Parameter(Mandatory)][uri]$LocalOrigin,
     [Parameter(Mandatory)][ValidateSet('Covered', 'Exempt')][string]$WiXFeeStatus,
     [string]$WiXCoverageEvidence,
