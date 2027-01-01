@@ -296,3 +296,5 @@ $fullExit = $LASTEXITCODE
 Remove-Item Env:NUGET_PACKAGES -ErrorAction SilentlyContinue
 "Full backend xUnit exit: $fullExit"
 ```
+
+Checkpoint: `ca5a100` (`Provision dedicated local service identity`). This local commit contains the service-account provisioner, Local API/Device Worker identity guards, confirmed bootstrap entry point, pure policy tests, and the Prompt 80 source/verification record. It does not include `Gymvoryn.slnLaunch`, the Phase 10F report edit, or private untracked files.

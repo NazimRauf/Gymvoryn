@@ -204,3 +204,5 @@ Prompt 78 source checkpoint: `02a58c33c03710278535955d50f7be4c68244bf5` (`Make s
 - [ ] Windows account/LSA/SCM/profile ACL behavior and externally provisioned-account path require isolated Windows execution. No privileged operation was performed.
 - [ ] Authorized installation-key enrollment still uses the existing non-exportable LocalActivation CNG flow under the final service identity; that setup path has not been exercised or qualified. Never export or copy a key.
 - [ ] Protected DB/TLS provisioning, verified pre-migration backup, separate authorized migration, health/readiness and full install rollback remain outstanding. Keep services disabled until those checks are satisfied.
+
+Prompt 80 checkpoint: `ca5a100` (`Provision dedicated local service identity`). Source build and PowerShell parsing passed; focused xUnit did not reach discovery, and Windows provisioning was not run.
