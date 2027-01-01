@@ -397,3 +397,5 @@ The confirmed post-MSI bootstrap now provisions protected local deployment setti
 Local API service mode uses service-profile config defaults and exposes the existing activation path under the shared service identity. It does not export keys. Migration is fail-closed: the new gate requires a fresh verified installation-scoped full backup with declared complete coverage; the real branch and six-table backup exporters do not qualify. Program's migration command refuses to apply schemas until a full provider is wired. Neither service is started by these stages.
 
 Current verification: full solution Release build passed (0 warnings, 0 errors). Protected config/TLS and backup gate tests compile but xUnit host stalls before discovery (0 executed/reported). Bootstrap PowerShell AST parse passed; `Test-Bootstrap.ps1` execution was denied by script execution policy and policy was left unchanged. No TLS/DB/SCM/migration operation was performed.
+
+Prompt 81 checkpoint: `e86373c` (`Add protected post-install bootstrap stages`). Explicit staged-file review excluded the pre-existing launch/report edits and private untracked files.

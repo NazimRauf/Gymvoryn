@@ -218,3 +218,5 @@ Prompt 80 checkpoint: `ca5a100` (`Provision dedicated local service identity`). 
 - [ ] Execute Windows profile, certificate private-key ACL, CNG enrollment, MSI install/upgrade/repair/uninstall and service health workflows in an approved isolated Windows environment.
 
 Prompt 81 source build: full Release solution succeeded with 0 warnings/errors. Focused xUnit did not reach discovery. Bootstrap script AST parsing passed; script execution was blocked by policy without changing it.
+
+Prompt 81 implementation checkpoint: `e86373c` (`Add protected post-install bootstrap stages`). The Release solution build passed; xUnit did not reach discovery, PowerShell bootstrap tests were blocked by current execution policy, and no live machine/database operations occurred.
