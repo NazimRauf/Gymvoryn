@@ -2,6 +2,7 @@
 using Gymvoryn.Infrastructure.Persistence;
 using Gymvoryn.Infrastructure.Identity;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using System.Net;
 using System.Security;
@@ -77,6 +78,7 @@ namespace Gymvoryn.Local.API
                     !args.Contains("--confirm-local-migration", StringComparer.Ordinal) ||
                     args.Any(arg => arg is not ("--migrate-local" or "--authorize-local-migration" or "--confirm-local-migration")))
                     throw new InvalidOperationException("Local migration requires --migrate-local, --authorize-local-migration and --confirm-local-migration; no API host will start.");
+                if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Authorized local migration requires the protected Windows service profile.");
                 await RunAuthorizedLocalMigration();
                 return;
             }
@@ -173,9 +175,36 @@ namespace Gymvoryn.Local.API
             await app.RunAsync();
         }
 
-        private static Task RunAuthorizedLocalMigration()
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        private static async Task RunAuthorizedLocalMigration()
         {
-            throw new InvalidOperationException("Local migrations are blocked: no complete installation-scoped pre-migration backup provider is currently configured. Branch exports and limited logical dumps do not qualify; no migration was applied.");
+            if (!OperatingSystem.IsWindows())
+                throw new PlatformNotSupportedException("Authorized local migration requires the protected Windows service profile.");
+            LocalServiceIdentityProvisioner.ValidateCurrentSharedServiceIdentity();
+            var profile = LocalServiceIdentityProvisioner.GetCurrentServiceProfilePaths();
+            if (!Directory.Exists(profile.DataProtectionKeyRingPath))
+                throw new InvalidOperationException("The service-profile Data Protection key ring is unavailable; no migration was applied.");
+
+            var dataProtection = DataProtectionProvider.Create(new DirectoryInfo(profile.DataProtectionKeyRingPath),
+                options => options.ProtectKeysWithDpapi());
+            var protector = dataProtection.CreateProtector("Gymvoryn.LocalDeploymentConfiguration.v1");
+            var deployment = ProtectedLocalDeploymentConfigurationProvider.Load(profile.ProtectedConfigurationPath, protector);
+            using var certificate = ProtectedLocalDeploymentConfigurationProvider.OpenInstalledTlsCertificate(deployment);
+            var inspector = new NpgsqlLocalDatabaseInspector(deployment.LocalSetup);
+            var result = await AuthorizedLocalMigrationRunner.RunForInstallationAsync(deployment.LocalSetup,
+                ownerAuthorized: true, explicitConfirmation: true, inspector: inspector, owner: null,
+                fullBackupSource: null, storage: null, recoveryKeys: null,
+                migrate: async (connection, token) =>
+                {
+                    var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<LocalDbContext>();
+                    StoreOptions.Configure(options, connection, local: true);
+                    await using var db = new LocalDbContext(options.Options, new Gymvoryn.Application.Security.TenantGuard());
+                    await db.Database.MigrateAsync(token).ConfigureAwait(false);
+                }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+
+            if (result is not null)
+                throw new InvalidOperationException("Unexpected backup result on the fresh-install migration path.");
+            Console.WriteLine("Fresh empty database migrations completed. First-run activation and service readiness remain separate required steps.");
         }
 
         private static SecureString ReadHiddenSecret(string prompt)

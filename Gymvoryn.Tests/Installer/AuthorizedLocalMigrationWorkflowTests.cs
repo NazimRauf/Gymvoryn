@@ -13,20 +13,14 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
     [Fact]
     public async Task FreshEmptyDatabaseMigratesWithoutCreatingADataBackup()
     {
-        var storage = new FakeStorage();
-        var keys = new FakeKeys();
-        var sourceCalls = 0;
         var migrationCalls = 0;
 
         var result = await AuthorizedLocalMigrationRunner.RunForInstallationAsync(MigrationConnection,
             true, true, new FixedInspector(new(false, false, false, false, false, false, false)), null,
-            () => { sourceCalls++; return new FakeSource(Installation, complete: true); }, storage, keys,
-            (_, _) => { migrationCalls++; return Task.CompletedTask; });
+            fullBackupSource: null, storage: null, recoveryKeys: null,
+            migrate: (_, _) => { migrationCalls++; return Task.CompletedTask; });
 
         Assert.Null(result);
-        Assert.Equal(0, sourceCalls);
-        Assert.Equal(0, storage.PublishCalls);
-        Assert.Equal(0, storage.VerifyCalls);
         Assert.Equal(1, migrationCalls);
     }
 
@@ -62,6 +56,20 @@ public sealed class AuthorizedLocalMigrationWorkflowTests
                 (_, _) => { migrationCalls++; return Task.CompletedTask; }));
 
         Assert.Equal(0, storage.PublishCalls);
+        Assert.Equal(0, migrationCalls);
+    }
+
+    [Fact]
+    public async Task ExistingDatabaseWithoutBoundInstallationCannotUseFreshPath()
+    {
+        var migrationCalls = 0;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            AuthorizedLocalMigrationRunner.RunForInstallationAsync(MigrationConnection, true, true,
+                new FixedInspector(new(true, false, false, false, false, false, true)), owner: null,
+                fullBackupSource: null, storage: null, recoveryKeys: null,
+                migrate: (_, _) => { migrationCalls++; return Task.CompletedTask; }));
+
         Assert.Equal(0, migrationCalls);
     }
 

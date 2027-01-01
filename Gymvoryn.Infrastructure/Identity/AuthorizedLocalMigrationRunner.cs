@@ -22,15 +22,12 @@ public static class AuthorizedLocalMigrationRunner
     /// </summary>
     public static async Task<Manifest?> RunForInstallationAsync(string? migrationConnection,
         bool ownerAuthorized, bool explicitConfirmation, ILocalDatabaseInspector inspector,
-        Owner? owner, Func<IBackupSource> fullBackupSource, IBackupStorage storage,
-        IRecoveryKeys recoveryKeys, Func<string, CancellationToken, Task> migrate,
+        Owner? owner, Func<IBackupSource>? fullBackupSource, IBackupStorage? storage,
+        IRecoveryKeys? recoveryKeys, Func<string, CancellationToken, Task> migrate,
         TimeProvider? clock = null, CancellationToken cancellationToken = default)
     {
         ValidateRequest(migrationConnection, ownerAuthorized, explicitConfirmation, migrate);
         ArgumentNullException.ThrowIfNull(inspector);
-        ArgumentNullException.ThrowIfNull(fullBackupSource);
-        ArgumentNullException.ThrowIfNull(storage);
-        ArgumentNullException.ThrowIfNull(recoveryKeys);
         if (owner is not null && (!owner.Valid || owner.Boundary != Boundary.Installation))
             throw new InvalidOperationException("Migration must be bound to the authorized local installation.");
 
@@ -45,6 +42,9 @@ public static class AuthorizedLocalMigrationRunner
         cancellationToken.ThrowIfCancellationRequested();
         if (owner is null)
             throw new InvalidOperationException("An existing database requires a bound installation identity before backup or migration.");
+        ArgumentNullException.ThrowIfNull(fullBackupSource);
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(recoveryKeys);
         var source = fullBackupSource() ?? throw new InvalidOperationException("Installation backup source is unavailable.");
         if (source.Description.Owner != owner || !Gymvoryn.Backup.FullDatabaseContract.Covers(source.Description))
             throw new InvalidOperationException("Existing customer data requires a complete installation-scoped backup; no migration was applied.");
