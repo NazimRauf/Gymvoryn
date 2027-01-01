@@ -24,7 +24,8 @@ public static class AuthorizedLocalMigrationRunner
         bool ownerAuthorized, bool explicitConfirmation, ILocalDatabaseInspector inspector,
         Owner? owner, Func<Owner, CancellationToken, Task<IBackupSource>>? fullBackupSource, IBackupStorage? storage,
         IRecoveryKeys? recoveryKeys, Func<string, CancellationToken, Task> migrate,
-        TimeProvider? clock = null, CancellationToken cancellationToken = default)
+        TimeProvider? clock = null, CancellationToken cancellationToken = default,
+        Func<Manifest, CancellationToken, Task>? verifyRestorability = null)
     {
         ValidateRequest(migrationConnection, ownerAuthorized, explicitConfirmation, migrate);
         ArgumentNullException.ThrowIfNull(inspector);
@@ -75,6 +76,10 @@ public static class AuthorizedLocalMigrationRunner
         if (published.Request.Id != request.Id || published.Status != "Encrypted" ||
             published.Request.Source != source.Description)
             throw new InvalidOperationException("Pre-migration backup publication was incomplete; no migration was applied.");
+
+        if (verifyRestorability is null)
+            throw new InvalidOperationException("Existing-database migration requires isolated restore verification of the exact encrypted backup; no migration was applied.");
+        await verifyRestorability(published, cancellationToken).ConfigureAwait(false);
 
         await RunWithVerifiedBackupAsync(migrationConnection, ownerAuthorized, explicitConfirmation,
             storage, request.Id, owner, recoveryKeys, migrate, clock, cancellationToken: cancellationToken)

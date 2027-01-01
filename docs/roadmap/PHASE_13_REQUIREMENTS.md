@@ -196,7 +196,7 @@ Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment
 
 Prompt 78 source checkpoint: `02a58c33c03710278535955d50f7be4c68244bf5` (`Make staged update recovery test deterministic`). Test source awaits persisted completion and feed-failure observation before assertions. Test execution remains unverified in the sandbox; the owner-run command is above.
 
-### Prompt 80 — service identity slice
+### Prompt 80 ï¿½ service identity slice
 
 - [x] Add explicit, opt-in dedicated local service-account provisioning for the two existing stopped/disabled SCM entries. Passwords are generated in-process and are never command-line/config/log values. A short-lived LSA-protected retry value permits interrupted provisioning recovery; services roll back toward their initial LocalService configuration where possible.
 - [x] Initialize a service-user profile and DPAPI-protected Data Protection key ring; reject reparse traversal; validate group membership and required service-only logon rights. Add shared identity checks to Local API and Device Worker startup.
@@ -207,7 +207,7 @@ Prompt 78 source checkpoint: `02a58c33c03710278535955d50f7be4c68244bf5` (`Make s
 
 Prompt 80 checkpoint: `ca5a100` (`Provision dedicated local service identity`). Source build and PowerShell parsing passed; focused xUnit did not reach discovery, and Windows provisioning was not run.
 
-### Prompt 81 — protected configuration and migration safety
+### Prompt 81 ï¿½ protected configuration and migration safety
 
 - [x] Add an authorized post-MSI protected config workflow with hidden runtime/setup DB credential and activation-code entry; explicit HTTPS cloud origin and cert fingerprint; final-identity DPAPI protection; staged verification and atomic publish.
 - [x] Validate both DB identities, disallow superuser/BYPASSRLS/role or database creation and role memberships; validate trusted loopback server TLS plus online revocation at configuration time. Runtime startup validates chain trust, certificate identity/SAN/usage/date/private-key access without online revocation dependency.
@@ -270,7 +270,7 @@ Prompt 83 local source checkpoint: `efbaac0` (`Connect installation backups to l
 - [x] Add optional protected `gym_recovery_stage` connection provisioning and role validation; add configuration secrecy/isolation regression cases (compiled, not executed by xUnit in this sandbox).
 - [x] Add explicit first-run activation operator CLI with hidden one-time inputs, readiness check, exact branch confirmation and license initialization polling.
 - [x] Add bootstrap installation journal and interrupted/published-install recovery that preserves customer files; PowerShell AST parsed successfully.
-- [ ] Require isolated restore verification before existing-database migration. Current migration flow still only verifies the backup archive; coordinator is not wired in.
+- [x] Existing-database migration runner now requires a successful isolated-restore verifier callback after archive publication; it rejects migration without evidence. Production Local API/MSI does not yet wire the coordinator callback.
 - [ ] Implement concrete production bootstrap service start/readiness/recovery adapter and connect MSI to migration/activation.
 - [ ] Integrate restore/service providers with secure updater lifecycle.
 - [ ] Execute PostgreSQL 17 backup/restore, Windows service-profile and activation, MSI, updater, and recovery tests in an approved isolated environment.

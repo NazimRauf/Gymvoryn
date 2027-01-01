@@ -173,7 +173,7 @@ The eight baseline failures have source/fixture corrections, including an additi
 
 Checkpoint: `1d32efa26fc9a769811f1525eed6e61e2976b0d6` (`Harden local deployment bootstrap and fix regressions`). This commit contains the current-source Prompt 77 test-fixture corrections, protected config/migration source, and validation record. It does not establish xUnit results or live deployment qualification.
 
-## Prompt 78 — hosted recovery race and installer boundary
+## Prompt 78 ï¿½ hosted recovery race and installer boundary
 
 Owner xUnit result at `881af49`: 401 discovered, 357 passed, 1 failed, 43 PostgreSQL-dependent skipped. The one failure at `UpdateLifecycleTests.cs:165` was a test race: it asserted immediately after `BackgroundService.StartAsync`, which does not await completion of the async worker's first poll. A persisted Staged operation is eligible for recovery with no fresh feed offer. `UpdateLifecycleWorker` resumes and validates that record before attempting discovery; a discovery `IOException` is caught after recovery. The test now awaits a completion signal plus the observed discovery failure with a five-second bound and asserts one verified-backup call and one installer handoff.
 
@@ -181,7 +181,7 @@ The updated test project and full Release solution both built with 0 warnings an
 
 Installer review found no safe service-account integration contract already present. MSI source and validator require disabled LocalService services; the bootstrap's real deployment operator refuses Apply. Enabling an arbitrary local account or gMSA requires owner-selected identity semantics, safe credential provisioning, authorized installation-key enrollment under that identity, and tested ACL/key access. A verified backup/recovery gate, authorized schema migration, service readiness and install rollback also remain open. No machine or database actions occurred.
 
-## Prompt 80 — dedicated service identity
+## Prompt 80 ï¿½ dedicated service identity
 
 Added source for an explicit, elevated, opt-in local account provisioning flow. It uses `NetUserAdd`/SCM/LSA directly, generates an internal random password, limits service changes to `GymvorynLocalApi` and `GymvorynDeviceWorker`, leaves their disabled start type unchanged, loads the target profile and self-tests DPAPI protection, verifies privileged-group absence and required service/deny logon rights, and uses a temporary LSA-protected retry credential so a partial two-service change can be retried without resetting the profile password. Failure recovery attempts to restore the exact initial built-in service identity. External account validation is read-only and requires both services to already use the same dedicated local account.
 
@@ -189,7 +189,7 @@ The installer bootstrap has an explicit confirmed invocation with no secret argu
 
 This is source implementation only. No live machine change occurred. The installer still needs protected DB/TLS provisioning, pre-migration backup, separate migration execution, service readiness and complete failure/data recovery integration. MSI packaging, profile/key ACL validation, actual account/service execution, activation/re-enrollment, and customer-data preservation remain blockers.
 
-## Prompt 81 — connected configuration and migration gate
+## Prompt 81 ï¿½ connected configuration and migration gate
 
 The Local API's confirmed provisioning command now securely collects two database connection strings and the 64-hex activation operator code through hidden console input. It accepts a separate explicit HTTPS cloud origin and TLS SHA-256 fingerprint. `LocalServiceIdentityProvisioner` opens the protected service profile under the final account (or current account if already running there), verifies role connections, runs restricted role-claim checks, then calls `ProvisionTrustedAndSave`. That validates the installed machine cert's private key, validity, server-auth EKU, `localhost` and loopback IP SANs, trusted Windows chain and revocation at setup. It encrypts settings with the account DPAPI protector, verifies the staged file, atomically publishes under the service profile and clears the pending LSA-protected provisioning secret only after success. Local API consumes protected connection strings and activation values in service mode and uses profile-local config/key-ring defaults. The existing activation endpoint generates the non-exportable current-user CNG key when called by Local API under the final identity; actual first-run activation remains unverified.
 
@@ -236,4 +236,4 @@ Source added a protected `gym_recovery_stage` credential field and verifier, an 
 
 Evidence: full solution Release build passed with 0 warnings and 0 errors. PowerShell AST parser passed. Focused xUnit did not produce discovery/results and was interrupted; there are no xUnit results for this working source. No live operations, service start, database migration, backup/restore, activation, MSI or updater were run.
 
-Limitations: restore verification is not wired into the existing-database migration authorization path; stage free-space evidence is caller-supplied; `GymvorynDeploymentOperator` remains fail-closed and lacks concrete service start/health. Therefore existing-database migration, installation completion and updater handoff are not operationally integrated. Keep all deployment/recovery qualification blockers open.
+Limitations: existing-database migration now requires a restore-verification callback and fails closed without it, but the production Local API/MSI does not yet wire the restore coordinator into that callback; stage free-space evidence is caller-supplied; `GymvorynDeploymentOperator` remains fail-closed and lacks concrete service start/health. Therefore existing-database migration, installation completion and updater handoff are not operationally integrated. Keep all deployment/recovery qualification blockers open.
